@@ -64,6 +64,12 @@ import {
   type EstadoMochilaUi,
 } from './renderInventory';
 import {
+  carregarDadosMercadoRanking,
+  criarEstadoMercadoRankingUi,
+  renderizarMercadoRanking,
+  type EstadoMercadoRankingUi,
+} from './renderMarketRanking';
+import {
   criarEstadoSkillsUi,
   renderizarHabilidades,
   type EstadoSkillsUi,
@@ -96,6 +102,7 @@ type AbaAtiva =
   | 'skills'
   | 'cartas'
   | 'enciclopedia'
+  | 'mercado'
   | 'analise'
   | 'conta'
   | 'ficha'
@@ -130,6 +137,8 @@ export function montarAplicacao(
   const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
   const estadoEnciclopediaUi: EstadoEnciclopediaUi =
     criarEstadoEnciclopediaUi();
+  const estadoMercadoUi: EstadoMercadoRankingUi =
+    criarEstadoMercadoRankingUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
   const estadoNuvemUi: EstadoNuvemUi = criarEstadoNuvemUi();
   const debugAtivo =
@@ -370,6 +379,7 @@ export function montarAplicacao(
       (abaAtiva === 'bot' ||
         abaAtiva === 'mochila' ||
         abaAtiva === 'enciclopedia' ||
+        abaAtiva === 'mercado' ||
         abaAtiva === 'conta') &&
       editandoInput
     ) {
@@ -511,6 +521,17 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabMercado = document.createElement('button');
+    btnTabMercado.type = 'button';
+    btnTabMercado.className =
+      abaAtiva === 'mercado' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabMercado.textContent = 'Mercado & Rank';
+    btnTabMercado.addEventListener('click', () => {
+      abaAtiva = 'mercado';
+      void carregarDadosMercadoRanking(estadoMercadoUi, render);
+      render();
+    });
+
     const btnTabAnalise = document.createElement('button');
     btnTabAnalise.type = 'button';
     btnTabAnalise.className =
@@ -548,6 +569,7 @@ export function montarAplicacao(
       btnTabSkills,
       btnTabCartas,
       btnTabEnciclopedia,
+      btnTabMercado,
       btnTabAnalise,
       btnTabConta,
       btnTabFicha
@@ -748,6 +770,14 @@ export function montarAplicacao(
         contentHost,
         save,
         estadoEnciclopediaUi,
+        render
+      );
+    } else if (abaAtiva === 'mercado') {
+      renderizarMercadoRanking(
+        contentHost,
+        save,
+        estadoNuvemUi,
+        estadoMercadoUi,
         render
       );
     } else if (abaAtiva === 'analise') {

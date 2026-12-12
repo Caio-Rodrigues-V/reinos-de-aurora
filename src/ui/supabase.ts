@@ -1,6 +1,45 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
 import { migrarSave, type SaveJogo } from '../game/save';
+import type { EquipamentosPersonagem, ItemNaMochila } from '../game/types';
+
+export interface EntradaRanking {
+  id: string;
+  nome: string;
+  nivel_base: number;
+  classe: string;
+  cartas_encontradas: number;
+  renascimentos: number;
+  equipamentos: EquipamentosPersonagem;
+}
+
+export interface AnuncioMercado {
+  id: string;
+  seller_name: string;
+  item_id: string;
+  item_name: string;
+  item_data: ItemNaMochila;
+  price_coroas: number;
+  refine_level: number;
+  card_count: number;
+  rune_count: number;
+  created_at: string;
+}
+
+export interface OfertaCompraMercado {
+  id: string;
+  buyer_name: string;
+  item_id: string;
+  item_name: string;
+  max_price_coroas: number;
+  min_refine: number;
+  created_at: string;
+}
+
+export interface RegistroHistoricoPreco {
+  price_coroas: number;
+  sold_at: string;
+}
 
 export interface PersonagemNuvem {
   id: string;
@@ -270,4 +309,146 @@ export async function enviarAcaoServidor(
   } catch {
     return null;
   }
+}
+
+export async function buscarRanking(
+  criterio: 'nivel' | 'classe' | 'cartas' | 'renascimentos'
+): Promise<EntradaRanking[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+
+  const coluna =
+    criterio === 'nivel'
+      ? 'nivel_base'
+      : criterio === 'classe'
+        ? 'classe'
+        : criterio === 'cartas'
+          ? 'cartas_encontradas'
+          : 'renascimentos';
+
+  const { data } = await sb
+    .from('ranking_characters')
+    .select(
+      'id, nome, nivel_base, classe, cartas_encontradas, renascimentos, equipamentos'
+    )
+    .order(coluna, { ascending: criterio === 'classe' })
+    .limit(30);
+
+  return (data ?? []) as EntradaRanking[];
+}
+
+export async function listarAnunciosMercado(): Promise<AnuncioMercado[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const { data } = await sb
+    .from('market_listings')
+    .select(
+      'id, seller_name, item_id, item_name, item_data, price_coroas, refine_level, card_count, rune_count, created_at'
+    )
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  return (data ?? []) as AnuncioMercado[];
+}
+
+export async function anunciarItemMercado(
+  characterId: string,
+  sellerName: string,
+  item: ItemNaMochila,
+  priceCoroas: number
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) {
+    return { sucesso: false, mensagem: 'Faça login na aba Conta para anunciar.' };
+  }
+  const { error } = await sb.from('market_listings').insert({
+    seller_user_id: user.id,
+    seller_character_id: characterId,
+    seller_name: sellerName,
+    item_id: item.itemId,
+    item_name: item.nome,
+    item_data: item,
+    price_coroas: priceCoroas,
+    refine_level: item.nivelRefino,
+    card_count: item.cartasEncaixadas?.length ?? 0,
+    rune_count: 0,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `${item.nome} anunciado por ${priceCoroas} Coroas!` };
+}
+
+export async function comprarAnuncioMercadoRpc(
+  listingId: string,
+  buyerCharacterId: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+
+  const { data, error } = await sb.rpc('buy_market_listing', {
+    p_listing_id: listingId,
+    p_buyer_character_id: buyerCharacterId,
+  });
+
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string } | null;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do banco.',
+  };
+}
+
+export async function listarOfertasCompra(): Promise<OfertaCompraMercado[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const { data } = await sb
+    .from('market_buy_orders')
+    .select('id, buyer_name, item_id, item_name, max_price_coroas, min_refine, created_at')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .limit(30);
+  return (data ?? []) as OfertaCompraMercado[];
+}
+
+export async function criarOfertaCompra(
+  characterId: string,
+  buyerName: string,
+  itemId: string,
+  itemName: string,
+  maxPriceCoroas: number,
+  minRefine: number
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) {
+    return { sucesso: false, mensagem: 'Faça login na aba Conta para ofertar.' };
+  }
+  const { error } = await sb.from('market_buy_orders').insert({
+    buyer_user_id: user.id,
+    buyer_character_id: characterId,
+    buyer_name: buyerName,
+    item_id: itemId,
+    item_name: itemName,
+    max_price_coroas: maxPriceCoroas,
+    min_refine: minRefine,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `Oferta de compra para ${itemName} publicada!` };
+}
+
+export async function buscarHistoricoPreco(
+  itemId: string,
+  dias: 7 | 30
+): Promise<RegistroHistoricoPreco[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const desde = new Date(Date.now() - dias * 86400 * 1000).toISOString();
+  const { data } = await sb
+    .from('market_price_history')
+    .select('price_coroas, sold_at')
+    .eq('item_id', itemId)
+    .gte('sold_at', desde)
+    .order('sold_at', { ascending: false })
+    .limit(50);
+  return (data ?? []) as RegistroHistoricoPreco[];
 }
