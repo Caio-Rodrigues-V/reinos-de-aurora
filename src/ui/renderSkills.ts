@@ -122,7 +122,10 @@ export function renderizarHabilidades(
       }`;
       meta.innerHTML = `
         <strong style="display:flex;align-items:center;gap:8px">
-          ${criarHtmlIconeSkill(personagem.classe, hab.tipo, hab.elemento)}
+          ${criarHtmlIconeSkill(hab.id, hab.tipo, hab.elemento, {
+            bloqueada: nivelRasc === 0 && !req.atendidos,
+            tamanho: 32,
+          })}
           <span>${hab.nome} (${nivelRasc}/${hab.nivelMaximo})</span>
         </strong>
         <span>${infoDetalhe}</span>

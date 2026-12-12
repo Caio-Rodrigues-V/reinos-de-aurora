@@ -11,6 +11,7 @@ import { definirBotLigado, type EstadoCaca } from '../game/combat';
 import { obterTodasHabilidadesClasse } from '../game/data/classes';
 import { MAPAS, buscarMapaPorId } from '../game/data/maps';
 import type { Personagem } from '../game/types';
+import { criarHtmlIconeSkill } from './art/skillIcons';
 
 export type AbaBot =
   | 'cacada'
@@ -245,6 +246,20 @@ export function renderizarConfiguracaoBot(
     );
 
     for (let i = 0; i < 5; i += 1) {
+      const rowRot = document.createElement('div');
+      rowRot.style.display = 'flex';
+      rowRot.style.alignItems = 'center';
+      rowRot.style.gap = '6px';
+
+      const iconWrap = document.createElement('span');
+      const atualId = ui.rascunho.ataque.rotacaoHabilidades[i];
+      const atualHab = ativasAprendidas.find((h) => h.id === atualId);
+      iconWrap.innerHTML = atualHab
+        ? criarHtmlIconeSkill(atualHab.id, atualHab.tipo, atualHab.elemento, {
+            tamanho: 32,
+          })
+        : '';
+
       const sel = document.createElement('select');
       sel.className = 'name-input';
       sel.style.width = '100%';
@@ -266,8 +281,15 @@ export function renderizarConfiguracaoBot(
 
       sel.addEventListener('change', () => {
         ui.rascunho.ataque.rotacaoHabilidades[i] = sel.value;
+        const hSel = ativasAprendidas.find((h) => h.id === sel.value);
+        iconWrap.innerHTML = hSel
+          ? criarHtmlIconeSkill(hSel.id, hSel.tipo, hSel.elemento, {
+              tamanho: 32,
+            })
+          : '';
       });
-      slotsRot.appendChild(sel);
+      rowRot.append(iconWrap, sel);
+      slotsRot.appendChild(rowRot);
     }
     rotWrap.appendChild(slotsRot);
     content.appendChild(rotWrap);

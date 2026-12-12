@@ -1,3 +1,4 @@
+import { iconeSkill } from '../../game/data/skillIcones';
 import { COR_ELEMENTO, type Elemento, type TipoSkill } from '../../game/data/skills';
 import type { ClasseId } from '../../game/types';
 
@@ -51,43 +52,32 @@ export function corDaClasse(classe: ClasseId): string {
   return '#f59e3d';
 }
 
-const GLIFO_POR_TIPO: Record<TipoSkill, string> = {
-  // ativa: espada
-  ativa:
-    '<rect x="11" y="4" width="2" height="11" fill="#fbf6ea"/><rect x="8" y="13" width="8" height="2" fill="#fbf6ea"/><rect x="11" y="15" width="2" height="4" fill="#fbf6ea"/>',
-  // area: círculo
-  area:
-    '<rect x="8" y="6" width="8" height="2" fill="#fbf6ea"/><rect x="8" y="16" width="8" height="2" fill="#fbf6ea"/><rect x="6" y="8" width="2" height="8" fill="#fbf6ea"/><rect x="16" y="8" width="2" height="8" fill="#fbf6ea"/>',
-  // buff: seta para cima
-  buff:
-    '<rect x="11" y="5" width="2" height="13" fill="#fbf6ea"/><rect x="9" y="7" width="2" height="2" fill="#fbf6ea"/><rect x="13" y="7" width="2" height="2" fill="#fbf6ea"/><rect x="7" y="9" width="2" height="2" fill="#fbf6ea"/><rect x="15" y="9" width="2" height="2" fill="#fbf6ea"/>',
-  // cura: cruz
-  cura:
-    '<rect x="10" y="5" width="4" height="14" fill="#fbf6ea"/><rect x="5" y="10" width="14" height="4" fill="#fbf6ea"/>',
-  // passiva: escudo
-  passiva:
-    '<rect x="7" y="5" width="10" height="8" fill="#fbf6ea"/><rect x="9" y="13" width="6" height="3" fill="#fbf6ea"/><rect x="11" y="16" width="2" height="2" fill="#fbf6ea"/>',
-  // invocacao: pata
-  invocacao:
-    '<rect x="7" y="6" width="2" height="3" fill="#fbf6ea"/><rect x="11" y="5" width="2" height="3" fill="#fbf6ea"/><rect x="15" y="6" width="2" height="3" fill="#fbf6ea"/><rect x="8" y="11" width="8" height="6" fill="#fbf6ea"/>',
-};
-
 export function criarHtmlIconeSkill(
-  classe: ClasseId,
+  skillId: string,
   tipo: TipoSkill,
-  elemento: Elemento
+  elemento: Elemento,
+  opcoes?: { bloqueada?: boolean; tamanho?: number }
 ): string {
-  const borda = corDaClasse(classe);
   const corEl = COR_ELEMENTO[elemento];
+  const tam = opcoes?.tamanho ?? 32;
+  const bloqueada = opcoes?.bloqueada ?? false;
+  const src = iconeSkill(skillId, bloqueada);
+  const estiloBorda = tipo === 'passiva' ? 'dashed' : 'solid';
+  const seloCanto =
+    tipo === 'area'
+      ? `<span style="position:absolute;top:1px;left:1px;width:4px;height:4px;background:${corEl};"></span><span style="position:absolute;bottom:1px;right:1px;width:4px;height:4px;background:${corEl};"></span>`
+      : tipo === 'passiva'
+        ? `<span style="position:absolute;bottom:1px;right:1px;font-size:8px;line-height:1;color:${corEl};font-weight:bold">P</span>`
+        : '';
+
   return `
     <span
       class="skill-pixel-icon"
-      style="display:inline-flex;width:24px;height:24px;border:2px solid ${borda};border-radius:4px;background:color-mix(in srgb, ${corEl} 25%, #11162a);flex-shrink:0;"
+      style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:${tam}px;height:${tam}px;border:2px ${estiloBorda} ${corEl};border-radius:4px;background:#11162a;flex-shrink:0;overflow:hidden;"
       aria-hidden="true"
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" shape-rendering="crispEdges">
-        ${GLIFO_POR_TIPO[tipo]}
-      </svg>
+      <img src="${src}" alt="" width="${tam - 4}" height="${tam - 4}" style="image-rendering:pixelated;object-fit:contain;" />
+      ${seloCanto}
     </span>
   `;
 }
