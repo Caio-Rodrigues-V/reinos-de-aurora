@@ -6,6 +6,14 @@ import {
 
 const STORAGE_KEY = 'reinos_de_aurora_save';
 
+export function existeSaveLocal(): boolean {
+  try {
+    return Boolean(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function carregarSaveLocal(): SaveJogo {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);

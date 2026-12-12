@@ -9,6 +9,7 @@ import {
   DEFINICOES_ATRIBUTOS,
   VALOR_MAXIMO_ATRIBUTO,
 } from '../game/data/attributes';
+import { CATALOGO_CLASSES } from '../game/data/classes';
 import { bonusAtributoClasse, calcularEstatisticas } from '../game/formulas';
 import type {
   AtributoId,
@@ -193,11 +194,42 @@ export function renderizarConteudoFicha(
     aoAtualizar();
   });
 
+  const btnSugerido = document.createElement('button');
+  btnSugerido.type = 'button';
+  btnSugerido.className = 'btn btn-tab active';
+  btnSugerido.textContent = 'Distribuir sugerido';
+  btnSugerido.disabled = personagem.pontosAtributoLivres <= 0;
+  btnSugerido.addEventListener('click', () => {
+    const attrs =
+      CATALOGO_CLASSES[personagem.classe]?.atributosClasse ?? [
+        'forca',
+        'vitalidade',
+      ];
+    let idx = 0;
+    let gastos = 0;
+    while (idx < 200) {
+      const a = attrs[idx % attrs.length];
+      const res = aumentarAtributo(personagem, a);
+      if (!res.sucesso) {
+        const outro = attrs[(idx + 1) % attrs.length];
+        if (!aumentarAtributo(personagem, outro).sucesso) break;
+      }
+      gastos += 1;
+      idx += 1;
+    }
+    estado.mensagem =
+      gastos > 0
+        ? `Distribuição sugerida aplicada (${gastos} incremento(s)).`
+        : 'Pontos insuficientes para o próximo incremento sugerido.';
+    estado.erro = gastos === 0;
+    aoAtualizar();
+  });
+
   const feedback = document.createElement('span');
   feedback.className = estado.erro ? 'feedback error' : 'feedback';
   feedback.textContent = estado.mensagem;
 
-  actionsRow.append(btnReset, feedback);
+  actionsRow.append(btnSugerido, btnReset, feedback);
   attrPanel.appendChild(actionsRow);
   grid.appendChild(attrPanel);
 

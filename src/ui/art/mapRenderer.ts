@@ -684,6 +684,7 @@ export class RenderizadorMapa60fps {
         const ok = desenharAtorNinja(ctx, {
           tipo: 'classe',
           id: personagem.classe,
+          visualAprendizId: personagem.visualAprendizId,
           x: jx,
           y: jy,
           direcao: dirJog,

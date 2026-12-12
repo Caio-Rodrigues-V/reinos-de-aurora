@@ -1,4 +1,5 @@
 import type { AcaoJogo } from '../game/actions';
+import { filtrarPalavroes } from '../game/chatFilter';
 import {
   DURACAO_TICK_MS,
   MAPA_ALTURA,
@@ -11,19 +12,24 @@ import {
   selecionarMapa,
   usarHabilidadeAtalho,
 } from '../game/combat';
-import { garantirQuadroDoDia } from '../game/contracts';
+import { garantirQuadroDoDia, progressoContrato } from '../game/contracts';
 import {
   ICONES_HUD_NINJA,
+  VISUAIS_APRENDIZ,
   obterArteClasse,
   obterArteMonstro,
 } from '../game/data/arte';
-import { DEFINICOES_CLASSES } from '../game/data/attributes';
+import {
+  DEFINICOES_CLASSES,
+  PONTOS_INICIAIS_ATRIBUTO,
+} from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
 import { MAPAS } from '../game/data/maps';
 import { iconeSkill } from '../game/data/skillIcones';
 import { SKILLS } from '../game/data/skills';
 import { calcularEstatisticas } from '../game/formulas';
 import { usarConsumivel } from '../game/inventory';
+import { CATALOGO_MISSOES } from '../game/missions';
 import {
   criarSavePadrao,
   finalizarModoDormirSeAtivo,
@@ -127,7 +133,7 @@ import {
   tocarSomLoot,
   tocarSomNivel,
 } from './sound';
-import { apagarSaveLocal, salvarJogoLocal } from './storage';
+import { apagarSaveLocal, existeSaveLocal, salvarJogoLocal } from './storage';
 import {
   assinarChatRealtime,
   enviarAcaoServidor,
@@ -186,6 +192,12 @@ export function montarAplicacao(
   let janelaAtiva: JanelaAtiva | null = null;
   let subAbaMais: SubAbaMais = 'analise';
   let janelaPos: { x: number; y: number } | null = null;
+  let telaInicial: 'titulo' | 'criacao' | null = existeSaveLocal()
+    ? 'titulo'
+    : 'criacao';
+  let criacaoNome = 'Viajante';
+  let criacaoVisual: string = VISUAIS_APRENDIZ[0].id;
+  let criacaoErro = '';
 
   const estadoFicha: EstadoFichaUi = {
     atributoFocado: 'forca',
@@ -632,7 +644,10 @@ export function montarAplicacao(
 
     const stats = calcularEstatisticas(personagem);
     const classe = DEFINICOES_CLASSES[personagem.classe];
-    const arteClasse = obterArteClasse(personagem.classe);
+    const arteClasse = obterArteClasse(
+      personagem.classe,
+      personagem.visualAprendizId
+    );
 
     const hpPct = Math.min(100, Math.round((personagem.hp / stats.hpMaximo) * 100));
     const spPct = Math.min(100, Math.round((personagem.sp / stats.spMaximo) * 100));
@@ -846,6 +861,7 @@ export function montarAplicacao(
     slotsWrap.append(btnSlotHp, btnSlotSp);
 
     const btnHunt = document.createElement('button');
+    btnHunt.id = 'btn-hunt-toggle';
     btnHunt.type = 'button';
     btnHunt.className = estadoCaca.cacando
       ? 'btn btn-hunt active'
@@ -881,16 +897,200 @@ export function montarAplicacao(
       { id: 'social', label: 'Social', icon: ICONES_HUD_NINJA.social },
       { id: 'mais', label: 'Mais', icon: ICONES_HUD_NINJA.mais },
     ];
+    const badges = calcularBadgesHud();
     for (const item of botoesMenu) {
       const b = document.createElement('button');
+      b.id = `hud-btn-${item.id}`;
       b.type = 'button';
       b.className =
         janelaAtiva === item.id ? 'hud-menu-btn active' : 'hud-menu-btn';
-      b.innerHTML = `<img src="${item.icon}" alt="${item.label}"/><span>${item.label}</span>`;
+      const qtdBadge = badges[item.id] ?? 0;
+      b.innerHTML = `<img src="${item.icon}" alt="${item.label}"/><span>${item.label}</span>${
+        qtdBadge > 0
+          ? `<span id="hud-badge-${item.id}" class="hud-badge">${qtdBadge}</span>`
+          : `<span id="hud-badge-${item.id}" class="hud-badge" style="display:none">0</span>`
+      }`;
       b.addEventListener('click', () => alternarJanela(item.id));
       bottomRight.appendChild(b);
     }
     viewport.appendChild(bottomRight);
+
+    // Tela de Título / Criação de Personagem
+    if (telaInicial === 'titulo') {
+      const overlay = document.createElement('section');
+      overlay.className = 'game-window';
+      overlay.style.maxWidth = '380px';
+      overlay.style.top = '50%';
+      overlay.style.left = '50%';
+      overlay.style.transform = 'translate(-50%, -50%)';
+      overlay.style.zIndex = '60';
+      overlay.innerHTML = `
+        <div class="game-window-header"><strong>Reinos de Aurora</strong></div>
+        <div class="game-window-body" style="display:flex;flex-direction:column;gap:10px;text-align:center">
+          <div style="display:flex;align-items:center;justify-content:center;gap:10px">
+            <img src="${arteClasse.faceset}" width="40" height="40" style="image-rendering:pixelated;border-radius:4px" alt="" />
+            <div style="text-align:left">
+              <strong>${personagem.nome}</strong>
+              <div style="font-size:12px;color:#cbd5f0">${classe.nome} · Nv.${personagem.nivelBase}</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-tab active" id="btn-titulo-continuar">Continuar</button>
+          <button type="button" class="btn" id="btn-titulo-novo">Novo jogo</button>
+        </div>
+      `;
+      viewport.appendChild(overlay);
+      overlay.querySelector('#btn-titulo-continuar')?.addEventListener('click', () => {
+        telaInicial = null;
+        render();
+      });
+      overlay.querySelector('#btn-titulo-novo')?.addEventListener('click', () => {
+        telaInicial = 'criacao';
+        render();
+      });
+    } else if (telaInicial === 'criacao') {
+      const overlay = document.createElement('section');
+      overlay.className = 'game-window';
+      overlay.style.maxWidth = '460px';
+      overlay.style.top = '50%';
+      overlay.style.left = '50%';
+      overlay.style.transform = 'translate(-50%, -50%)';
+      overlay.style.zIndex = '60';
+      overlay.innerHTML = `
+        <div class="game-window-header"><strong>Criar Personagem</strong></div>
+        <div class="game-window-body" style="display:flex;flex-direction:column;gap:10px">
+          <label style="font-size:13px">Nome do herói (3 a 16 letras):
+            <input id="input-criacao-nome" class="name-input" type="text" maxlength="16" value="${criacaoNome}" style="width:100%;margin-top:4px" />
+          </label>
+          <div style="font-size:13px">Escolha o visual inicial:</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px" id="criacao-visuais"></div>
+          ${criacaoErro ? `<div class="feedback error">${criacaoErro}</div>` : ''}
+          <div class="slot-buttons">
+            <button type="button" class="btn btn-tab active" id="btn-criacao-iniciar">Começar jornada</button>
+            ${
+              existeSaveLocal()
+                ? '<button type="button" class="btn" id="btn-criacao-voltar">Voltar</button>'
+                : ''
+            }
+          </div>
+        </div>
+      `;
+      const visGrid = overlay.querySelector('#criacao-visuais')!;
+      for (const v of VISUAIS_APRENDIZ) {
+        const arteV = obterArteClasse('aprendiz', v.id);
+        const btnV = document.createElement('button');
+        btnV.type = 'button';
+        btnV.className = criacaoVisual === v.id ? 'btn btn-tab active' : 'btn';
+        btnV.style.display = 'flex';
+        btnV.style.flexDirection = 'column';
+        btnV.style.alignItems = 'center';
+        btnV.style.gap = '4px';
+        btnV.style.padding = '6px';
+        btnV.innerHTML = `<img src="${arteV.faceset}" width="32" height="32" style="image-rendering:pixelated" alt="" /><span style="font-size:11px">${v.nome}</span>`;
+        btnV.addEventListener('click', () => {
+          criacaoVisual = v.id;
+          render();
+        });
+        visGrid.appendChild(btnV);
+      }
+      viewport.appendChild(overlay);
+      const inpNome = overlay.querySelector('#input-criacao-nome') as HTMLInputElement;
+      inpNome.addEventListener('input', () => {
+        criacaoNome = inpNome.value;
+      });
+      overlay.querySelector('#btn-criacao-voltar')?.addEventListener('click', () => {
+        telaInicial = 'titulo';
+        render();
+      });
+      overlay.querySelector('#btn-criacao-iniciar')?.addEventListener('click', () => {
+        const limpo = inpNome.value.trim();
+        const letras = limpo.replace(/[^a-zA-ZÀ-ÿ0-9 _-]/g, '');
+        if (letras.length < 3 || letras.length > 16) {
+          criacaoErro = 'O nome precisa ter entre 3 e 16 caracteres válidos.';
+          render();
+          return;
+        }
+        if (filtrarPalavroes(limpo) !== limpo) {
+          criacaoErro = 'Escolha outro nome sem palavras bloqueadas.';
+          render();
+          return;
+        }
+        save = criarSavePadrao();
+        save.personagem.nome = limpo;
+        save.personagem.visualAprendizId = criacaoVisual;
+        save.tutorialPasso = 0;
+        criacaoErro = '';
+        telaInicial = null;
+        janelaAtiva = null;
+        salvarJogoLocal(save);
+        render();
+      });
+    }
+
+    // Tutorial guiado de 6 passos
+    avancarTutorialSeNecessario();
+    if (
+      telaInicial === null &&
+      typeof save.tutorialPasso === 'number' &&
+      save.tutorialPasso >= 0 &&
+      save.tutorialPasso <= 5
+    ) {
+      const passosTutorial = [
+        {
+          alvoId: 'btn-hunt-toggle',
+          texto: 'Passo 1/6: Clique em Caçar para iniciar a caça automática!',
+        },
+        {
+          alvoId: 'hud-btn-habilidades',
+          texto: 'Passo 2/6: Abra Skills e gaste 1 ponto de habilidade!',
+        },
+        {
+          alvoId: 'hud-btn-ficha',
+          texto: 'Passo 3/6: Abra Ficha e distribua seus atributos!',
+        },
+        {
+          alvoId: 'hud-btn-mochila',
+          texto: 'Passo 4/6: Abra a Mochila para ver os drops coletados!',
+        },
+        {
+          alvoId: 'hud-btn-cidade',
+          texto: 'Passo 5/6: Vá à Cidade para vender materiais e refinar!',
+        },
+        {
+          alvoId: 'hud-btn-mapas',
+          texto: 'Passo 6/6: Abra Mapas para explorar áreas mais fortes!',
+        },
+      ];
+      const atualTut = passosTutorial[save.tutorialPasso];
+      const alvoBtn = document.getElementById(atualTut.alvoId) ?? viewport.querySelector(`#${atualTut.alvoId}`);
+      if (alvoBtn) alvoBtn.classList.add('tutorial-highlight');
+
+      const bubble = document.createElement('div');
+      bubble.className = 'hud-box';
+      bubble.style.position = 'absolute';
+      bubble.style.bottom = '92px';
+      bubble.style.left = '50%';
+      bubble.style.transform = 'translateX(-50%)';
+      bubble.style.zIndex = '45';
+      bubble.style.borderColor = '#ffd75e';
+      bubble.style.maxWidth = '360px';
+      bubble.style.display = 'flex';
+      bubble.style.alignItems = 'center';
+      bubble.style.gap = '10px';
+      bubble.innerHTML = `<span style="font-size:13px">⬇ ${atualTut.texto}</span>`;
+      const btnPular = document.createElement('button');
+      btnPular.type = 'button';
+      btnPular.className = 'btn';
+      btnPular.style.fontSize = '11px';
+      btnPular.style.padding = '3px 7px';
+      btnPular.textContent = 'Pular';
+      btnPular.addEventListener('click', () => {
+        save.tutorialPasso = null;
+        salvarJogoLocal(save);
+        render();
+      });
+      bubble.appendChild(btnPular);
+      viewport.appendChild(bubble);
+    }
 
     // Escolha inicial "Com história / Direto ao ponto" como janela na primeira vez
     if (save.trilhaMissao === null) {
@@ -1098,6 +1298,58 @@ export function montarAplicacao(
     }
 
     desenharMinimapa();
+  }
+
+  function calcularBadgesHud(): Partial<Record<JanelaAtiva, number>> {
+    const { personagem, diarioAbates } = save;
+    const chefes = save.estadoCaca.chefesDerrotados ?? save.chefesDerrotados ?? {};
+    const trilha = save.trilhaMissao ?? 'com-historia';
+    const missoesProntas = CATALOGO_MISSOES.filter(
+      (m) =>
+        m.trilha === trilha &&
+        !save.missoesConcluidas.includes(m.id) &&
+        m.verificarConcluida(personagem, diarioAbates, chefes)
+    ).length;
+    const contratosProntos = (save.quadroContratos?.contratos ?? []).filter(
+      (c) => !c.entregue && progressoContrato(personagem, c) >= c.quantidadeNecessaria
+    ).length;
+    const cartasLivres = Object.values(personagem.cartasLivres ?? {}).reduce(
+      (acc, v) => acc + v,
+      0
+    );
+    return {
+      habilidades:
+        personagem.pontosHabilidadeLivres +
+        (podeIniciarProvaClasse(personagem).pode ? 1 : 0),
+      ficha: personagem.pontosAtributoLivres,
+      cartas: cartasLivres,
+      mais: missoesProntas + contratosProntos,
+    };
+  }
+
+  function avancarTutorialSeNecessario(): void {
+    const passo = save.tutorialPasso;
+    if (typeof passo !== 'number') return;
+    const { personagem, estadoCaca } = save;
+    if (passo === 0 && estadoCaca.cacando) {
+      save.tutorialPasso = 1;
+    } else if (
+      passo === 1 &&
+      Object.values(personagem.habilidadesAprendidas).some((n) => n > 0)
+    ) {
+      save.tutorialPasso = 2;
+    } else if (
+      passo === 2 &&
+      personagem.pontosAtributoLivres < PONTOS_INICIAIS_ATRIBUTO
+    ) {
+      save.tutorialPasso = 3;
+    } else if (passo === 3 && janelaAtiva === 'mochila') {
+      save.tutorialPasso = 4;
+    } else if (passo === 4 && janelaAtiva === 'cidade') {
+      save.tutorialPasso = 5;
+    } else if (passo === 5 && janelaAtiva === 'mapas') {
+      save.tutorialPasso = null;
+    }
   }
 
   function desenharMinimapa(): void {
@@ -1320,6 +1572,19 @@ export function montarAplicacao(
     }
 
     desenharMinimapa();
+
+    const badges = calcularBadgesHud();
+    for (const key of ['habilidades', 'ficha', 'cartas', 'mais'] as JanelaAtiva[]) {
+      const el = document.getElementById(`hud-badge-${key}`);
+      if (!el) continue;
+      const val = badges[key] ?? 0;
+      if (val > 0) {
+        el.style.display = 'block';
+        el.textContent = String(val);
+      } else {
+        el.style.display = 'none';
+      }
+    }
 
     if (janelaAtiva === 'bot') {
       atualizarTelemetriaBotAoVivo();

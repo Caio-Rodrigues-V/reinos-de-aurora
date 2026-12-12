@@ -216,3 +216,35 @@ select {
   border-bottom: 2px solid var(--borda);
   padding-bottom: 4px;
 }
+
+.hud-menu-btn {
+  position: relative;
+}
+
+.hud-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e8505b;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  border: 1px solid #0d0b12;
+  pointer-events: none;
+}
+
+@keyframes tutorialPulse {
+  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 2px #ffd75e; }
+  50% { transform: translateY(-3px); box-shadow: 0 0 12px #ffd75e; }
+}
+
+.tutorial-highlight {
+  animation: tutorialPulse 1.1s infinite ease-in-out !important;
+  z-index: 40 !important;
+}

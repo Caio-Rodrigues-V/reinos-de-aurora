@@ -44,6 +44,13 @@ function actorClasse(id: string, nomePack: string): ArteAtorNinja {
   };
 }
 
+export const VISUAIS_APRENDIZ = [
+  { id: 'Boy', nome: 'Viajante' },
+  { id: 'EggBoy', nome: 'Aventureiro' },
+  { id: 'EggGirl', nome: 'Exploradora' },
+  { id: 'Child', nome: 'Novato' },
+] as const;
+
 export const ARTE_CLASSES: Record<string, ArteAtorNinja> = {
   aprendiz: actorClasse('aprendiz', 'Boy'),
   'aprendiz-celeste': actorClasse('aprendiz-celeste', 'Child'),
@@ -656,7 +663,17 @@ export function resolverIdClasseNinja(classe: ClasseId): string {
   return 'aprendiz';
 }
 
-export function obterArteClasse(classe: ClasseId): ArteAtorNinja {
+export function obterArteClasse(
+  classe: ClasseId,
+  visualAprendizId?: string
+): ArteAtorNinja {
+  if (
+    (classe === 'aprendiz' || classe === 'aprendiz-celeste') &&
+    visualAprendizId &&
+    VISUAIS_APRENDIZ.some((v) => v.id === visualAprendizId)
+  ) {
+    return actorClasse(classe, visualAprendizId);
+  }
   return ARTE_CLASSES[resolverIdClasseNinja(classe)] ?? ARTE_CLASSES.aprendiz;
 }
 

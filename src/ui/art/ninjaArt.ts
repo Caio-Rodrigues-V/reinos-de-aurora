@@ -86,6 +86,7 @@ export function calcularDirecao4(dx: number, dy: number): Direcao4 {
 export interface OpcoesDesenhoNinja {
   tipo: 'classe' | 'monstro';
   id: string;
+  visualAprendizId?: string;
   x: number;
   y: number;
   direcao: Direcao4;
@@ -105,7 +106,7 @@ export function desenharAtorNinja(
 ): boolean {
   const arte =
     op.tipo === 'classe'
-      ? obterArteClasse(op.id as ClasseId)
+      ? obterArteClasse(op.id as ClasseId, op.visualAprendizId)
       : obterArteMonstro(op.id);
   const img = carregarImagem(arte.sheet);
   if (!img) return false;

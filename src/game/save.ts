@@ -48,6 +48,7 @@ export interface SaveJogo {
   chefesDerrotados?: Record<string, number>;
   quadroContratos?: EstadoQuadroContratos;
   atalhosSkills?: (string | null)[];
+  tutorialPasso?: number | null;
   trilhaMissao: TrilhaMissao | null;
   missoesConcluidas: string[];
 }
@@ -67,6 +68,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     diarioAbates: {},
     chefesDerrotados: {},
     atalhosSkills: Array(9).fill(null),
+    tutorialPasso: 0,
     trilhaMissao: null,
     missoesConcluidas: [],
   };

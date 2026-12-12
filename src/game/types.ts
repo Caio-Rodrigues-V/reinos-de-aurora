@@ -117,6 +117,7 @@ export interface Personagem {
   renascimentos: number;
   almasEstelares: number;
   transcendido: boolean;
+  visualAprendizId?: string;
   selosCaca?: number;
   titulo?: string | null;
   buffsTemporarios?: {

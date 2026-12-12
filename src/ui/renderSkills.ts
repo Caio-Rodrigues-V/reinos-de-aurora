@@ -267,7 +267,37 @@ export function renderizarHabilidades(
     aoAtualizar();
   });
 
-  rascActions.append(btnDescartar, btnAplicar);
+  const btnSugerido = document.createElement('button');
+  btnSugerido.type = 'button';
+  btnSugerido.className = 'btn';
+  btnSugerido.textContent = 'Distribuir sugerido';
+  btnSugerido.disabled = rascunho.pontosRestantes <= 0;
+  btnSugerido.addEventListener('click', () => {
+    const ordemSug =
+      classeAtual.perfilBotSugerido?.rotacaoHabilidades ?? [];
+    const todas = obterTodasHabilidadesClasse(personagem.classe);
+    const fila = [
+      ...ordemSug,
+      ...todas.map((h) => h.id).filter((id) => !ordemSug.includes(id)),
+    ];
+    let guard = 0;
+    while (rascunho.pontosRestantes > 0 && guard < 100) {
+      let progrediu = false;
+      for (const hId of fila) {
+        if (rascunho.pontosRestantes <= 0) break;
+        if (incrementarRascunhoHabilidade(personagem, rascunho, hId)) {
+          progrediu = true;
+        }
+      }
+      if (!progrediu) break;
+      guard += 1;
+    }
+    ui.mensagem = 'Pontos distribuídos no rascunho conforme a classe. Clique em Aplicar!';
+    ui.erro = false;
+    aoAtualizar();
+  });
+
+  rascActions.append(btnDescartar, btnSugerido, btnAplicar);
   skillsPanel.appendChild(rascActions);
   grid.appendChild(skillsPanel);
 
