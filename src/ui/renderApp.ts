@@ -42,6 +42,12 @@ import {
   type EstadoCidadeUi,
 } from './renderCity';
 import {
+  atualizarEstadoNuvem,
+  criarEstadoNuvemUi,
+  renderizarContaNuvem,
+  type EstadoNuvemUi,
+} from './renderCloud';
+import {
   criarEstadoDebugUi,
   renderizarPainelDebug,
   type EstadoDebugUi,
@@ -76,6 +82,7 @@ import {
   tentarCarregarSpritesheet,
 } from './sprites';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
+import { sincronizarPersonagemNuvem } from './supabase';
 
 type AbaAtiva =
   | 'caca'
@@ -86,6 +93,7 @@ type AbaAtiva =
   | 'cartas'
   | 'enciclopedia'
   | 'analise'
+  | 'conta'
   | 'ficha'
   | 'debug';
 
@@ -119,6 +127,7 @@ export function montarAplicacao(
   const estadoEnciclopediaUi: EstadoEnciclopediaUi =
     criarEstadoEnciclopediaUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
+  const estadoNuvemUi: EstadoNuvemUi = criarEstadoNuvemUi();
   const debugAtivo =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).has('debug');
@@ -338,7 +347,8 @@ export function montarAplicacao(
     if (
       (abaAtiva === 'bot' ||
         abaAtiva === 'mochila' ||
-        abaAtiva === 'enciclopedia') &&
+        abaAtiva === 'enciclopedia' ||
+        abaAtiva === 'conta') &&
       editandoInput
     ) {
       if (abaAtiva === 'bot') {
@@ -489,6 +499,16 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabConta = document.createElement('button');
+    btnTabConta.type = 'button';
+    btnTabConta.className =
+      abaAtiva === 'conta' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabConta.textContent = estadoNuvemUi.usuario ? 'Conta (ON)' : 'Conta';
+    btnTabConta.addEventListener('click', () => {
+      abaAtiva = 'conta';
+      render();
+    });
+
     const btnTabFicha = document.createElement('button');
     btnTabFicha.type = 'button';
     btnTabFicha.className = abaAtiva === 'ficha' ? 'btn btn-tab active' : 'btn btn-tab';
@@ -507,6 +527,7 @@ export function montarAplicacao(
       btnTabCartas,
       btnTabEnciclopedia,
       btnTabAnalise,
+      btnTabConta,
       btnTabFicha
     );
 
@@ -723,6 +744,25 @@ export function montarAplicacao(
         },
         (resumo) => {
           resumoDormir = resumo;
+        }
+      );
+    } else if (abaAtiva === 'conta') {
+      renderizarContaNuvem(
+        contentHost,
+        save,
+        estadoNuvemUi,
+        render,
+        (novoSave, characterId) => {
+          save = novoSave;
+          estadoNuvemUi.personagemAtivoId = characterId;
+          estadoNuvemUi.mensagem = `Personagem "${save.personagem.nome}" carregado da nuvem.`;
+          estadoNuvemUi.erro = false;
+          estadoBotUi = criarEstadoBotUi(
+            save.configBot,
+            save.estadoCaca.mapaAtualId
+          );
+          salvarJogoLocal(save);
+          render();
         }
       );
     } else if (abaAtiva === 'bot') {
@@ -998,12 +1038,30 @@ export function montarAplicacao(
     render();
   }, DURACAO_TICK_MS);
 
-  // Auto-save a cada 10 segundos e ao fechar a aba
+  // Auto-save local a cada 10 segundos e ao fechar a aba
   window.setInterval(() => {
     salvarJogoLocal(save);
   }, 10000);
 
+  // Sincronização na nuvem a cada 60 segundos
+  window.setInterval(() => {
+    if (estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId) {
+      void sincronizarPersonagemNuvem(
+        estadoNuvemUi.personagemAtivoId,
+        save
+      ).then((res) => {
+        if (res.sucesso) {
+          estadoNuvemUi.ultimoSyncTexto = `Sync: ${new Date().toLocaleTimeString(
+            'pt-BR'
+          )}`;
+        }
+      });
+    }
+  }, 60000);
+
   window.addEventListener('beforeunload', () => {
     salvarJogoLocal(save);
   });
+
+  void atualizarEstadoNuvem(estadoNuvemUi, render);
 }
