@@ -64,6 +64,8 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
     mochila: [],
     equipamentos: criarEquipamentosVazios(),
     proximoItemUid: 1,
+    cartasLivres: {},
+    albumCartas: {},
   };
 
   adicionarItemMochila(personagem, 'pocao-hp-menor', 15);

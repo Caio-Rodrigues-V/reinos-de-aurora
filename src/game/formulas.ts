@@ -1,4 +1,5 @@
 import { DEFINICOES_CLASSES } from './data/attributes';
+import { buscarCartaPorId } from './data/cards';
 import { buscarHabilidadeClasse } from './data/classes';
 import { buscarDefinicaoItem } from './data/items';
 import type { Atributos, EstatisticasDerivadas, Personagem } from './types';
@@ -47,6 +48,8 @@ interface BonusEquipamentos {
   atributos: Atributos;
   ataque: number;
   defesa: number;
+  critico: number;
+  esquiva: number;
 }
 
 function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
@@ -61,6 +64,8 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
     },
     ataque: 0,
     defesa: 0,
+    critico: 0,
+    esquiva: 0,
   };
 
   const equipamentos = personagem.equipamentos;
@@ -93,15 +98,62 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
       bonus.atributos.destreza += def.bonusAtributos.destreza ?? 0;
       bonus.atributos.sorte += def.bonusAtributos.sorte ?? 0;
     }
+
+    for (const cartaId of item.cartasEncaixadas ?? []) {
+      const carta = buscarCartaPorId(cartaId);
+      if (!carta) continue;
+      const ef = carta.efeito;
+      if (ef.ataqueBonus) bonus.ataque += ef.ataqueBonus;
+      if (ef.defesaBonus) bonus.defesa += ef.defesaBonus;
+      if (ef.criticoBonus) bonus.critico += ef.criticoBonus;
+      if (ef.esquivaBonus) bonus.esquiva += ef.esquivaBonus;
+      if (ef.bonusAtributos) {
+        bonus.atributos.forca += ef.bonusAtributos.forca ?? 0;
+        bonus.atributos.agilidade += ef.bonusAtributos.agilidade ?? 0;
+        bonus.atributos.vitalidade += ef.bonusAtributos.vitalidade ?? 0;
+        bonus.atributos.inteligencia += ef.bonusAtributos.inteligencia ?? 0;
+        bonus.atributos.destreza += ef.bonusAtributos.destreza ?? 0;
+        bonus.atributos.sorte += ef.bonusAtributos.sorte ?? 0;
+      }
+    }
   }
 
   return bonus;
+}
+
+export function calcularModificadoresCartasCombate(
+  personagem: Personagem,
+  monstroId: string
+): { danoExtraPercent: number; rouboHpPercent: number } {
+  let danoExtraPercent = 0;
+  let rouboHpPercent = 0;
+
+  for (const item of Object.values(personagem.equipamentos ?? {})) {
+    if (!item) continue;
+    for (const cartaId of item.cartasEncaixadas ?? []) {
+      const carta = buscarCartaPorId(cartaId);
+      if (!carta) continue;
+      if (carta.efeito.rouboHpPercent) {
+        rouboHpPercent += carta.efeito.rouboHpPercent;
+      }
+      if (
+        carta.efeito.danoExtraMonstroId === monstroId &&
+        carta.efeito.danoExtraPercent
+      ) {
+        danoExtraPercent += carta.efeito.danoExtraPercent;
+      }
+    }
+  }
+
+  return { danoExtraPercent, rouboHpPercent };
 }
 
 function atributosEfetivos(personagem: Personagem): {
   atributos: Atributos;
   ataqueEquip: number;
   defesaEquip: number;
+  criticoEquip: number;
+  esquivaEquip: number;
 } {
   const b = somarBonusEquipamentos(personagem);
   return {
@@ -115,6 +167,8 @@ function atributosEfetivos(personagem: Personagem): {
     },
     ataqueEquip: b.ataque,
     defesaEquip: b.defesa,
+    criticoEquip: b.critico,
+    esquivaEquip: b.esquiva,
   };
 }
 
@@ -161,10 +215,12 @@ export function calcularPrecisao(personagem: Personagem): number {
 }
 
 export function calcularEsquiva(personagem: Personagem): number {
-  const { agilidade, sorte } = atributosEfetivos(personagem).atributos;
+  const { atributos, esquivaEquip } = atributosEfetivos(personagem);
+  const { agilidade, sorte } = atributos;
   const passivo = somarPassivosHabilidades(personagem).esquiva;
   return (
     18 +
+    esquivaEquip +
     passivo +
     Math.floor(personagem.nivelBase * 1.3) +
     agilidade * 2 +
@@ -173,9 +229,10 @@ export function calcularEsquiva(personagem: Personagem): number {
 }
 
 export function calcularCritico(personagem: Personagem): number {
-  const { sorte, destreza } = atributosEfetivos(personagem).atributos;
+  const { atributos, criticoEquip } = atributosEfetivos(personagem);
+  const { sorte, destreza } = atributos;
   const passivo = somarPassivosHabilidades(personagem).critico;
-  const bruto = 2 + passivo + sorte * 0.45 + destreza * 0.08;
+  const bruto = 2 + criticoEquip + passivo + sorte * 0.45 + destreza * 0.08;
   return Math.min(85, Math.round(bruto * 10) / 10);
 }
 

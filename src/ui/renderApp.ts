@@ -28,6 +28,11 @@ import {
   type EstadoBotUi,
 } from './renderBotConfig';
 import {
+  criarEstadoCartasUi,
+  renderizarCartas,
+  type EstadoCartasUi,
+} from './renderCards';
+import {
   renderizarConteudoFicha,
   type EstadoFichaUi,
 } from './renderCharacterSheet';
@@ -54,6 +59,7 @@ type AbaAtiva =
   | 'mochila'
   | 'cidade'
   | 'skills'
+  | 'cartas'
   | 'analise'
   | 'ficha';
 
@@ -83,6 +89,7 @@ export function montarAplicacao(
   const estadoMochilaUi: EstadoMochilaUi = criarEstadoMochilaUi();
   const estadoCidadeUi: EstadoCidadeUi = criarEstadoCidadeUi();
   const estadoSkillsUi: EstadoSkillsUi = criarEstadoSkillsUi();
+  const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
 
   function desenharMapa2D(canvas: HTMLCanvasElement): void {
@@ -325,6 +332,16 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabCartas = document.createElement('button');
+    btnTabCartas.type = 'button';
+    btnTabCartas.className =
+      abaAtiva === 'cartas' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabCartas.textContent = 'Cartas';
+    btnTabCartas.addEventListener('click', () => {
+      abaAtiva = 'cartas';
+      render();
+    });
+
     const btnTabAnalise = document.createElement('button');
     btnTabAnalise.type = 'button';
     btnTabAnalise.className =
@@ -350,6 +367,7 @@ export function montarAplicacao(
       btnTabMochila,
       btnTabCidade,
       btnTabSkills,
+      btnTabCartas,
       btnTabAnalise,
       btnTabFicha
     );
@@ -380,6 +398,20 @@ export function montarAplicacao(
       </div>
     `;
     shell.appendChild(vitals);
+
+    if (estadoCaca.destaqueCarta) {
+      const cardBanner = document.createElement('section');
+      cardBanner.className = 'tooltip-box';
+      cardBanner.style.borderColor = '#f5b942';
+      cardBanner.innerHTML = `
+        <div class="panel-header" style="border-bottom-color: rgba(245, 185, 66, 0.3)">
+          <span class="tooltip-title" style="color: #f5b942">Carta Rara Encontrada! ${estadoCaca.destaqueCarta.nome}</span>
+          <button type="button" class="btn" id="btn-fechar-destaque-carta">Fechar</button>
+        </div>
+        <div>${estadoCaca.destaqueCarta.efeitoDescricao}</div>
+      `;
+      shell.appendChild(cardBanner);
+    }
 
     if (resumoDormir) {
       const resumoCard = document.createElement('section');
@@ -428,6 +460,8 @@ export function montarAplicacao(
         estadoSkillsUi,
         render
       );
+    } else if (abaAtiva === 'cartas') {
+      renderizarCartas(contentHost, personagem, estadoCartasUi, render);
     } else if (abaAtiva === 'analise') {
       renderizarAnalise(
         contentHost,
@@ -472,6 +506,12 @@ export function montarAplicacao(
     const btnFecharResumo = document.getElementById('btn-fechar-resumo-dormir');
     btnFecharResumo?.addEventListener('click', () => {
       resumoDormir = null;
+      render();
+    });
+
+    const btnFecharCarta = document.getElementById('btn-fechar-destaque-carta');
+    btnFecharCarta?.addEventListener('click', () => {
+      estadoCaca.destaqueCarta = null;
       render();
     });
 

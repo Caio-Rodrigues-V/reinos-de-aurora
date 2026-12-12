@@ -86,4 +86,6 @@ export interface Personagem {
   mochila: ItemNaMochila[];
   equipamentos: EquipamentosPersonagem;
   proximoItemUid: number;
+  cartasLivres: Record<string, number>;
+  albumCartas: Record<string, number>;
 }

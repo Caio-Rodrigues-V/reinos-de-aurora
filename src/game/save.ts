@@ -60,11 +60,15 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   if (typeof obj.version !== 'number') return null;
   if (!obj.personagem || !obj.estadoCaca || !obj.configBot) return null;
 
+  const personagem = obj.personagem;
+  personagem.cartasLivres = personagem.cartasLivres ?? {};
+  personagem.albumCartas = personagem.albumCartas ?? {};
+
   return {
     version: SAVE_VERSION,
     salvoEmMs: typeof obj.salvoEmMs === 'number' ? obj.salvoEmMs : Date.now(),
     isVip: Boolean(obj.isVip),
-    personagem: obj.personagem,
+    personagem,
     estadoCaca: obj.estadoCaca,
     configBot: obj.configBot,
     analise: obj.analise ?? criarEstadoAnalise(),

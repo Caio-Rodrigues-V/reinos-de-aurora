@@ -5,7 +5,9 @@ import {
   type EstadoAnalise,
 } from './analytics';
 import type { ConfiguracaoBot } from './bot';
+import { registrarCartaObtida } from './cards';
 import { ganharXpBase, ganharXpClasse } from './character';
+import { buscarCartaPorMonstroId } from './data/cards';
 import { buscarHabilidadeClasse } from './data/classes';
 import {
   MAPAS,
@@ -13,7 +15,10 @@ import {
   type DefinicaoMapa,
   type DefinicaoMonstro,
 } from './data/maps';
-import { calcularEstatisticas } from './formulas';
+import {
+  calcularEstatisticas,
+  calcularModificadoresCartasCombate,
+} from './formulas';
 import {
   adicionarItemMochila,
   calcularPesoAtual,
@@ -89,6 +94,7 @@ export interface EstadoCaca {
   tickAtual: number;
   recargaHabilidades: Record<string, number>;
   acaoAtualBot: string;
+  destaqueCarta: { cartaId: string; nome: string; efeitoDescricao: string } | null;
   contadoresSessao: ContadoresSessaoBot;
   logCombate: string[];
   itensColetados: Record<string, ItemColetadoResumo>;
@@ -134,6 +140,7 @@ export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
     tickAtual: 0,
     recargaHabilidades: {},
     acaoAtualBot: 'Descansando na cidade',
+    destaqueCarta: null,
     contadoresSessao: {
       abates: 0,
       pocoesHpUsadas: 0,
@@ -745,6 +752,11 @@ export function processarTickCombate(
 
   // 3) Combate corpo a corpo no alcance
   estado.acaoAtualBot = `Atacando ${alvo.definicao.nome}`;
+  const modCartas = calcularModificadoresCartasCombate(
+    personagem,
+    alvo.definicao.id
+  );
+  const multCarta = 1 + modCartas.danoExtraPercent / 100;
   const segundosPorTick = DURACAO_TICK_MS / 1000;
   estado.acumuladorAtaqueJogador += stats.velocidadeAtaque * segundosPorTick;
 
@@ -786,9 +798,16 @@ export function processarTickCombate(
           const mult = defHab.multiplicadorDano + (nivel - 1) * 0.12;
           const danoSkill = Math.max(
             1,
-            Math.floor(baseAtk * mult - alvo.definicao.defesa * 0.5)
+            Math.floor((baseAtk * mult - alvo.definicao.defesa * 0.5) * multCarta)
           );
           alvo.hpAtual = Math.max(0, alvo.hpAtual - danoSkill);
+          if (modCartas.rouboHpPercent > 0) {
+            const roubo = Math.max(
+              1,
+              Math.floor((danoSkill * modCartas.rouboHpPercent) / 100)
+            );
+            personagem.hp = Math.min(stats.hpMaximo, personagem.hp + roubo);
+          }
           registrarLog(
             estado,
             `${defHab.nome} causou ${danoSkill} em ${alvo.definicao.nome}!`
@@ -828,9 +847,16 @@ export function processarTickCombate(
     const reducao = isCrit ? 0 : alvo.definicao.defesa;
     const danoFinal = Math.max(
       1,
-      Math.floor((danoBruto - reducao) * (isCrit ? 1.5 : 1))
+      Math.floor((danoBruto - reducao) * (isCrit ? 1.5 : 1) * multCarta)
     );
     alvo.hpAtual = Math.max(0, alvo.hpAtual - danoFinal);
+    if (modCartas.rouboHpPercent > 0) {
+      const roubo = Math.max(
+        1,
+        Math.floor((danoFinal * modCartas.rouboHpPercent) / 100)
+      );
+      personagem.hp = Math.min(stats.hpMaximo, personagem.hp + roubo);
+    }
   }
 
   if (alvo.hpAtual <= 0) {
@@ -880,6 +906,28 @@ export function processarTickCombate(
           x: Math.max(16, Math.min(MAPA_LARGURA - 16, alvo.x + ox.valor)),
           y: Math.max(16, Math.min(MAPA_ALTURA - 16, alvo.y + oy.valor)),
         });
+      }
+    }
+
+    const cartaMonstro = buscarCartaPorMonstroId(alvo.definicao.id);
+    if (cartaMonstro) {
+      const chanceCarta = cartaMonstro.chanceDropPercent * mult;
+      const rCarta = proximoRng(estado.seed);
+      estado.seed = rCarta.proximaSeed;
+      if (rCarta.valor * 100 < chanceCarta) {
+        registrarCartaObtida(personagem, cartaMonstro.id);
+        estado.destaqueCarta = {
+          cartaId: cartaMonstro.id,
+          nome: cartaMonstro.nome,
+          efeitoDescricao: cartaMonstro.efeitoDescricao,
+        };
+        if (analise) {
+          registrarEventoAnalise(analise, agoraMs, 0, 0, 0, 1);
+        }
+        registrarLog(
+          estado,
+          `[CARTA RARA!] ${cartaMonstro.nome} obtida (${cartaMonstro.efeitoDescricao})`
+        );
       }
     }
 
