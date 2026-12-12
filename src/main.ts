@@ -1,7 +1,10 @@
-import { renderTitleScreen } from './ui/renderTitle';
+import './ui/styles.css';
+import { criarPersonagem } from './game/character';
+import { montarFichaPersonagem } from './ui/renderCharacterSheet';
 
 const app = document.querySelector<HTMLElement>('#app');
 
 if (app) {
-  renderTitleScreen(app);
+  const personagem = criarPersonagem('Viajante');
+  montarFichaPersonagem(app, personagem);
 }
