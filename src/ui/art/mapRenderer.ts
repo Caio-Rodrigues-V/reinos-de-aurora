@@ -479,6 +479,17 @@ export class RenderizadorMapa60fps {
       const corRar = COR_RARIDADE_ICONE[loot.raridade ?? 'comum'];
       const sx = Math.round(lx - camRenderX);
       const sy = Math.round(ly - camRenderY);
+      if (
+        loot.raridade === 'raro' ||
+        loot.raridade === 'lendario' ||
+        loot.raridade === 'epico'
+      ) {
+        ctx.save();
+        ctx.globalAlpha = 0.28 + Math.sin(agoraMs / 180) * 0.1;
+        ctx.fillStyle = corRar;
+        ctx.fillRect(sx - 2, sy - 42, 4, 42);
+        ctx.restore();
+      }
 
       entidades.push({
         y: ly,

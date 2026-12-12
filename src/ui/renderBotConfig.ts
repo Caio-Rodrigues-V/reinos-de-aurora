@@ -400,6 +400,19 @@ export function renderizarConfiguracaoBot(
     check.append(cb, span);
     content.appendChild(check);
 
+    const checkComum = document.createElement('label');
+    checkComum.className = 'check-row';
+    const cbComum = document.createElement('input');
+    cbComum.type = 'checkbox';
+    cbComum.checked = Boolean(ui.rascunho.coleta.ignorarMateriaisComuns);
+    cbComum.addEventListener('change', () => {
+      ui.rascunho.coleta.ignorarMateriaisComuns = cbComum.checked;
+    });
+    const spanComum = document.createElement('span');
+    spanComum.textContent = 'Ignorar materiais comuns';
+    checkComum.append(cbComum, spanComum);
+    content.appendChild(checkComum);
+
     content.appendChild(
       criarCampoNumero(
         'Raio de coleta no mapa (px)',

@@ -1174,13 +1174,19 @@ export function processarTickCombate(
   // 1) Coletar loot do chão dentro do raio
   if (configBot.coleta.coletarDoChao && estado.lootsNoChao.length > 0) {
     const ignorados = new Set(configBot.coleta.itensIgnorados);
+    const ignorarMatComuns = Boolean(configBot.coleta.ignorarMateriaisComuns);
     const lootsValidos = estado.lootsNoChao
-      .filter(
-        (l) =>
-          !ignorados.has(l.itemId) &&
+      .filter((l) => {
+        if (ignorados.has(l.itemId)) return false;
+        if (ignorarMatComuns && l.raridade === 'comum') {
+          const defL = buscarDefinicaoItem(l.itemId);
+          if (defL?.categoria === 'material') return false;
+        }
+        return (
           distancia(estado.jogadorX, estado.jogadorY, l.x, l.y) <=
-            configBot.coleta.raioColeta
-      )
+          configBot.coleta.raioColeta
+        );
+      })
       .sort(
         (a, b) =>
           distancia(estado.jogadorX, estado.jogadorY, a.x, a.y) -
@@ -1572,17 +1578,31 @@ export function processarTickCombate(
         const destCelY = Math.max(1, Math.min(GRID_ROWS - 2, celY + oy.valor));
         const defDrop = buscarDefinicaoItem(drop.itemId);
 
+        const rar = defDrop?.raridade ?? 'comum';
         estado.lootsNoChao.push({
           uid: estado.proximoUid++,
           itemId: drop.itemId,
           nome: drop.nome,
-          raridade: defDrop?.raridade ?? 'comum',
+          raridade: rar,
           x: celulaParaPx(destCelX),
           y: celulaParaPx(destCelY),
           origemX: alvo.x,
           origemY: alvo.y,
           criadoTick: estado.tickAtual,
         });
+        if (rar === 'raro' || rar === 'lendario' || rar === 'epico') {
+          emitirEventoVisual(estado, {
+            tipo: 'loot',
+            x: celulaParaPx(destCelX),
+            y: celulaParaPx(destCelY),
+            texto: drop.nome,
+            cor: rar === 'epico' ? '#b57cf0' : '#ffd75e',
+          });
+          registrarLog(
+            estado,
+            `[DROP ${rar.toUpperCase()}!] ${drop.nome} caiu no chão!`
+          );
+        }
       }
     }
 

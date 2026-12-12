@@ -1,5 +1,6 @@
 import type { AcaoJogo } from '../game/actions';
 import { filtrarPalavroes } from '../game/chatFilter';
+import { ganharXpBase, ganharXpClasse } from '../game/character';
 import {
   DURACAO_TICK_MS,
   MAPA_ALTURA,
@@ -14,6 +15,11 @@ import {
 } from '../game/combat';
 import { garantirQuadroDoDia, progressoContrato } from '../game/contracts';
 import {
+  RECOMPENSAS_LOGIN_7_DIAS,
+  atualizarEstadoLoginDiario,
+  resgatarLoginDiario,
+} from '../game/dailyLogin';
+import {
   ICONES_HUD_NINJA,
   VISUAIS_APRENDIZ,
   obterArteClasse,
@@ -24,11 +30,11 @@ import {
   PONTOS_INICIAIS_ATRIBUTO,
 } from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
-import { MAPAS } from '../game/data/maps';
+import { MAPAS, buscarMapaPorId } from '../game/data/maps';
 import { iconeSkill } from '../game/data/skillIcones';
 import { SKILLS } from '../game/data/skills';
 import { calcularEstatisticas } from '../game/formulas';
-import { usarConsumivel } from '../game/inventory';
+import { adicionarItemMochila, usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES } from '../game/missions';
 import {
   criarSavePadrao,
@@ -127,7 +133,12 @@ import {
 } from './renderVip';
 import {
   definirMudo,
+  definirVolumeEfeitos,
+  definirVolumeMusica,
   estaMudo,
+  obterVolumeEfeitos,
+  obterVolumeMusica,
+  tocarMusicaMapa,
   tocarSomAtaque,
   tocarSomCritico,
   tocarSomLoot,
@@ -181,10 +192,58 @@ export function montarAplicacao(
   saveInicial: SaveJogo
 ): void {
   let save = saveInicial;
+  const agoraBootMs = Date.now();
+  save.loginDiario = atualizarEstadoLoginDiario(save.loginDiario, agoraBootMs);
   let resumoDormir: ResumoModoDormir | null = finalizarModoDormirSeAtivo(
     save,
-    Date.now()
+    agoraBootMs
   );
+  let resumoFora: {
+    minutos: number;
+    xpBase: number;
+    xpClasse: number;
+    niveisBase: number;
+    coroas: number;
+    itens: string[];
+  } | null = null;
+
+  if (
+    !resumoDormir &&
+    existeSaveLocal() &&
+    save.salvoEmMs > 0 &&
+    agoraBootMs - save.salvoEmMs >= 5 * 60 * 1000
+  ) {
+    const limiteMin = save.isVip ? 480 : 240;
+    const minutos = Math.min(
+      limiteMin,
+      Math.floor((agoraBootMs - save.salvoEmMs) / 60000)
+    );
+    const mapaOff = buscarMapaPorId(save.estadoCaca.mapaAtualId);
+    const monRef = mapaOff.monstros[0];
+    const abatesEst = Math.max(1, Math.floor(minutos * 8 * 0.7));
+    const xpBase = abatesEst * monRef.xpBase;
+    const xpClasse = abatesEst * monRef.xpClasse;
+    const coroas = abatesEst * monRef.coroas;
+    const niveisBase = ganharXpBase(save.personagem, xpBase);
+    ganharXpClasse(save.personagem, xpClasse);
+    save.personagem.coroas += coroas;
+    const itensGanhos: string[] = [];
+    for (const d of monRef.tabelaDrops.slice(0, 2)) {
+      const qtd = Math.max(1, Math.floor((abatesEst * d.chancePercent) / 300));
+      if (adicionarItemMochila(save.personagem, d.itemId, qtd).sucesso) {
+        itensGanhos.push(`${qtd}x ${d.nome}`);
+      }
+    }
+    resumoFora = {
+      minutos,
+      xpBase,
+      xpClasse,
+      niveisBase,
+      coroas,
+      itens: itensGanhos,
+    };
+    salvarJogoLocal(save);
+  }
   if (resumoDormir) {
     salvarJogoLocal(save);
   }
@@ -632,13 +691,47 @@ export function montarAplicacao(
           render
         );
       } else {
-        subHost.innerHTML = `
-          <div class="tooltip-box">
-            <div class="tooltip-title">Créditos — Reinos de Aurora</div>
-            <div>Sprites, tilesets, efeitos e fonte pixel: Ninja Adventure Asset Pack (CC0).</div>
-            <div>Motor e lógica: Reinos de Aurora (TypeScript + Vite + Canvas 2D).</div>
-          </div>
+        const audioCard = document.createElement('div');
+        audioCard.className = 'tooltip-box';
+        audioCard.style.marginBottom = '10px';
+        audioCard.innerHTML = `
+          <div class="tooltip-title">Configurações de Áudio</div>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px">
+            <span>Volume da Música</span>
+            <input id="cfg-vol-musica" type="range" min="0" max="100" value="${Math.round(
+              obterVolumeMusica() * 100
+            )}" />
+          </label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px">
+            <span>Volume dos Efeitos</span>
+            <input id="cfg-vol-efeitos" type="range" min="0" max="100" value="${Math.round(
+              obterVolumeEfeitos() * 100
+            )}" />
+          </label>
         `;
+        subHost.appendChild(audioCard);
+        audioCard
+          .querySelector('#cfg-vol-musica')
+          ?.addEventListener('input', (ev) => {
+            const val = Number((ev.target as HTMLInputElement).value) / 100;
+            definirVolumeMusica(val);
+            tocarMusicaMapa(save.estadoCaca.mapaAtualId);
+          });
+        audioCard
+          .querySelector('#cfg-vol-efeitos')
+          ?.addEventListener('input', (ev) => {
+            const val = Number((ev.target as HTMLInputElement).value) / 100;
+            definirVolumeEfeitos(val);
+          });
+
+        const credCard = document.createElement('div');
+        credCard.className = 'tooltip-box';
+        credCard.innerHTML = `
+          <div class="tooltip-title">Créditos — Reinos de Aurora</div>
+          <div>Sprites, tilesets, efeitos, áudio e fonte: Ninja Adventure Asset Pack (CC0) &amp; Pixelify Sans (OFL).</div>
+          <div>Motor e lógica: Reinos de Aurora (TypeScript + Vite + Canvas 2D).</div>
+        `;
+        subHost.appendChild(credCard);
       }
       body.appendChild(subHost);
     }
@@ -1202,7 +1295,7 @@ export function montarAplicacao(
     `;
     viewport.appendChild(bossWrap);
 
-    // Destaque de carta / resumo dormir
+    // Destaque de carta / resumo dormir / retorno offline / login diário
     if (estadoCaca.destaqueCarta) {
       const banner = document.createElement('div');
       banner.className = 'hud-box hud-alert-banner';
@@ -1214,6 +1307,67 @@ export function montarAplicacao(
         <div>${estadoCaca.destaqueCarta.efeitoDescricao}</div>
       `;
       viewport.appendChild(banner);
+    } else if (resumoFora) {
+      const banner = document.createElement('div');
+      banner.className = 'hud-box hud-alert-banner';
+      banner.innerHTML = `
+        <div class="panel-header">
+          <strong style="color:#ffd75e">Enquanto você estava fora (${resumoFora.minutos} min)</strong>
+          <button type="button" class="btn" id="btn-fechar-resumo-fora">X</button>
+        </div>
+        <div style="font-size:12px">
+          +${resumoFora.xpBase} XP Base${
+            resumoFora.niveisBase > 0 ? ` (+${resumoFora.niveisBase} Nv.)` : ''
+          } · +${resumoFora.xpClasse} XP Classe · +${resumoFora.coroas} Coroas
+          ${
+            resumoFora.itens.length > 0
+              ? `<div>Itens: ${resumoFora.itens.join(', ')}</div>`
+              : ''
+          }
+        </div>
+      `;
+      viewport.appendChild(banner);
+      banner
+        .querySelector('#btn-fechar-resumo-fora')
+        ?.addEventListener('click', () => {
+          resumoFora = null;
+          render();
+        });
+    } else if (
+      telaInicial === null &&
+      save.loginDiario &&
+      !save.loginDiario.resgatadoHoje
+    ) {
+      const dia = save.loginDiario.diaAtual;
+      const rec =
+        RECOMPENSAS_LOGIN_7_DIAS.find((r) => r.dia === dia) ??
+        RECOMPENSAS_LOGIN_7_DIAS[0];
+      const banner = document.createElement('div');
+      banner.className = 'hud-box hud-alert-banner';
+      banner.innerHTML = `
+        <div class="panel-header">
+          <strong style="color:#8fdc5a">Login Diário — Dia ${dia}/7</strong>
+          <button type="button" class="btn btn-tab active" id="btn-resgatar-login-diario">Resgatar</button>
+        </div>
+        <div style="font-size:12px">Recompensa de hoje: <strong>${rec.titulo}</strong></div>
+      `;
+      viewport.appendChild(banner);
+      banner
+        .querySelector('#btn-resgatar-login-diario')
+        ?.addEventListener('click', () => {
+          if (!save.loginDiario) return;
+          const res = resgatarLoginDiario(
+            save.personagem,
+            save.loginDiario,
+            Date.now()
+          );
+          if (res.sucesso) {
+            tocarSomLoot();
+            adicionarToast(res.mensagem, 'mochila');
+            salvarJogoLocal(save);
+          }
+          render();
+        });
     } else if (resumoDormir) {
       const banner = document.createElement('div');
       banner.className = 'hud-box hud-alert-banner';
@@ -1682,6 +1836,7 @@ export function montarAplicacao(
         ultimoEventoSomId = ev.id;
         if (ev.tipo === 'critico') tocarSomCritico();
         else if (ev.tipo === 'nivel') tocarSomNivel();
+        else if (ev.tipo === 'loot') tocarSomLoot();
         else if (ev.tipo === 'dano' || ev.tipo === 'skill') tocarSomAtaque();
       }
       if (
@@ -1805,6 +1960,14 @@ export function montarAplicacao(
   window.addEventListener('beforeunload', () => {
     salvarJogoLocal(save);
   });
+
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      tocarMusicaMapa(save.estadoCaca.mapaAtualId);
+    },
+    { once: true }
+  );
 
   void atualizarEstadoNuvem(estadoNuvemUi, () => {
     if (estadoNuvemUi.usuario) {

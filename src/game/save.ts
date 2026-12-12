@@ -7,6 +7,7 @@ import { criarConfiguracaoBotPadrao, type ConfiguracaoBot } from './bot';
 import { criarPersonagem, ganharXpBase, ganharXpClasse } from './character';
 import { criarEstadoCaca, type EstadoCaca } from './combat';
 import type { EstadoQuadroContratos } from './contracts';
+import type { EstadoLoginDiario } from './dailyLogin';
 import { xpNecessariaBase, xpNecessariaClasse } from './data/attributes';
 import { buscarMapaPorId } from './data/maps';
 import type { TrilhaMissao } from './missions';
@@ -49,6 +50,7 @@ export interface SaveJogo {
   quadroContratos?: EstadoQuadroContratos;
   atalhosSkills?: (string | null)[];
   tutorialPasso?: number | null;
+  loginDiario?: EstadoLoginDiario;
   trilhaMissao: TrilhaMissao | null;
   missoesConcluidas: string[];
 }

@@ -118,13 +118,25 @@ export function renderizarMochila(
 
   const pesoAtual = calcularPesoAtual(personagem);
   const pesoMax = calcularPesoMaximo(personagem);
+  const pesoPct = pesoMax > 0 ? Math.round((pesoAtual / pesoMax) * 100) : 0;
 
   bagPanel.innerHTML = `
     <div class="panel-header">
       <h2>Mochila</h2>
-      <span class="points-pill">Peso: ${pesoAtual} / ${pesoMax}</span>
+      <span class="points-pill" style="${
+        pesoPct >= 90 ? 'border-color:#e8505b;color:#ff8f8f' : ''
+      }">Peso: ${pesoAtual} / ${pesoMax} (${pesoPct}%)</span>
     </div>
   `;
+
+  if (pesoPct >= 90) {
+    const avisoPeso = document.createElement('div');
+    avisoPeso.className = 'feedback error';
+    avisoPeso.style.marginBottom = '8px';
+    avisoPeso.textContent =
+      'Aviso: mochila acima de 90% do peso! Venda ou guarde itens.';
+    bagPanel.appendChild(avisoPeso);
+  }
 
   const tabs = document.createElement('div');
   tabs.className = 'nav-tabs';
@@ -183,7 +195,61 @@ export function renderizarMochila(
     aoAtualizar();
   });
 
-  controls.append(buscaInp, ordSelect);
+  const pontuacaoEquip = (it: ItemNaMochila): number => {
+    const d = buscarDefinicaoItem(it.itemId);
+    const atr = Object.values(d?.bonusAtributos ?? {}).reduce(
+      (a, b) => a + (b ?? 0),
+      0
+    );
+    return (
+      (d?.ataqueBonus ?? 0) +
+      (d?.defesaBonus ?? 0) +
+      atr * 3 +
+      it.nivelRefino * 5 +
+      it.slotsCarta * 4
+    );
+  };
+
+  const btnEquiparMelhor = document.createElement('button');
+  btnEquiparMelhor.type = 'button';
+  btnEquiparMelhor.className = 'btn btn-tab active';
+  btnEquiparMelhor.textContent = 'Equipar melhor';
+  btnEquiparMelhor.addEventListener('click', () => {
+    let equipados = 0;
+    const candidatos = personagem.mochila
+      .filter((it) => it.categoria === 'equipamento')
+      .sort((a, b) => pontuacaoEquip(b) - pontuacaoEquip(a));
+    for (const cand of candidatos) {
+      const defC = buscarDefinicaoItem(cand.itemId);
+      const slotRaw = defC?.slotEquipamento;
+      if (!slotRaw) continue;
+      const slot: SlotEquipamento =
+        slotRaw === 'acessorio'
+          ? !personagem.equipamentos.acessorio1
+            ? 'acessorio1'
+            : !personagem.equipamentos.acessorio2
+              ? 'acessorio2'
+              : pontuacaoEquip(personagem.equipamentos.acessorio1) <=
+                  pontuacaoEquip(personagem.equipamentos.acessorio2)
+                ? 'acessorio1'
+                : 'acessorio2'
+          : slotRaw;
+      const atual = personagem.equipamentos[slot];
+      if (!atual || pontuacaoEquip(cand) > pontuacaoEquip(atual)) {
+        if (equiparItem(personagem, cand.uid).sucesso) {
+          equipados += 1;
+        }
+      }
+    }
+    ui.mensagem =
+      equipados > 0
+        ? `${equipados} equipamento(s) melhorado(s) equipado(s)!`
+        : 'Você já está com os melhores equipamentos disponíveis.';
+    ui.erro = false;
+    aoAtualizar();
+  });
+
+  controls.append(buscaInp, ordSelect, btnEquiparMelhor);
   bagPanel.appendChild(controls);
 
   const itensFiltrados = filtrarEOrdenarItens(
@@ -214,6 +280,37 @@ export function renderizarMochila(
       const row = document.createElement('div');
       row.className = 'slot-row';
 
+      let compHtml = '';
+      if (item.categoria === 'equipamento' && def?.slotEquipamento) {
+        const slotComp: SlotEquipamento =
+          def.slotEquipamento === 'acessorio' ? 'acessorio1' : def.slotEquipamento;
+        const atualEq = personagem.equipamentos[slotComp];
+        const dAtq =
+          (def.ataqueBonus ?? 0) -
+          (atualEq ? (buscarDefinicaoItem(atualEq.itemId)?.ataqueBonus ?? 0) : 0);
+        const dDef =
+          (def.defesaBonus ?? 0) -
+          (atualEq ? (buscarDefinicaoItem(atualEq.itemId)?.defesaBonus ?? 0) : 0);
+        const partes: string[] = [];
+        if (dAtq !== 0) {
+          partes.push(
+            `<span style="color:${dAtq > 0 ? '#8fdc5a' : '#ff6b6b'}">ATQ ${
+              dAtq > 0 ? `+${dAtq} ▲` : `${dAtq} ▼`
+            }</span>`
+          );
+        }
+        if (dDef !== 0) {
+          partes.push(
+            `<span style="color:${dDef > 0 ? '#8fdc5a' : '#ff6b6b'}">DEF ${
+              dDef > 0 ? `+${dDef} ▲` : `${dDef} ▼`
+            }</span>`
+          );
+        }
+        if (partes.length > 0) {
+          compHtml = `<span>Comparação: ${partes.join(' · ')}</span>`;
+        }
+      }
+
       const meta = document.createElement('div');
       meta.className = 'slot-meta';
       meta.innerHTML = `
@@ -226,6 +323,7 @@ export function renderizarMochila(
         }${infoExtras} · Venda: ${
           (def?.valorVenda ?? 5) + item.nivelRefino * 15
         } Coroas</span>
+        ${compHtml}
       `;
 
       const btns = document.createElement('div');

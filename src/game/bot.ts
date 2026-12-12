@@ -36,6 +36,7 @@ export interface ConfiguracaoBotDados {
     coletarDoChao: boolean;
     raioColeta: number;
     itensIgnorados: string[];
+    ignorarMateriaisComuns?: boolean;
   };
   cidade: {
     voltarPorPeso: boolean;
@@ -81,6 +82,7 @@ export function clonarDadosBot(
     coleta: {
       ...dados.coleta,
       itensIgnorados: [...dados.coleta.itensIgnorados],
+      ignorarMateriaisComuns: dados.coleta.ignorarMateriaisComuns ?? false,
     },
     cidade: { ...dados.cidade },
     grupo: {
