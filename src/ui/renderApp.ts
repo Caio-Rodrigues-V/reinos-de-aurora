@@ -9,12 +9,19 @@ import {
   moverJogadorParaCelula,
   processarTickCombate,
   selecionarMapa,
+  usarHabilidadeAtalho,
 } from '../game/combat';
 import { garantirQuadroDoDia } from '../game/contracts';
-import { ICONES_HUD_NINJA, obterArteClasse } from '../game/data/arte';
+import {
+  ICONES_HUD_NINJA,
+  obterArteClasse,
+  obterArteMonstro,
+} from '../game/data/arte';
 import { DEFINICOES_CLASSES } from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
 import { MAPAS } from '../game/data/maps';
+import { iconeSkill } from '../game/data/skillIcones';
+import { SKILLS } from '../game/data/skills';
 import { calcularEstatisticas } from '../game/formulas';
 import { usarConsumivel } from '../game/inventory';
 import {
@@ -23,6 +30,14 @@ import {
   type ResumoModoDormir,
   type SaveJogo,
 } from '../game/save';
+import {
+  podeIniciarProvaClasse,
+  requisitosHabilidadeAtendidos,
+} from '../game/skills';
+import {
+  criarTooltipSkillHtml,
+  vincularTooltipSkill,
+} from './art/skillIcons';
 import {
   RenderizadorMapa60fps,
   ZOOM_MAPA_NINJA,
@@ -263,13 +278,29 @@ export function montarAplicacao(
 
   function usarAtalhoTecla(slotIdx: number): void {
     const { personagem, estadoCaca, configBot } = save;
-    if (slotIdx === 6) {
-      // Tecla 7: Poção HP
-      const idxHp = personagem.mochila.findIndex(
-        (it) => it.itemId === 'pocao-hp-pequena'
+    const habId =
+      save.atalhosSkills?.[slotIdx] ??
+      configBot.ataque.rotacaoHabilidades[slotIdx];
+    if (!habId) {
+      janelaAtiva = 'habilidades';
+      render();
+      return;
+    }
+    usarHabilidadeAtalho(personagem, estadoCaca, habId);
+    atualizarHud();
+  }
+
+  function usarPocaoRapida(tipo: 'hp' | 'sp'): void {
+    const { personagem, estadoCaca } = save;
+    if (tipo === 'hp') {
+      const itHp = personagem.mochila.find(
+        (it) =>
+          it.itemId === 'pocao-hp-menor' ||
+          it.itemId === 'pocao-hp-media' ||
+          it.itemId === 'pocao-hp-grande'
       );
-      const consumiu = idxHp >= 0 ? usarConsumivel(personagem, idxHp) : false;
-      if (!consumiu && estadoCaca.pocoesHp > 0) {
+      const res = itHp ? usarConsumivel(personagem, itHp.uid) : null;
+      if (!res?.sucesso && estadoCaca.pocoesHp > 0) {
         const stats = calcularEstatisticas(personagem);
         estadoCaca.pocoesHp -= 1;
         personagem.hp = Math.min(stats.hpMaximo, personagem.hp + 80);
@@ -277,30 +308,57 @@ export function montarAplicacao(
       atualizarHud();
       return;
     }
-    if (slotIdx === 7) {
-      // Tecla 8: Poção SP
-      const idxSp = personagem.mochila.findIndex(
-        (it) => it.itemId === 'pocao-sp-pequena'
-      );
-      const consumiu = idxSp >= 0 ? usarConsumivel(personagem, idxSp) : false;
-      if (!consumiu && estadoCaca.pocoesSp > 0) {
-        const stats = calcularEstatisticas(personagem);
-        estadoCaca.pocoesSp -= 1;
-        personagem.sp = Math.min(stats.spMaximo, personagem.sp + 40);
-      }
-      atualizarHud();
-      return;
+    const itSp = personagem.mochila.find((it) => it.itemId === 'pocao-sp-menor');
+    const res = itSp ? usarConsumivel(personagem, itSp.uid) : null;
+    if (!res?.sucesso && estadoCaca.pocoesSp > 0) {
+      const stats = calcularEstatisticas(personagem);
+      estadoCaca.pocoesSp -= 1;
+      personagem.sp = Math.min(stats.spMaximo, personagem.sp + 40);
     }
+    atualizarHud();
+  }
 
-    const habId = configBot.ataque.rotacaoHabilidades[slotIdx];
-    if (!habId) {
-      janelaAtiva = 'habilidades';
-      render();
-      return;
-    }
-    if (!estadoCaca.cacando) {
-      alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
-      render();
+  const toastsAtivos: Array<{
+    id: number;
+    texto: string;
+    janela: JanelaAtiva;
+  }> = [];
+  let proximoToastId = 1;
+
+  function adicionarToast(texto: string, janela: JanelaAtiva): void {
+    const id = proximoToastId++;
+    toastsAtivos.push({ id, texto, janela });
+    if (toastsAtivos.length > 4) toastsAtivos.shift();
+    renderizarToasts();
+    window.setTimeout(() => {
+      const idx = toastsAtivos.findIndex((t) => t.id === id);
+      if (idx >= 0) {
+        toastsAtivos.splice(idx, 1);
+        renderizarToasts();
+      }
+    }, 5000);
+  }
+
+  function renderizarToasts(): void {
+    const wrap = document.getElementById('hud-toast-wrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    for (const t of toastsAtivos) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-box';
+      btn.style.pointerEvents = 'auto';
+      btn.style.cursor = 'pointer';
+      btn.style.padding = '6px 10px';
+      btn.style.fontSize = '12px';
+      btn.style.textAlign = 'left';
+      btn.style.borderColor = '#ffd75e';
+      btn.textContent = t.texto;
+      btn.addEventListener('click', () => {
+        janelaAtiva = t.janela;
+        render();
+      });
+      wrap.appendChild(btn);
     }
   }
 
@@ -324,7 +382,7 @@ export function montarAplicacao(
       return;
     }
     const num = Number(ev.key);
-    if (num >= 1 && num <= 8) {
+    if (num >= 1 && num <= 9) {
       usarAtalhoTecla(num - 1);
     }
   });
@@ -704,42 +762,88 @@ export function montarAplicacao(
     }
     viewport.appendChild(bottomLeft);
 
-    // 5) Embaixo, no centro: barra de atalhos 1..8 + botão Ligar/Desligar Bot
+    // 5) Embaixo, no centro: barra de atalhos 1..9 + poções + botão Ligar/Desligar Bot
     const bottomCenter = document.createElement('section');
     bottomCenter.className = 'hud-box hud-bottom-center';
 
     const slotsWrap = document.createElement('div');
     slotsWrap.className = 'hud-hotbar-slots';
 
-    for (let i = 0; i < 6; i += 1) {
-      const habId = configBot.ataque.rotacaoHabilidades[i];
+    for (let i = 0; i < 9; i += 1) {
+      const habId =
+        save.atalhosSkills?.[i] ?? configBot.ataque.rotacaoHabilidades[i];
       const habDef = habId
         ? buscarHabilidadeClasse(personagem.classe, habId)
         : undefined;
+      const skillMeta = habId ? SKILLS.find((x) => x.id === habId) : undefined;
       const btnSlot = document.createElement('button');
       btnSlot.type = 'button';
+      btnSlot.id = `hud-skill-slot-${i}`;
       btnSlot.className = 'hud-slot-btn';
-      btnSlot.title = habDef ? habDef.nome : `Atalho ${i + 1} (vazio)`;
-      btnSlot.innerHTML = `<span class="hud-slot-key">${i + 1}</span><span>${
-        habDef ? habDef.nome.slice(0, 6) : '-'
-      }</span>`;
+      btnSlot.style.position = 'relative';
+      btnSlot.style.overflow = 'hidden';
+
+      if (habDef && habId) {
+        const semSp = personagem.sp < habDef.custoSp;
+        const ticksCd = estadoCaca.recargaHabilidades[habId] ?? 0;
+        const cdSeg = Math.ceil(ticksCd / 20);
+        const pctCd =
+          habDef.recargaTicks > 0
+            ? Math.min(1, ticksCd / habDef.recargaTicks)
+            : 0;
+        const deg = Math.round(pctCd * 360);
+        btnSlot.style.filter = semSp ? 'grayscale(1)' : 'none';
+        btnSlot.style.opacity = semSp ? '0.55' : '1';
+        btnSlot.innerHTML = `
+          <span class="hud-slot-key">${i + 1}</span>
+          <img src="${iconeSkill(habId)}" alt="${habDef.nome}" width="24" height="24" style="image-rendering:pixelated" />
+          <span id="hud-slot-cd-${i}" style="position:absolute;inset:0;display:${
+            ticksCd > 0 ? 'flex' : 'none'
+          };align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#fff;background:conic-gradient(rgba(0,0,0,0.72) ${deg}deg, transparent 0deg)">${
+            cdSeg > 0 ? `${cdSeg}s` : ''
+          }</span>
+        `;
+        if (skillMeta) {
+          vincularTooltipSkill(btnSlot, () =>
+            criarTooltipSkillHtml(
+              skillMeta,
+              personagem.habilidadesAprendidas[habId] ?? 0
+            )
+          );
+        }
+      } else {
+        btnSlot.title = `Atalho ${i + 1} (arraste uma skill aqui)`;
+        btnSlot.innerHTML = `<span class="hud-slot-key">${i + 1}</span><span>-</span>`;
+      }
+
+      btnSlot.addEventListener('dragover', (ev) => {
+        ev.preventDefault();
+      });
+      btnSlot.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        const droppedId = ev.dataTransfer?.getData('text/plain');
+        if (!droppedId) return;
+        if (!save.atalhosSkills) save.atalhosSkills = Array(9).fill(null);
+        save.atalhosSkills[i] = droppedId;
+        render();
+      });
       btnSlot.addEventListener('click', () => usarAtalhoTecla(i));
       slotsWrap.appendChild(btnSlot);
     }
 
-    const btnSlot7 = document.createElement('button');
-    btnSlot7.type = 'button';
-    btnSlot7.className = 'hud-slot-btn';
-    btnSlot7.innerHTML = `<span class="hud-slot-key">7</span><img src="${ICONES_HUD_NINJA.pocaoHp}" alt="HP"/><span id="hud-slot-hp">${estadoCaca.pocoesHp}</span>`;
-    btnSlot7.addEventListener('click', () => usarAtalhoTecla(6));
+    const btnSlotHp = document.createElement('button');
+    btnSlotHp.type = 'button';
+    btnSlotHp.className = 'hud-slot-btn';
+    btnSlotHp.innerHTML = `<span class="hud-slot-key">HP</span><img src="${ICONES_HUD_NINJA.pocaoHp}" alt="HP"/><span id="hud-slot-hp">${estadoCaca.pocoesHp}</span>`;
+    btnSlotHp.addEventListener('click', () => usarPocaoRapida('hp'));
 
-    const btnSlot8 = document.createElement('button');
-    btnSlot8.type = 'button';
-    btnSlot8.className = 'hud-slot-btn';
-    btnSlot8.innerHTML = `<span class="hud-slot-key">8</span><img src="${ICONES_HUD_NINJA.pocaoSp}" alt="SP"/><span id="hud-slot-sp">${estadoCaca.pocoesSp}</span>`;
-    btnSlot8.addEventListener('click', () => usarAtalhoTecla(7));
+    const btnSlotSp = document.createElement('button');
+    btnSlotSp.type = 'button';
+    btnSlotSp.className = 'hud-slot-btn';
+    btnSlotSp.innerHTML = `<span class="hud-slot-key">SP</span><img src="${ICONES_HUD_NINJA.pocaoSp}" alt="SP"/><span id="hud-slot-sp">${estadoCaca.pocoesSp}</span>`;
+    btnSlotSp.addEventListener('click', () => usarPocaoRapida('sp'));
 
-    slotsWrap.append(btnSlot7, btnSlot8);
+    slotsWrap.append(btnSlotHp, btnSlotSp);
 
     const btnHunt = document.createElement('button');
     btnHunt.type = 'button';
@@ -806,6 +910,56 @@ export function montarAplicacao(
       `;
       viewport.appendChild(modal);
     }
+
+    // Painel de alvo no topo (estilo MMO)
+    const alvoAtual = estadoCaca.monstrosNoMapa.find(
+      (m) => m.uid === estadoCaca.alvoMonstroUid && m.vivo
+    );
+    const targetPanel = document.createElement('section');
+    targetPanel.id = 'hud-target-panel';
+    targetPanel.className = 'hud-box';
+    targetPanel.style.position = 'absolute';
+    targetPanel.style.top = '10px';
+    targetPanel.style.left = '50%';
+    targetPanel.style.transform = 'translateX(-50%)';
+    targetPanel.style.minWidth = '230px';
+    targetPanel.style.zIndex = '15';
+    targetPanel.style.display = alvoAtual ? 'flex' : 'none';
+    targetPanel.style.alignItems = 'center';
+    targetPanel.style.gap = '8px';
+    targetPanel.style.padding = '6px 10px';
+    targetPanel.innerHTML = `
+      <img id="hud-target-img" src="${
+        alvoAtual ? obterArteMonstro(alvoAtual.definicao.id).faceset : ''
+      }" alt="" width="32" height="32" style="image-rendering:pixelated;border-radius:4px;border:1px solid #6b6f8a" />
+      <div style="flex:1;min-width:160px">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+          <strong id="hud-target-nome">${alvoAtual?.definicao.nome ?? ''}</strong>
+          <span id="hud-target-lvl" style="font-weight:bold"></span>
+        </div>
+        <div class="bar-track" style="height:8px;margin-top:3px">
+          <div id="hud-target-hp-bar" class="bar-fill bar-hp" style="width:100%"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:#cbd5f0;margin-top:2px">
+          <span id="hud-target-hp-text"></span>
+          <span id="hud-target-elem"></span>
+        </div>
+      </div>
+    `;
+    viewport.appendChild(targetPanel);
+
+    // Container de toasts no canto
+    const toastWrap = document.createElement('div');
+    toastWrap.id = 'hud-toast-wrap';
+    toastWrap.style.position = 'absolute';
+    toastWrap.style.right = '12px';
+    toastWrap.style.bottom = '82px';
+    toastWrap.style.display = 'flex';
+    toastWrap.style.flexDirection = 'column';
+    toastWrap.style.gap = '6px';
+    toastWrap.style.zIndex = '25';
+    toastWrap.style.pointerEvents = 'none';
+    viewport.appendChild(toastWrap);
 
     // Aviso e barra de HP do chefe no topo
     const chefeVivo = estadoCaca.monstrosNoMapa.find((m) => m.vivo && m.isChefe);
@@ -917,6 +1071,7 @@ export function montarAplicacao(
     }
 
     container.appendChild(viewport);
+    renderizarToasts();
 
     document.getElementById('btn-trilha-historia')?.addEventListener('click', () => {
       save.trilhaMissao = 'com-historia';
@@ -1043,6 +1198,84 @@ export function montarAplicacao(
     const acaoBotEl = document.getElementById('hud-acao-bot');
     if (acaoBotEl) acaoBotEl.textContent = estadoCaca.acaoAtualBot;
 
+    // Atualiza cooldowns & SP na barra 1..9
+    for (let i = 0; i < 9; i += 1) {
+      const btn = document.getElementById(`hud-skill-slot-${i}`);
+      const cdEl = document.getElementById(`hud-slot-cd-${i}`);
+      const habId =
+        save.atalhosSkills?.[i] ?? save.configBot.ataque.rotacaoHabilidades[i];
+      if (!btn || !habId) continue;
+      const habDef = buscarHabilidadeClasse(personagem.classe, habId);
+      if (!habDef) continue;
+      const semSp = personagem.sp < habDef.custoSp;
+      btn.style.filter = semSp ? 'grayscale(1)' : 'none';
+      btn.style.opacity = semSp ? '0.55' : '1';
+      if (cdEl) {
+        const ticksCd = estadoCaca.recargaHabilidades[habId] ?? 0;
+        if (ticksCd > 0) {
+          const cdSeg = Math.ceil(ticksCd / 20);
+          const pct =
+            habDef.recargaTicks > 0
+              ? Math.min(1, ticksCd / habDef.recargaTicks)
+              : 0;
+          const deg = Math.round(pct * 360);
+          cdEl.style.display = 'flex';
+          cdEl.style.background = `conic-gradient(rgba(0,0,0,0.72) ${deg}deg, transparent 0deg)`;
+          cdEl.textContent = `${cdSeg}s`;
+        } else {
+          cdEl.style.display = 'none';
+        }
+      }
+    }
+
+    // Atualiza painel de alvo MMO no topo
+    const alvoAtual = estadoCaca.monstrosNoMapa.find(
+      (m) => m.uid === estadoCaca.alvoMonstroUid && m.vivo
+    );
+    const targetPanel = document.getElementById('hud-target-panel');
+    if (targetPanel) {
+      if (alvoAtual) {
+        targetPanel.style.display = 'flex';
+        const imgEl = document.getElementById('hud-target-img') as HTMLImageElement | null;
+        if (imgEl) imgEl.src = obterArteMonstro(alvoAtual.definicao.id).faceset;
+        const nomeEl = document.getElementById('hud-target-nome');
+        if (nomeEl) nomeEl.textContent = alvoAtual.definicao.nome;
+        const lvlEl = document.getElementById('hud-target-lvl');
+        if (lvlEl) {
+          const diff = alvoAtual.definicao.nivel - personagem.nivelBase;
+          lvlEl.style.color =
+            diff >= 5
+              ? '#ff6b6b'
+              : diff >= 1
+                ? '#ffd75e'
+                : diff >= -5
+                  ? '#f5f2ec'
+                  : '#8fdc5a';
+          lvlEl.textContent = `Nv.${alvoAtual.definicao.nivel}`;
+        }
+        const hpBarT = document.getElementById('hud-target-hp-bar');
+        if (hpBarT) {
+          const pctT = Math.max(
+            0,
+            Math.min(100, Math.round((alvoAtual.hpAtual / alvoAtual.hpMaximo) * 100))
+          );
+          hpBarT.style.width = `${pctT}%`;
+        }
+        const hpTextT = document.getElementById('hud-target-hp-text');
+        if (hpTextT) hpTextT.textContent = `${alvoAtual.hpAtual}/${alvoAtual.hpMaximo}`;
+        const elemT = document.getElementById('hud-target-elem');
+        if (elemT) {
+          elemT.textContent = alvoAtual.isChefe
+            ? 'Chefe'
+            : alvoAtual.isElite
+              ? 'Elite'
+              : 'Neutro';
+        }
+      } else {
+        targetPanel.style.display = 'none';
+      }
+    }
+
     const chefeVivo = estadoCaca.monstrosNoMapa.find((m) => m.vivo && m.isChefe);
     const bossWrap = document.getElementById('hud-boss-wrap');
     if (bossWrap) {
@@ -1110,6 +1343,20 @@ export function montarAplicacao(
     const nivelBaseAntes = save.personagem.nivelBase;
     const nivelClasseAntes = save.personagem.nivelClasse;
     const classeAntes = save.personagem.classe;
+    const provaAntes = podeIniciarProvaClasse(save.personagem).pode;
+    const desbloqueadasAntes = new Set(
+      DEFINICOES_CLASSES[save.personagem.classe]
+        ? SKILLS.filter(
+            (s) =>
+              s.classe === save.personagem.classe &&
+              requisitosHabilidadeAtendidos(
+                save.personagem.classe,
+                save.personagem.habilidadesAprendidas,
+                s.id
+              ).atendidos
+          ).map((s) => s.id)
+        : []
+    );
     const mapaAntes = save.estadoCaca.mapaAtualId;
     const cacandoAntes = save.estadoCaca.cacando;
     const emCidadeAntes = save.estadoCaca.emCidade;
@@ -1179,6 +1426,28 @@ export function montarAplicacao(
     }
 
     const cartaDepois = save.estadoCaca.destaqueCarta?.cartaId ?? null;
+    if (save.personagem.nivelClasse > nivelClasseAntes) {
+      adicionarToast(
+        `Nível de classe ${save.personagem.nivelClasse}! +1 ponto de habilidade`,
+        'habilidades'
+      );
+      for (const s of SKILLS) {
+        if (
+          s.classe === save.personagem.classe &&
+          !desbloqueadasAntes.has(s.id) &&
+          requisitosHabilidadeAtendidos(
+            save.personagem.classe,
+            save.personagem.habilidadesAprendidas,
+            s.id
+          ).atendidos
+        ) {
+          adicionarToast(`Nova skill liberada: ${s.nome}`, 'habilidades');
+        }
+      }
+    }
+    if (!provaAntes && podeIniciarProvaClasse(save.personagem).pode) {
+      adicionarToast('Pronto para a prova de evolução de classe!', 'habilidades');
+    }
     const mudancaEstrutural =
       executouTick &&
       (save.personagem.nivelBase !== nivelBaseAntes ||

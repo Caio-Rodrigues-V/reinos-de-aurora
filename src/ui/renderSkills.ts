@@ -3,7 +3,7 @@ import {
   CATALOGO_CLASSES,
   obterTodasHabilidadesClasse,
 } from '../game/data/classes';
-import { COR_ELEMENTO } from '../game/data/skills';
+import { COR_ELEMENTO, SKILLS } from '../game/data/skills';
 import { calcularEstatisticas } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
 import {
@@ -25,7 +25,11 @@ import {
   type RascunhoHabilidades,
 } from '../game/skills';
 import type { ClasseId, Personagem } from '../game/types';
-import { criarHtmlIconeSkill } from './art/skillIcons';
+import {
+  criarHtmlIconeSkill,
+  criarTooltipSkillHtml,
+  vincularTooltipSkill,
+} from './art/skillIcons';
 
 export interface EstadoSkillsUi {
   rascunho: RascunhoHabilidades | null;
@@ -111,6 +115,19 @@ export function renderizarHabilidades(
       row.className = req.atendidos ? 'slot-row' : 'slot-row skill-locked';
       if (!req.atendidos) {
         row.style.opacity = '0.55';
+      }
+      if (hab.tipo !== 'passiva' && nivelReal > 0) {
+        row.draggable = true;
+        row.style.cursor = 'grab';
+        row.addEventListener('dragstart', (ev) => {
+          ev.dataTransfer?.setData('text/plain', hab.id);
+        });
+      }
+      const skillDef = SKILLS.find((x) => x.id === hab.id);
+      if (skillDef) {
+        vincularTooltipSkill(row, () =>
+          criarTooltipSkillHtml(skillDef, nivelRasc, req.faltando)
+        );
       }
 
       const recargaSeg = Math.round((hab.recargaTicks / 4) * 10) / 10;

@@ -6,9 +6,14 @@ import {
   type DefinicaoClasseCompleta,
 } from '../game/data/classes';
 import { MAPAS } from '../game/data/maps';
-import { CAMINHO, COR_ELEMENTO } from '../game/data/skills';
+import { CAMINHO, COR_ELEMENTO, SKILLS } from '../game/data/skills';
 import type { ClasseId, Personagem } from '../game/types';
-import { corDaClasse, criarHtmlIconeSkill } from './art/skillIcons';
+import {
+  corDaClasse,
+  criarHtmlIconeSkill,
+  criarTooltipSkillHtml,
+  vincularTooltipSkill,
+} from './art/skillIcons';
 
 export interface EstadoCodiceUi {
   classeSelecionadaId: ClasseId;
@@ -170,6 +175,10 @@ function renderizarCardDetalheClasse(
 
     const row = document.createElement('div');
     row.className = 'slot-row';
+    const skillDef = SKILLS.find((x) => x.id === hab.id);
+    if (skillDef) {
+      vincularTooltipSkill(row, () => criarTooltipSkillHtml(skillDef, nivelAtual));
+    }
     if (reqs) {
       row.style.borderLeft = `3px solid ${cor}`;
       row.style.paddingLeft = '8px';

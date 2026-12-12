@@ -47,6 +47,7 @@ export interface SaveJogo {
   diarioAbates: Record<string, number>;
   chefesDerrotados?: Record<string, number>;
   quadroContratos?: EstadoQuadroContratos;
+  atalhosSkills?: (string | null)[];
   trilhaMissao: TrilhaMissao | null;
   missoesConcluidas: string[];
 }
@@ -65,6 +66,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     modoDormir: null,
     diarioAbates: {},
     chefesDerrotados: {},
+    atalhosSkills: Array(9).fill(null),
     trilhaMissao: null,
     missoesConcluidas: [],
   };
@@ -110,6 +112,11 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   estadoCaca.avisoChefe = estadoCaca.avisoChefe ?? null;
   estadoCaca.chefesDerrotados =
     estadoCaca.chefesDerrotados ?? obj.chefesDerrotados ?? {};
+  const atalhos = Array.isArray(obj.atalhosSkills)
+    ? [...obj.atalhosSkills.slice(0, 9)]
+    : [];
+  while (atalhos.length < 9) atalhos.push(null);
+  obj.atalhosSkills = atalhos;
   estadoCaca.jogadorAnteriorX =
     estadoCaca.jogadorAnteriorX ?? estadoCaca.jogadorX ?? 512;
   estadoCaca.jogadorAnteriorY =

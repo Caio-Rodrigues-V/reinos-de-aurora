@@ -110,6 +110,7 @@ export interface EventoVisualCombate {
   texto: string;
   cor?: string;
   habilidadeNome?: string;
+  skillId?: string;
   atacanteX?: number;
   atacanteY?: number;
   alvoX?: number;
@@ -630,6 +631,118 @@ export function definirBotLigado(
   estado.acaoAtualBot = `Caçando em ${mapa.nome}`;
   registrarLog(estado, `Bot iniciado em ${mapa.nome}!`);
   return { sucesso: true, mensagem: 'Bot iniciado.' };
+}
+
+export function usarHabilidadeAtalho(
+  personagem: Personagem,
+  estado: EstadoCaca,
+  habId: string
+): { sucesso: boolean; mensagem: string } {
+  if (estado.emCidade || estado.ticksRecuperacaoRestantes > 0) {
+    return { sucesso: false, mensagem: 'Não é possível usar habilidades agora.' };
+  }
+  const nivel = personagem.habilidadesAprendidas?.[habId] ?? 0;
+  if (nivel <= 0) {
+    return { sucesso: false, mensagem: 'Habilidade não aprendida.' };
+  }
+  const defHab = buscarHabilidadeClasse(personagem.classe, habId);
+  if (!defHab || defHab.tipo === 'passiva') {
+    return { sucesso: false, mensagem: 'Habilidade passiva não pode ser ativada.' };
+  }
+  if ((estado.recargaHabilidades[habId] ?? 0) > 0) {
+    return { sucesso: false, mensagem: 'Habilidade em recarga.' };
+  }
+  if (personagem.sp < defHab.custoSp) {
+    return { sucesso: false, mensagem: 'SP insuficiente.' };
+  }
+
+  const stats = calcularEstatisticas(personagem);
+  if (defHab.curaHpBase) {
+    personagem.sp -= defHab.custoSp;
+    estado.recargaHabilidades[habId] = defHab.recargaTicks;
+    const cura = defHab.curaHpBase + (nivel - 1) * 20;
+    personagem.hp = Math.min(stats.hpMaximo, personagem.hp + cura);
+    emitirEventoVisual(estado, {
+      tipo: 'cura',
+      x: estado.jogadorX,
+      y: estado.jogadorY - 22,
+      texto: `+${cura}`,
+      habilidadeNome: `${defHab.nome}!`,
+      skillId: habId,
+    });
+    registrarLog(estado, `${defHab.nome} recuperou ${cura} HP.`);
+    return { sucesso: true, mensagem: `${defHab.nome} usada.` };
+  }
+
+  let alvo = estado.monstrosNoMapa.find(
+    (m) => m.uid === estado.alvoMonstroUid && m.vivo
+  );
+  if (!alvo) {
+    alvo = estado.monstrosNoMapa
+      .filter((m) => m.vivo)
+      .sort(
+        (a, b) =>
+          distancia(estado.jogadorX, estado.jogadorY, a.x, a.y) -
+          distancia(estado.jogadorX, estado.jogadorY, b.x, b.y)
+      )[0];
+    if (alvo) estado.alvoMonstroUid = alvo.uid;
+  }
+
+  if (!alvo && defHab.tipo !== 'buff') {
+    return { sucesso: false, mensagem: 'Nenhum alvo no mapa.' };
+  }
+
+  personagem.sp -= defHab.custoSp;
+  estado.recargaHabilidades[habId] = defHab.recargaTicks;
+
+  if (!alvo || defHab.tipo === 'buff') {
+    emitirEventoVisual(estado, {
+      tipo: 'skill',
+      x: estado.jogadorX,
+      y: estado.jogadorY - 20,
+      texto: defHab.nome,
+      cor: COR_ELEMENTO[defHab.elemento],
+      habilidadeNome: `${defHab.nome}!`,
+      skillId: habId,
+    });
+    registrarLog(estado, `Ativou ${defHab.nome}!`);
+    return { sucesso: true, mensagem: `${defHab.nome} ativada.` };
+  }
+
+  const baseAtk = defHab.usaAtaqueMagico
+    ? stats.ataqueMagico
+    : stats.ataqueFisico;
+  const mult = defHab.multiplicadorDano + (nivel - 1) * 0.12;
+  const danoSkill = Math.max(
+    1,
+    Math.floor(baseAtk * mult - alvo.definicao.defesa * 0.5)
+  );
+  alvo.hpAtual = Math.max(0, alvo.hpAtual - danoSkill);
+  estado.ultimoAtaqueTick = estado.tickAtual;
+  estado.ultimoAlvoX = alvo.x;
+  estado.ultimoAlvoY = alvo.y;
+
+  emitirEventoVisual(estado, {
+    tipo: 'skill',
+    x: alvo.x,
+    y: alvo.y - 18,
+    texto: `${danoSkill}`,
+    cor: COR_ELEMENTO[defHab.elemento],
+    habilidadeNome: `${defHab.nome}!`,
+    skillId: habId,
+    atacanteX: estado.jogadorX,
+    atacanteY: estado.jogadorY,
+    alvoX: alvo.x,
+    alvoY: alvo.y,
+    alvoUid: alvo.uid,
+    duracaoGolpeMs: 360,
+    atrasoMs: 180,
+  });
+  registrarLog(
+    estado,
+    `${defHab.nome} causou ${danoSkill} em ${alvo.definicao.nome}!`
+  );
+  return { sucesso: true, mensagem: `${defHab.nome} usada.` };
 }
 
 export function alternarCaca(
@@ -1194,6 +1307,7 @@ export function processarTickCombate(
             texto: `${danoSkill}`,
             cor: COR_ELEMENTO[defHab.elemento],
             habilidadeNome: `${defHab.nome}!`,
+            skillId: habId,
             atacanteX: estado.jogadorX,
             atacanteY: estado.jogadorY,
             alvoX: alvo.x,

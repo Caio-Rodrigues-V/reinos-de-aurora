@@ -36,6 +36,10 @@ function carregarImagem(url: string): HTMLImageElement | null {
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
 
+export function obterImagemUrl(url: string): HTMLImageElement | null {
+  return carregarImagem(url);
+}
+
 export function iniciarArteNinja(aoCarregar?: () => void): void {
   callbackAoCarregar = aoCarregar;
   if (iniciado || typeof window === 'undefined') return;

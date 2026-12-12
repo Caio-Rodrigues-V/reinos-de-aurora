@@ -6,6 +6,7 @@ import {
 } from '../../game/combat';
 import { ARTE_MAPAS } from '../../game/data/arte';
 import { buscarMapaPorId } from '../../game/data/maps';
+import { iconeSkill } from '../../game/data/skillIcones';
 import type { Personagem } from '../../game/types';
 import { obterCorMonstro, obterVisualClasse } from '../sprites';
 import { PoolNumerosDano } from './damagePool';
@@ -15,6 +16,7 @@ import {
   desenharAtorNinja,
   desenharFxNinja,
   obterFundoMapaNinja,
+  obterImagemUrl,
   type AnimNinja,
   type Direcao4,
 } from './ninjaArt';
@@ -76,6 +78,7 @@ export class RenderizadorMapa60fps {
   private hitStopAteMs = 0;
   private tremorAteMs = 0;
   private skillTexto = '';
+  private skillId: string | null = null;
   private skillAteMs = 0;
   private levelUpAteMs = 0;
 
@@ -187,7 +190,8 @@ export class RenderizadorMapa60fps {
 
     if (ev.tipo === 'skill') {
       this.skillTexto = ev.habilidadeNome ?? ev.texto;
-      this.skillAteMs = agoraMs + 850;
+      this.skillId = ev.skillId ?? null;
+      this.skillAteMs = agoraMs + 800;
     }
 
     const cor =
@@ -694,7 +698,14 @@ export class RenderizadorMapa60fps {
         ctx.fillText(nomeExibido, jx, jy - 13);
 
         if (agoraMs < this.skillAteMs && this.skillTexto) {
-          const rest = (this.skillAteMs - agoraMs) / 850;
+          const rest = (this.skillAteMs - agoraMs) / 800;
+          const imgSk = this.skillId
+            ? obterImagemUrl(iconeSkill(this.skillId))
+            : null;
+          if (imgSk) {
+            const wTxt = ctx.measureText(this.skillTexto).width;
+            ctx.drawImage(imgSk, jx - wTxt / 2 - 10, jy - 26, 8, 8);
+          }
           ctx.fillStyle = '#0d0b12';
           ctx.fillText(this.skillTexto, jx + 0.5, jy - 19.5);
           ctx.fillStyle = '#ffd75e';
