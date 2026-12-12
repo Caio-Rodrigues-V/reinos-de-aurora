@@ -105,6 +105,7 @@ import {
   MUNDO_VIEW_W,
   RenderizadorMapa60fps,
 } from './art/mapRenderer';
+import { carregarRigs } from './art/rig';
 import { corDaClasse } from './art/skillIcons';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 import {
@@ -200,6 +201,7 @@ export function montarAplicacao(
   }
 
   window.addEventListener('resize', ajustarTamanhoCanvasMapa);
+  void carregarRigs(import.meta.env.BASE_URL + 'assets/rig/');
 
   canvasMapa.addEventListener('click', (ev) => {
     if (save.estadoCaca.cacando || save.configBot.ligado) return;

@@ -13,12 +13,13 @@ import {
   resolverSpriteClasse,
 } from './atlas';
 import { PoolNumerosDano } from './damagePool';
+import { GerenciadorEntidadesVisuais } from './entidades';
 import { COR_RARIDADE_ICONE } from './icons';
+import { desenharEntidade } from './rig';
 
 export const MUNDO_VIEW_W = 480;
 export const MUNDO_VIEW_H = 270;
 const ALTURA_SPRITE_MUNDO = 36;
-const GRAUS_4_RAD = (4 * Math.PI) / 180;
 
 interface GolpeAnimacao {
   inicioMs: number;
@@ -35,14 +36,6 @@ interface GolpeAnimacao {
   cor: string;
   grande: boolean;
   isCrit: boolean;
-}
-
-interface MorteAnimacao {
-  uid: number;
-  spriteId: string;
-  x: number;
-  y: number;
-  inicioMs: number;
 }
 
 interface LootVoando {
@@ -70,13 +63,12 @@ export class RenderizadorMapa60fps {
   private levelUpAteMs = 0;
 
   private readonly poolDano = new PoolNumerosDano();
+  private readonly entidades = new GerenciadorEntidadesVisuais();
   private readonly golpes: GolpeAnimacao[] = [];
-  private readonly flashMonstrosAteMs = new Map<number, number>();
   private readonly recuoMonstros = new Map<
     number,
     { dx: number; dy: number; ateMs: number }
   >();
-  private readonly mortes: MorteAnimacao[] = [];
   private readonly lootsVoando: LootVoando[] = [];
   private readonly monstrosVivosAntes = new Set<number>();
   private readonly spawnFadeInicioMs = new Map<number, number>();
@@ -90,10 +82,10 @@ export class RenderizadorMapa60fps {
     this.cameraInicializada = false;
     this.ultimoDesenhoMs = 0;
     this.golpes.length = 0;
-    this.mortes.length = 0;
     this.lootsVoando.length = 0;
     this.monstrosVivosAntes.clear();
     this.spawnFadeInicioMs.clear();
+    this.entidades.limpar();
   }
 
   consumirEventos(estado: EstadoCaca, agoraMs: number): void {
@@ -111,23 +103,24 @@ export class RenderizadorMapa60fps {
     for (const ev of estado.eventosVisuais ?? []) {
       if (ev.id <= this.ultimoEventoId) continue;
       this.ultimoEventoId = ev.id;
-      this.tratarEvento(ev, agoraMs, reduzido);
+      this.tratarEvento(ev, estado, agoraMs, reduzido);
     }
   }
 
   private tratarEvento(
     ev: EventoVisualCombate,
+    estado: EstadoCaca,
     agoraMs: number,
     reduzido: boolean
   ): void {
     if (ev.tipo === 'morte_monstro') {
-      this.mortes.push({
-        uid: ev.alvoUid ?? ev.id,
-        spriteId: ev.spriteId ?? 'gelinho',
-        x: ev.x,
-        y: ev.y,
-        inicioMs: agoraMs,
-      });
+      this.entidades.iniciarMorte(
+        ev.alvoUid ?? ev.id,
+        ev.spriteId ?? 'gelinho',
+        ev.x,
+        ev.y,
+        agoraMs
+      );
       return;
     }
 
@@ -169,6 +162,34 @@ export class RenderizadorMapa60fps {
 
     if (ev.atacanteX !== undefined && ev.alvoX !== undefined) {
       const dur = ev.duracaoGolpeMs ?? 360;
+      const ehJogador = ev.tipo !== 'dano_recebido';
+
+      if (ehJogador) {
+        this.entidades.iniciarAtaque('jogador', dur, ev.alvoX, agoraMs);
+      } else {
+        let melhorUid: number | null = null;
+        let melhorDist = Infinity;
+        for (const m of estado.monstrosNoMapa) {
+          if (!m.vivo) continue;
+          const d = Math.hypot(
+            m.x - ev.atacanteX,
+            m.y - (ev.atacanteY ?? ev.y)
+          );
+          if (d < melhorDist) {
+            melhorDist = d;
+            melhorUid = m.uid;
+          }
+        }
+        if (melhorUid !== null) {
+          this.entidades.iniciarAtaque(
+            `monstro:${melhorUid}`,
+            dur,
+            ev.alvoX,
+            agoraMs
+          );
+        }
+      }
+
       this.golpes.push({
         inicioMs: agoraMs,
         duracaoMs: dur,
@@ -178,7 +199,7 @@ export class RenderizadorMapa60fps {
         alvoX: ev.alvoX,
         alvoY: ev.alvoY ?? ev.y,
         alvoUid: ev.alvoUid,
-        ehJogador: ev.tipo !== 'dano_recebido',
+        ehJogador,
         danoAplicado: false,
         texto: ev.texto,
         cor,
@@ -224,7 +245,6 @@ export class RenderizadorMapa60fps {
       estado.jogadorAnteriorY +
       (estado.jogadorY - estado.jogadorAnteriorY) * tInterp;
 
-    // Câmera segue personagem com suavização independente de FPS (zoom ~480x270)
     const alvoCamX = Math.max(
       0,
       Math.min(MAPA_LARGURA - MUNDO_VIEW_W, jogXBase - MUNDO_VIEW_W / 2)
@@ -272,7 +292,6 @@ export class RenderizadorMapa60fps {
     const tema =
       TEMAS_MAPAS[estado.mapaAtualId] ?? TEMAS_MAPAS['campos-de-aurora'];
 
-    // Fundo SVG do mapa + props vetoriais rasterizados uma vez
     const fundoOff = obterFundoMapaOffscreen(
       mapaAtual,
       MAPA_LARGURA,
@@ -296,10 +315,9 @@ export class RenderizadorMapa60fps {
       ctx.fillRect(0, 0, MUNDO_VIEW_W, MUNDO_VIEW_H);
     }
 
-    // Atualiza animações de golpes: avanço + achatamento rápido e dano no meio
+    // Atualiza animações de golpes e aplica dano/flash (120 ms) no meio
     let avancoJogX = 0;
     let avancoJogY = 0;
-    let achatamentoJog = 0;
     for (let i = this.golpes.length - 1; i >= 0; i -= 1) {
       const g = this.golpes[i];
       const dec = agoraMs - g.inicioMs;
@@ -318,8 +336,8 @@ export class RenderizadorMapa60fps {
           agoraMs,
           g.grande
         );
-        if (g.alvoUid) {
-          this.flashMonstrosAteMs.set(g.alvoUid, agoraMs + 100);
+        if (g.ehJogador && g.alvoUid) {
+          this.entidades.aplicarDano(`monstro:${g.alvoUid}`, agoraMs);
           const dx = g.alvoX - g.atacanteX;
           const dy = g.alvoY - g.atacanteY;
           const dist = Math.max(1, Math.hypot(dx, dy));
@@ -328,6 +346,8 @@ export class RenderizadorMapa60fps {
             dy: (dy / dist) * 2,
             ateMs: agoraMs + 120,
           });
+        } else if (!g.ehJogador) {
+          this.entidades.aplicarDano('jogador', agoraMs);
         }
         if (g.isCrit) {
           this.hitStopAteMs = agoraMs + 60;
@@ -341,14 +361,12 @@ export class RenderizadorMapa60fps {
         const dx = g.alvoX - g.atacanteX;
         const dy = g.alvoY - g.atacanteY;
         const dist = Math.max(1, Math.hypot(dx, dy));
-        avancoJogX += (dx / dist) * 5 * fator;
-        avancoJogY += (dy / dist) * 5 * fator;
-        achatamentoJog = Math.max(achatamentoJog, fator);
+        avancoJogX += (dx / dist) * 3 * fator;
+        avancoJogY += (dy / dist) * 3 * fator;
       }
     }
 
-    const entidades: EntidadeOrdenavel[] = [];
-    const respCiclo = 0.5 - 0.5 * Math.cos((agoraMs / 1600) * Math.PI * 2);
+    const entidadesDesenho: EntidadeOrdenavel[] = [];
 
     // 1) Loots no chão
     for (const loot of estado.lootsNoChao) {
@@ -371,7 +389,7 @@ export class RenderizadorMapa60fps {
       const sx = lx - camRenderX;
       const sy = ly - camRenderY;
 
-      entidades.push({
+      entidadesDesenho.push({
         y: ly,
         desenhar: () => {
           const pulso = 0.65 + 0.35 * Math.sin(agoraMs * 0.008);
@@ -412,7 +430,7 @@ export class RenderizadorMapa60fps {
       const lx = lv.x + (jogXBase - lv.x) * t - camRenderX;
       const ly =
         lv.y + (jogYBase - lv.y) * t - camRenderY - Math.sin(t * Math.PI) * 12;
-      entidades.push({
+      entidadesDesenho.push({
         y: jogYBase + 1,
         desenhar: () => {
           ctx.fillStyle = lv.cor;
@@ -423,35 +441,39 @@ export class RenderizadorMapa60fps {
       });
     }
 
-    // 2) Monstros morrendo: encolhendo e sumindo em 300 ms
-    for (let i = this.mortes.length - 1; i >= 0; i -= 1) {
-      const dm = this.mortes[i];
-      const dec = agoraMs - dm.inicioMs;
-      if (dec >= 300) {
-        this.mortes.splice(i, 1);
-        continue;
-      }
-      const prog = dec / 300;
-      const escalaMorte = Math.max(0.05, 1 - prog);
-      const alphaMorte = Math.max(0, 1 - prog);
-      entidades.push({
+    // 2) Monstros morrendo (por 0,3 s; depois remove)
+    for (const dm of this.entidades.obterMorrendoAtivos(agoraMs)) {
+      const sx = dm.x - camRenderX;
+      const sy = dm.y + 4 - camRenderY;
+      entidadesDesenho.push({
         y: dm.y,
         desenhar: () => {
-          desenharSprite(
-            ctx,
-            dm.spriteId,
-            dm.x - camRenderX,
-            dm.y + 4 - camRenderY,
-            {
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          const desenhouRig = desenharEntidade(ctx, {
+            id: dm.spriteId,
+            x: sx * zoom,
+            y: sy * zoom,
+            altura: ALTURA_SPRITE_MUNDO * zoom,
+            anim: 'morrendo',
+            t: this.entidades.obterTempoAnimSeg(dm, agoraMs),
+            viradoEsquerda: dm.viradoEsquerda,
+            flashBranco: 0.7,
+          });
+          ctx.restore();
+
+          if (!desenhouRig) {
+            const prog = Math.min(1, this.entidades.obterTempoAnimSeg(dm, agoraMs) / 0.3);
+            desenharSprite(ctx, dm.spriteId, sx, sy, {
               alturaMundo: ALTURA_SPRITE_MUNDO,
               escalaPixelDpr: escalaDpr,
-              escalaX: escalaMorte,
-              escalaY: escalaMorte,
-              alpha: alphaMorte,
+              escalaX: Math.max(0.05, 1 - prog),
+              escalaY: Math.max(0.05, 1 - prog),
+              alpha: Math.max(0, 1 - prog),
               flashBranco: true,
               sombra: false,
-            }
-          );
+            });
+          }
         },
       });
     }
@@ -462,27 +484,29 @@ export class RenderizadorMapa60fps {
       const mxBase = m.anteriorX + (m.x - m.anteriorX) * tInterp;
       const myBase = m.anteriorY + (m.y - m.anteriorY) * tInterp;
 
+      const spriteId = m.definicao.sprite ?? m.definicao.id;
+      const ent = this.entidades.atualizarEntidade(
+        `monstro:${m.uid}`,
+        spriteId,
+        mxBase,
+        myBase,
+        jogXBase,
+        agoraMs
+      );
+
       const recuo = this.recuoMonstros.get(m.uid);
       const recX = recuo && agoraMs < recuo.ateMs ? recuo.dx : 0;
       const recY = recuo && agoraMs < recuo.ateMs ? recuo.dy : 0;
 
-      const faseAndarM = agoraMs * 0.014 + m.uid;
-      const bobM = m.andando ? -Math.abs(Math.sin(faseAndarM)) * 2 : 0;
-      const rotM = m.andando ? Math.sin(faseAndarM) * GRAUS_4_RAD : 0;
-      const respM = m.andando
-        ? 1
-        : 1 -
-          0.04 * (0.5 - 0.5 * Math.cos(((agoraMs + m.uid * 230) / 1600) * Math.PI * 2));
-
       const sx = mxBase + recX - camRenderX;
-      const sy = myBase + 4 + recY + bobM - camRenderY;
-      const flashBranco = (this.flashMonstrosAteMs.get(m.uid) ?? 0) > agoraMs;
+      const sy = myBase + 4 + recY - camRenderY;
+      const flash = this.entidades.obterFlashBranco(ent, agoraMs);
       const fadeIn = Math.min(
         1,
         (agoraMs - (this.spawnFadeInicioMs.get(m.uid) ?? 0)) / 350
       );
 
-      entidades.push({
+      entidadesDesenho.push({
         y: myBase,
         desenhar: () => {
           if (m.uid === estado.alvoMonstroUid) {
@@ -492,23 +516,46 @@ export class RenderizadorMapa60fps {
             ctx.ellipse(sx, sy - 1, 16, 6, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
-          const spriteId = m.definicao.sprite ?? m.definicao.id;
-          const desenhou = desenharSprite(ctx, spriteId, sx, sy, {
-            alturaMundo: ALTURA_SPRITE_MUNDO,
-            escalaPixelDpr: escalaDpr,
-            flipX: jogXBase < mxBase,
-            flashBranco,
+
+          ctx.fillStyle = 'rgba(26, 20, 38, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy - 1, 11, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          const desenhouRig = desenharEntidade(ctx, {
+            id: spriteId,
+            x: sx * zoom,
+            y: sy * zoom,
+            altura: ALTURA_SPRITE_MUNDO * zoom,
+            anim: ent.anim,
+            t: this.entidades.obterTempoAnimSeg(ent, agoraMs),
+            viradoEsquerda: ent.viradoEsquerda,
+            duracaoAtaque: ent.duracaoAtaqueSeg,
             alpha: fadeIn,
-            escalaY: respM,
-            rotacaoRad: rotM,
+            flashBranco: flash,
           });
-          if (!desenhou) {
-            ctx.fillStyle = flashBranco
-              ? '#fbf6ea'
-              : obterCorMonstro(m.definicao.id, m.isElite);
-            ctx.beginPath();
-            ctx.arc(sx, sy - 12, 11, 0, Math.PI * 2);
-            ctx.fill();
+          ctx.restore();
+
+          if (!desenhouRig) {
+            const desenhouSvg = desenharSprite(ctx, spriteId, sx, sy, {
+              alturaMundo: ALTURA_SPRITE_MUNDO,
+              escalaPixelDpr: escalaDpr,
+              flipX: ent.viradoEsquerda,
+              flashBranco: flash > 0,
+              alpha: fadeIn,
+              sombra: false,
+            });
+            if (!desenhouSvg) {
+              ctx.fillStyle =
+                flash > 0
+                  ? '#fbf6ea'
+                  : obterCorMonstro(m.definicao.id, m.isElite);
+              ctx.beginPath();
+              ctx.arc(sx, sy - 12, 11, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
 
           const w = 30;
@@ -530,24 +577,22 @@ export class RenderizadorMapa60fps {
       });
     }
 
-    // 4) Personagem: respiração (1 -> 0.96 em 1.6s), andando (bob 2px, ±4°), ataque (avanço + achatamento)
-    const faseJog = agoraMs * 0.014;
-    const bobJog = estado.jogadorAndando ? -Math.abs(Math.sin(faseJog)) * 2 : 0;
-    const rotJog = estado.jogadorAndando ? Math.sin(faseJog) * GRAUS_4_RAD : 0;
-    const escalaXJog = 1 + achatamentoJog * 0.12;
-    const escalaYJog =
-      (estado.sentado
-        ? 0.85
-        : estado.jogadorAndando
-          ? 1
-          : 1 - 0.04 * respCiclo) *
-      (1 - achatamentoJog * 0.14);
-
+    // 4) Personagem
+    const spriteClasse = resolverSpriteClasse(personagem.classe);
+    const entJog = this.entidades.atualizarEntidade(
+      'jogador',
+      spriteClasse,
+      jogXBase,
+      jogYBase,
+      estado.ultimoAlvoX,
+      agoraMs
+    );
     const offsetSentado = estado.sentado ? 3 : 0;
     const jx = jogXBase + avancoJogX - camRenderX;
-    const jy = jogYBase + 4 + avancoJogY + bobJog + offsetSentado - camRenderY;
+    const jy = jogYBase + 4 + avancoJogY + offsetSentado - camRenderY;
+    const flashJog = this.entidades.obterFlashBranco(entJog, agoraMs);
 
-    entidades.push({
+    entidadesDesenho.push({
       y: jogYBase,
       desenhar: () => {
         if (agoraMs < this.levelUpAteMs) {
@@ -559,23 +604,43 @@ export class RenderizadorMapa60fps {
           ctx.restore();
         }
 
-        const spriteClasse = resolverSpriteClasse(personagem.classe);
-        const desenhou = desenharSprite(ctx, spriteClasse, jx, jy, {
-          alturaMundo: ALTURA_SPRITE_MUNDO,
-          escalaPixelDpr: escalaDpr,
-          flipX: estado.ultimoAlvoX < jogXBase,
-          alpha: estado.emCidade ? 0.7 : 1,
-          escalaX: escalaXJog,
-          escalaY: escalaYJog,
-          rotacaoRad: rotJog,
-        });
+        ctx.fillStyle = 'rgba(26, 20, 38, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(jx, jy - 1, 11, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-        if (!desenhou) {
-          const vc = obterVisualClasse(personagem.classe);
-          ctx.fillStyle = vc.cor;
-          ctx.beginPath();
-          ctx.arc(jx, jy - 12, 11, 0, Math.PI * 2);
-          ctx.fill();
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const desenhouRig = desenharEntidade(ctx, {
+          id: spriteClasse,
+          x: jx * zoom,
+          y: jy * zoom,
+          altura: ALTURA_SPRITE_MUNDO * zoom,
+          anim: entJog.anim,
+          t: this.entidades.obterTempoAnimSeg(entJog, agoraMs),
+          viradoEsquerda: entJog.viradoEsquerda,
+          duracaoAtaque: entJog.duracaoAtaqueSeg,
+          alpha: estado.emCidade ? 0.7 : 1,
+          flashBranco: flashJog,
+        });
+        ctx.restore();
+
+        if (!desenhouRig) {
+          const desenhouSvg = desenharSprite(ctx, spriteClasse, jx, jy, {
+            alturaMundo: ALTURA_SPRITE_MUNDO,
+            escalaPixelDpr: escalaDpr,
+            flipX: entJog.viradoEsquerda,
+            alpha: estado.emCidade ? 0.7 : 1,
+            flashBranco: flashJog > 0,
+            sombra: false,
+          });
+          if (!desenhouSvg) {
+            const vc = obterVisualClasse(personagem.classe);
+            ctx.fillStyle = vc.cor;
+            ctx.beginPath();
+            ctx.arc(jx, jy - 12, 11, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
         ctx.font = '800 10px "Nunito", "Nunito Sans", system-ui, sans-serif';
@@ -604,8 +669,8 @@ export class RenderizadorMapa60fps {
       },
     });
 
-    entidades.sort((a, b) => a.y - b.y);
-    for (const ent of entidades) {
+    entidadesDesenho.sort((a, b) => a.y - b.y);
+    for (const ent of entidadesDesenho) {
       ent.desenhar();
     }
 
