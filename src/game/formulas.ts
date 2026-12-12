@@ -330,18 +330,25 @@ export function calcularDefesaMagica(
     Math.floor(personagem.nivelBase * 0.55) +
     Math.floor(inteligencia * 1.35) +
     Math.floor(vitalidade * 0.35);
-  return Math.floor(bruto * (1 + album.defesaPercent / 100));
+  return Math.floor(
+    bruto * (1 + (album.defesaPercent + album.defesaMagicaPercent) / 100)
+  );
 }
 
-export function calcularVelocidadeAtaque(personagem: Personagem): number {
+export function calcularVelocidadeAtaque(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { agilidade, destreza } = atributosEfetivos(personagem).atributos;
   const passivo = somarPassivosHabilidades(personagem).velocidadeAtaque;
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const velocidade =
-    1.0 +
-    passivo +
-    agilidade * 0.022 +
-    destreza * 0.01 +
-    personagem.nivelBase * 0.003;
+    (1.0 +
+      passivo +
+      agilidade * 0.022 +
+      destreza * 0.01 +
+      personagem.nivelBase * 0.003) *
+    (1 + album.velocidadeAtaquePercent / 100);
   return Math.min(4.5, Math.round(velocidade * 100) / 100);
 }
 
@@ -401,7 +408,7 @@ export function calcularEstatisticas(
     critico: calcularCritico(personagem, album),
     defesaFisica: calcularDefesaFisica(personagem, album),
     defesaMagica: calcularDefesaMagica(personagem, album),
-    velocidadeAtaque: calcularVelocidadeAtaque(personagem),
+    velocidadeAtaque: calcularVelocidadeAtaque(personagem, album),
     hpMaximo: calcularHpMaximo(personagem, album) + diario.hpMaximo,
     spMaximo: calcularSpMaximo(personagem, album),
   };

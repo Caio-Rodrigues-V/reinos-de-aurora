@@ -19,8 +19,10 @@ export interface BonusAlbumTotal {
   esquivaPercent: number;
   ataquePercent: number;
   defesaPercent: number;
+  defesaMagicaPercent: number;
   criticoPercent: number;
   ataqueMagicoPercent: number;
+  velocidadeAtaquePercent: number;
   danoPercent: number;
   mapas: BonusAlbumMapa[];
 }
@@ -62,10 +64,22 @@ const BONUS_POR_MAPA: Record<
       t.spPercent += 5;
     },
   },
+  'dunas-de-ambar': {
+    descricao: '+4% Velocidade de Ataque',
+    aplicar: (t) => {
+      t.velocidadeAtaquePercent += 4;
+    },
+  },
   'cidadela-de-vidro': {
     descricao: '+4% Crítico',
     aplicar: (t) => {
       t.criticoPercent += 4;
+    },
+  },
+  'catacumbas-esquecidas': {
+    descricao: '+4% Defesa Mágica',
+    aplicar: (t) => {
+      t.defesaMagicaPercent += 4;
     },
   },
   'forja-vulcanica': {
@@ -90,8 +104,10 @@ export function calcularBonusAlbum(personagem: Personagem): BonusAlbumTotal {
     esquivaPercent: 0,
     ataquePercent: 0,
     defesaPercent: 0,
+    defesaMagicaPercent: 0,
     criticoPercent: 0,
     ataqueMagicoPercent: 0,
+    velocidadeAtaquePercent: 0,
     danoPercent: 0,
     mapas: [],
   };
