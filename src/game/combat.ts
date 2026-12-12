@@ -1302,10 +1302,11 @@ export function processarTickCombate(
     }
 
     const multDropVip = isVip ? 1.2 : 1;
+    const multSorteDrop = 1 + personagem.atributos.sorte / 200;
     for (const drop of alvo.definicao.tabelaDrops) {
       const chance = Math.min(
-        100,
-        drop.chancePercent * mult * multDropVip * multNivel
+        90,
+        drop.chancePercent * multNivel * multSorteDrop * multDropVip * mult
       );
       const rDrop = proximoRng(estado.seed);
       estado.seed = rDrop.proximaSeed;
@@ -1336,10 +1337,15 @@ export function processarTickCombate(
 
     const cartaMonstro = buscarCartaPorMonstroId(alvo.definicao.id);
     if (cartaMonstro) {
-      const chanceCarta = cartaMonstro.chanceDropPercent * mult * multNivel;
+      personagem.abatesSemCarta = personagem.abatesSemCarta ?? {};
+      const semCarta = personagem.abatesSemCarta[alvo.definicao.id] ?? 0;
+      const multPity = Math.min(8, 2 ** Math.floor(semCarta / 2500));
+      const chanceCarta =
+        cartaMonstro.chanceDropPercent * multNivel * multDropVip * mult * multPity;
       const rCarta = proximoRng(estado.seed);
       estado.seed = rCarta.proximaSeed;
       if (rCarta.valor * 100 < chanceCarta) {
+        personagem.abatesSemCarta[alvo.definicao.id] = 0;
         registrarCartaObtida(personagem, cartaMonstro.id);
         estado.destaqueCarta = {
           cartaId: cartaMonstro.id,
@@ -1353,6 +1359,8 @@ export function processarTickCombate(
           estado,
           `[CARTA RARA!] ${cartaMonstro.nome} obtida (${cartaMonstro.efeitoDescricao})`
         );
+      } else {
+        personagem.abatesSemCarta[alvo.definicao.id] = semCarta + 1;
       }
     }
 

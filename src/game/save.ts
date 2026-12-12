@@ -75,6 +75,7 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   const personagem = obj.personagem;
   personagem.cartasLivres = personagem.cartasLivres ?? {};
   personagem.albumCartas = personagem.albumCartas ?? {};
+  personagem.abatesSemCarta = personagem.abatesSemCarta ?? {};
   personagem.renascimentos = personagem.renascimentos ?? 0;
   personagem.almasEstelares = personagem.almasEstelares ?? 0;
   personagem.transcendido = Boolean(personagem.transcendido);

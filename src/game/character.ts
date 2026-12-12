@@ -67,6 +67,7 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
     proximoItemUid: 1,
     cartasLivres: {},
     albumCartas: {},
+    abatesSemCarta: {},
     renascimentos: 0,
     almasEstelares: 0,
     transcendido: false,

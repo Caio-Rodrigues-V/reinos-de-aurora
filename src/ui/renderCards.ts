@@ -54,6 +54,15 @@ export function renderizarCartas(
 
     const row = document.createElement('div');
     row.className = encontrada ? 'map-card selected' : 'map-card';
+    const semCarta = personagem.abatesSemCarta?.[carta.monstroId] ?? 0;
+    const multAcum = Math.min(8, 2 ** Math.floor(semCarta / 2500));
+    const progPity = Math.min(100, Math.round(((semCarta % 2500) / 2500) * 100));
+    const barraSorteHtml = !encontrada
+      ? `
+        <div class="map-desc" style="margin-top:4px">Sorte acumulada: <strong>${multAcum}x</strong> (${semCarta} abates sem carta)</div>
+        <div class="bar-track" style="height:6px;margin-top:2px"><div class="bar-fill bar-xp" style="width:${multAcum >= 8 ? 100 : progPity}%"></div></div>
+      `
+      : '';
     row.innerHTML = `
       <div class="map-head">
         <strong>${encontrada ? carta.nome : `??? (${carta.monstroNome})`}</strong>
@@ -62,6 +71,7 @@ export function renderizarCartas(
         }</span>
       </div>
       <p class="map-desc">Slot: ${carta.slotPermitido} · ${carta.efeitoDescricao}</p>
+      ${barraSorteHtml}
     `;
     albumList.appendChild(row);
   }

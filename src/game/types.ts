@@ -113,6 +113,7 @@ export interface Personagem {
   proximoItemUid: number;
   cartasLivres: Record<string, number>;
   albumCartas: Record<string, number>;
+  abatesSemCarta: Record<string, number>;
   renascimentos: number;
   almasEstelares: number;
   transcendido: boolean;
