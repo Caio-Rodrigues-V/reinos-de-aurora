@@ -38,6 +38,7 @@ let tilesData: TilesAtlasJson | null = null;
 let iniciado = false;
 
 const cacheFundosMapa = new Map<string, HTMLCanvasElement>();
+const cacheMiniaturasMapa = new Map<string, HTMLCanvasElement>();
 let flashCanvas: HTMLCanvasElement | null = null;
 
 export function iniciarAtlas(aoCarregar?: () => void): void {
@@ -47,6 +48,7 @@ export function iniciarAtlas(aoCarregar?: () => void): void {
   const imgS = new Image();
   imgS.onload = () => {
     spritesImg = imgS;
+    cacheMiniaturasMapa.clear();
     aoCarregar?.();
   };
   imgS.src = '/assets/sprites.png';
@@ -55,6 +57,7 @@ export function iniciarAtlas(aoCarregar?: () => void): void {
   imgT.onload = () => {
     tilesImg = imgT;
     cacheFundosMapa.clear();
+    cacheMiniaturasMapa.clear();
     aoCarregar?.();
   };
   imgT.src = '/assets/tiles.png';
@@ -64,6 +67,7 @@ export function iniciarAtlas(aoCarregar?: () => void): void {
     .then((json: SpritesAtlasJson | null) => {
       if (json) {
         spritesData = json;
+        cacheMiniaturasMapa.clear();
         aoCarregar?.();
       }
     })
@@ -75,6 +79,7 @@ export function iniciarAtlas(aoCarregar?: () => void): void {
       if (json) {
         tilesData = json;
         cacheFundosMapa.clear();
+        cacheMiniaturasMapa.clear();
         aoCarregar?.();
       }
     })
@@ -320,23 +325,47 @@ export function desenharMiniaturaMapa(
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const fundo = obterFundoMapaOffscreen(mapa, canvas.width, canvas.height);
+  const chave = `${mapa.id}:${canvas.width}x${canvas.height}`;
+  const emCache = cacheMiniaturasMapa.get(chave);
+  if (emCache) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(emCache, 0, 0);
+    return;
+  }
+
+  const off = document.createElement('canvas');
+  off.width = canvas.width;
+  off.height = canvas.height;
+  const octx = off.getContext('2d');
+  if (!octx) return;
+
+  octx.imageSmoothingEnabled = false;
+  octx.clearRect(0, 0, off.width, off.height);
+
+  const fundo = obterFundoMapaOffscreen(mapa, off.width, off.height);
   if (fundo) {
-    ctx.drawImage(fundo, 0, 0);
+    octx.drawImage(fundo, 0, 0);
   } else {
-    ctx.fillStyle = '#11162a';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    octx.fillStyle = '#11162a';
+    octx.fillRect(0, 0, off.width, off.height);
   }
 
   const total = mapa.monstros.length;
   mapa.monstros.forEach((m, idx) => {
-    const x = Math.round(((idx + 1) / (total + 1)) * canvas.width);
-    const y = Math.round(canvas.height * 0.56);
+    const x = Math.round(((idx + 1) / (total + 1)) * off.width);
+    const y = Math.round(off.height * 0.56);
     if (m.sprite) {
-      desenharSprite(ctx, m.sprite, x, y, { escala: 2, sombra: true });
+      desenharSprite(octx, m.sprite, x, y, { escala: 2, sombra: true });
     }
   });
+
+  if (spritesImg && spritesData && tilesImg && tilesData) {
+    cacheMiniaturasMapa.set(chave, off);
+  }
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(off, 0, 0);
 }

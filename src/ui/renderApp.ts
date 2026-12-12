@@ -170,11 +170,28 @@ export function montarAplicacao(
   const estadoDebugUi: EstadoDebugUi = criarEstadoDebugUi();
 
   let ultimoEventoSomId = 0;
+  let ultimasLinhasLog: string[] = [];
   const renderizadorMapa = new RenderizadorMapa60fps();
   const canvasMapa = document.createElement('canvas');
   canvasMapa.width = VIEW_LARGURA;
   canvasMapa.height = VIEW_ALTURA;
   canvasMapa.className = 'map-canvas';
+
+  function ajustarEscalaInteiraCanvas(): void {
+    const pai = canvasMapa.parentElement;
+    if (!pai) return;
+    const estilo = window.getComputedStyle(pai);
+    const padX =
+      (parseFloat(estilo.paddingLeft) || 0) +
+      (parseFloat(estilo.paddingRight) || 0);
+    const larguraDisponivel = Math.max(0, pai.clientWidth - padX);
+    const escala = Math.max(1, Math.floor(larguraDisponivel / VIEW_LARGURA));
+    canvasMapa.style.width = `${VIEW_LARGURA * escala}px`;
+    canvasMapa.style.height = `${VIEW_ALTURA * escala}px`;
+  }
+
+  window.addEventListener('resize', ajustarEscalaInteiraCanvas);
+
   canvasMapa.addEventListener('click', (ev) => {
     if (save.estadoCaca.cacando || save.configBot.ligado) return;
     const rect = canvasMapa.getBoundingClientRect();
@@ -297,7 +314,7 @@ export function montarAplicacao(
 
     const badgeCoroas = document.createElement('span');
     badgeCoroas.className = 'badge';
-    badgeCoroas.innerHTML = `Coroas: <strong>${personagem.coroas}</strong>`;
+    badgeCoroas.innerHTML = `Coroas: <strong id="hud-coroas">${personagem.coroas}</strong>`;
     summary.appendChild(badgeCoroas);
 
     const btnSom = document.createElement('button');
@@ -493,20 +510,20 @@ export function montarAplicacao(
     vitals.className = 'vitals-grid';
     vitals.innerHTML = `
       <div class="vital-card">
-        <div class="vital-head"><span>HP</span><strong>${personagem.hp} / ${stats.hpMaximo}</strong></div>
-        <div class="bar-track"><div class="bar-fill bar-hp" style="width:${hpPct}%"></div></div>
+        <div class="vital-head"><span>HP</span><strong id="hud-hp-text">${personagem.hp} / ${stats.hpMaximo}</strong></div>
+        <div class="bar-track"><div id="hud-hp-bar" class="bar-fill bar-hp" style="width:${hpPct}%"></div></div>
       </div>
       <div class="vital-card">
-        <div class="vital-head"><span>SP</span><strong>${personagem.sp} / ${stats.spMaximo}</strong></div>
-        <div class="bar-track"><div class="bar-fill bar-sp" style="width:${spPct}%"></div></div>
+        <div class="vital-head"><span>SP</span><strong id="hud-sp-text">${personagem.sp} / ${stats.spMaximo}</strong></div>
+        <div class="bar-track"><div id="hud-sp-bar" class="bar-fill bar-sp" style="width:${spPct}%"></div></div>
       </div>
       <div class="vital-card">
-        <div class="vital-head"><span>XP Base (Nv. ${personagem.nivelBase}/99)</span><strong>${personagem.xpBase} / ${personagem.xpBaseProximo}</strong></div>
-        <div class="bar-track"><div class="bar-fill bar-xp" style="width:${xpBasePct}%"></div></div>
+        <div class="vital-head"><span id="hud-xp-base-label">XP Base (Nv. ${personagem.nivelBase}/99)</span><strong id="hud-xp-base-text">${personagem.xpBase} / ${personagem.xpBaseProximo}</strong></div>
+        <div class="bar-track"><div id="hud-xp-base-bar" class="bar-fill bar-xp" style="width:${xpBasePct}%"></div></div>
       </div>
       <div class="vital-card">
-        <div class="vital-head"><span>XP Classe (Nv. ${personagem.nivelClasse}/${classe.nivelClasseMaximo})</span><strong>${personagem.xpClasse} / ${personagem.xpClasseProximo}</strong></div>
-        <div class="bar-track"><div class="bar-fill bar-job" style="width:${xpClassePct}%"></div></div>
+        <div class="vital-head"><span id="hud-xp-classe-label">XP Classe (Nv. ${personagem.nivelClasse}/${classe.nivelClasseMaximo})</span><strong id="hud-xp-classe-text">${personagem.xpClasse} / ${personagem.xpClasseProximo}</strong></div>
+        <div class="bar-track"><div id="hud-xp-classe-bar" class="bar-fill bar-job" style="width:${xpClassePct}%"></div></div>
       </div>
     `;
     shell.appendChild(vitals);
@@ -539,6 +556,7 @@ export function montarAplicacao(
     });
 
     const btnAtalhoMochila = document.createElement('button');
+    btnAtalhoMochila.id = 'hud-btn-pocoes';
     btnAtalhoMochila.type = 'button';
     btnAtalhoMochila.className = 'btn';
     btnAtalhoMochila.textContent = `Poções (${estadoCaca.pocoesHp} HP · ${estadoCaca.pocoesSp} SP)`;
@@ -828,12 +846,12 @@ export function montarAplicacao(
 
     huntPanel.innerHTML = `
       <div class="panel-header">
-        <h2>${estadoCaca.acaoAtualBot}</h2>
-        <span class="points-pill">Elite: ${progressoElite}/100 · Peso: ${pesoPct}%</span>
+        <h2 id="hud-acao-bot">${estadoCaca.acaoAtualBot}</h2>
+        <span id="hud-elite-peso" class="points-pill">Elite: ${progressoElite}/100 · Peso: ${pesoPct}%</span>
       </div>
     `;
 
-    // Mapa 2D visível (canvas único 640x360 com câmera suavizada)
+    // Mapa 2D visível (canvas único 640x360 com câmera suavizada e escala inteira)
     renderizadorMapa.desenhar(
       canvasMapa,
       personagem,
@@ -842,6 +860,7 @@ export function montarAplicacao(
       performance.now()
     );
     huntPanel.appendChild(canvasMapa);
+    window.requestAnimationFrame(ajustarEscalaInteiraCanvas);
 
     // Recuperação ou Alvo atual
     if (estadoCaca.ticksRecuperacaoRestantes > 0) {
@@ -855,9 +874,9 @@ export function montarAplicacao(
       recBox.innerHTML = `
         <div class="monster-head">
           <strong>Recuperando forças na cidade...</strong>
-          <span>${pctRec}%</span>
+          <span id="hud-rec-pct-text">${pctRec}%</span>
         </div>
-        <div class="bar-track"><div class="bar-fill bar-job" style="width:${pctRec}%"></div></div>
+        <div class="bar-track"><div id="hud-rec-bar" class="bar-fill bar-job" style="width:${pctRec}%"></div></div>
       `;
       huntPanel.appendChild(recBox);
     }
@@ -896,25 +915,32 @@ export function montarAplicacao(
     huntPanel.appendChild(btnRow);
 
     const drops = Object.values(estadoCaca.itensColetados);
-    if (drops.length > 0) {
-      const dropsBox = document.createElement('div');
-      dropsBox.className = 'drops-box';
-      dropsBox.innerHTML = `<div class="drops-title">Mochila temporária (${estadoCaca.pocoesHp} Poções HP · ${estadoCaca.pocoesSp} Poções SP)</div>`;
-      const chips = document.createElement('div');
-      chips.className = 'tooltip-deltas';
-      for (const item of drops) {
-        const chip = document.createElement('span');
-        chip.className = 'delta-chip';
-        chip.textContent = `${item.nome} x${item.quantidade}`;
-        chips.appendChild(chip);
-      }
-      dropsBox.appendChild(chips);
-      huntPanel.appendChild(dropsBox);
+    const dropsBox = document.createElement('div');
+    dropsBox.id = 'hud-mochila-temp';
+    dropsBox.className = 'drops-box';
+    dropsBox.style.display = drops.length > 0 ? '' : 'none';
+    const dropsTitle = document.createElement('div');
+    dropsTitle.id = 'hud-mochila-temp-titulo';
+    dropsTitle.className = 'drops-title';
+    dropsTitle.textContent = `Mochila temporária (${estadoCaca.pocoesHp} Poções HP · ${estadoCaca.pocoesSp} Poções SP)`;
+    const chips = document.createElement('div');
+    chips.id = 'hud-mochila-temp-chips';
+    chips.className = 'tooltip-deltas';
+    for (const item of drops) {
+      const chip = document.createElement('span');
+      chip.className = 'delta-chip';
+      chip.dataset.itemId = item.itemId;
+      chip.textContent = `${item.nome} x${item.quantidade}`;
+      chips.appendChild(chip);
     }
+    dropsBox.append(dropsTitle, chips);
+    huntPanel.appendChild(dropsBox);
 
     const logBox = document.createElement('div');
+    logBox.id = 'hud-combat-log';
     logBox.className = 'combat-log';
-    for (const linha of estadoCaca.logCombate.slice(0, 8)) {
+    ultimasLinhasLog = estadoCaca.logCombate.slice(0, 8);
+    for (const linha of ultimasLinhasLog) {
       const p = document.createElement('div');
       p.className = 'log-line';
       p.textContent = linha;
@@ -998,15 +1024,172 @@ export function montarAplicacao(
     host.appendChild(grid);
   }
 
+  function atualizarHud(): void {
+    const { personagem, estadoCaca } = save;
+    const stats = calcularEstatisticas(personagem);
+    const classe = DEFINICOES_CLASSES[personagem.classe];
+
+    const hpPct = Math.min(100, Math.round((personagem.hp / stats.hpMaximo) * 100));
+    const spPct = Math.min(100, Math.round((personagem.sp / stats.spMaximo) * 100));
+    const xpBasePct = Math.min(
+      100,
+      Math.round((personagem.xpBase / personagem.xpBaseProximo) * 100)
+    );
+    const xpClassePct = Math.min(
+      100,
+      Math.round((personagem.xpClasse / personagem.xpClasseProximo) * 100)
+    );
+
+    const coroasEl = document.getElementById('hud-coroas');
+    if (coroasEl) coroasEl.textContent = String(personagem.coroas);
+
+    const hpText = document.getElementById('hud-hp-text');
+    if (hpText) hpText.textContent = `${personagem.hp} / ${stats.hpMaximo}`;
+    const hpBar = document.getElementById('hud-hp-bar');
+    if (hpBar) hpBar.style.width = `${hpPct}%`;
+
+    const spText = document.getElementById('hud-sp-text');
+    if (spText) spText.textContent = `${personagem.sp} / ${stats.spMaximo}`;
+    const spBar = document.getElementById('hud-sp-bar');
+    if (spBar) spBar.style.width = `${spPct}%`;
+
+    const xpBaseLabel = document.getElementById('hud-xp-base-label');
+    if (xpBaseLabel) {
+      xpBaseLabel.textContent = `XP Base (Nv. ${personagem.nivelBase}/99)`;
+    }
+    const xpBaseText = document.getElementById('hud-xp-base-text');
+    if (xpBaseText) {
+      xpBaseText.textContent = `${personagem.xpBase} / ${personagem.xpBaseProximo}`;
+    }
+    const xpBaseBar = document.getElementById('hud-xp-base-bar');
+    if (xpBaseBar) xpBaseBar.style.width = `${xpBasePct}%`;
+
+    const xpClasseLabel = document.getElementById('hud-xp-classe-label');
+    if (xpClasseLabel) {
+      xpClasseLabel.textContent = `XP Classe (Nv. ${personagem.nivelClasse}/${classe.nivelClasseMaximo})`;
+    }
+    const xpClasseText = document.getElementById('hud-xp-classe-text');
+    if (xpClasseText) {
+      xpClasseText.textContent = `${personagem.xpClasse} / ${personagem.xpClasseProximo}`;
+    }
+    const xpClasseBar = document.getElementById('hud-xp-classe-bar');
+    if (xpClasseBar) xpClasseBar.style.width = `${xpClassePct}%`;
+
+    const btnPocoes = document.getElementById('hud-btn-pocoes');
+    if (btnPocoes) {
+      btnPocoes.textContent = `Poções (${estadoCaca.pocoesHp} HP · ${estadoCaca.pocoesSp} SP)`;
+    }
+
+    if (abaAtiva === 'bot') {
+      atualizarTelemetriaBotAoVivo();
+      return;
+    }
+
+    if (abaAtiva !== 'caca') return;
+
+    const acaoBotEl = document.getElementById('hud-acao-bot');
+    if (acaoBotEl) acaoBotEl.textContent = estadoCaca.acaoAtualBot;
+
+    const progressoElite = estadoCaca.monstrosComunsMortos % 100;
+    const pesoPct = Math.round(
+      (estadoCaca.pesoAtual / estadoCaca.pesoMaximo) * 100
+    );
+    const elitePesoEl = document.getElementById('hud-elite-peso');
+    if (elitePesoEl) {
+      elitePesoEl.textContent = `Elite: ${progressoElite}/100 · Peso: ${pesoPct}%`;
+    }
+
+    if (estadoCaca.ticksRecuperacaoRestantes > 0) {
+      const pctRec = Math.round(
+        ((TICKS_RECUPERACAO_MORTE - estadoCaca.ticksRecuperacaoRestantes) /
+          TICKS_RECUPERACAO_MORTE) *
+          100
+      );
+      const recText = document.getElementById('hud-rec-pct-text');
+      if (recText) recText.textContent = `${pctRec}%`;
+      const recBar = document.getElementById('hud-rec-bar');
+      if (recBar) recBar.style.width = `${pctRec}%`;
+    }
+
+    const drops = Object.values(estadoCaca.itensColetados);
+    const dropsBox = document.getElementById('hud-mochila-temp');
+    const dropsTitle = document.getElementById('hud-mochila-temp-titulo');
+    const chips = document.getElementById('hud-mochila-temp-chips');
+    if (dropsBox && dropsTitle && chips) {
+      dropsBox.style.display = drops.length > 0 ? '' : 'none';
+      dropsTitle.textContent = `Mochila temporária (${estadoCaca.pocoesHp} Poções HP · ${estadoCaca.pocoesSp} Poções SP)`;
+      const existentes = new Map<string, HTMLElement>();
+      for (const el of Array.from(chips.children)) {
+        const htmlEl = el as HTMLElement;
+        if (htmlEl.dataset.itemId) existentes.set(htmlEl.dataset.itemId, htmlEl);
+      }
+      const idsAtuais = new Set(drops.map((d) => d.itemId));
+      for (const [id, el] of existentes) {
+        if (!idsAtuais.has(id)) el.remove();
+      }
+      for (const item of drops) {
+        const texto = `${item.nome} x${item.quantidade}`;
+        const existente = existentes.get(item.itemId);
+        if (existente) {
+          if (existente.textContent !== texto) existente.textContent = texto;
+        } else {
+          const chip = document.createElement('span');
+          chip.className = 'delta-chip';
+          chip.dataset.itemId = item.itemId;
+          chip.textContent = texto;
+          chips.appendChild(chip);
+        }
+      }
+    }
+
+    const logBox = document.getElementById('hud-combat-log');
+    if (logBox) {
+      const atuais = estadoCaca.logCombate.slice(0, 8);
+      const topoAnterior = ultimasLinhasLog[0];
+      let qtdNovas = 0;
+      if (topoAnterior === undefined) {
+        qtdNovas = atuais.length;
+      } else {
+        const idx = atuais.indexOf(topoAnterior);
+        qtdNovas = idx === -1 ? atuais.length : idx;
+      }
+      if (qtdNovas > 0) {
+        for (let i = qtdNovas - 1; i >= 0; i -= 1) {
+          const p = document.createElement('div');
+          p.className = 'log-line';
+          p.textContent = atuais[i];
+          logBox.insertBefore(p, logBox.firstChild);
+        }
+        while (logBox.children.length > 8) {
+          logBox.lastElementChild?.remove();
+        }
+        ultimasLinhasLog = atuais;
+      }
+    }
+  }
+
   render();
 
   let ultimoTempoLogicaMs = performance.now();
   let acumuladorTickMs = 0;
+  let ultimoHudMs = performance.now();
 
-  function avancarLogica(agoraPerfMs: number): boolean {
+  function avancarLogica(agoraPerfMs: number): {
+    houveTick: boolean;
+    mudancaEstrutural: boolean;
+  } {
     const deltaMs = Math.max(0, Math.min(agoraPerfMs - ultimoTempoLogicaMs, 2000));
     ultimoTempoLogicaMs = agoraPerfMs;
     acumuladorTickMs += deltaMs;
+
+    const nivelBaseAntes = save.personagem.nivelBase;
+    const nivelClasseAntes = save.personagem.nivelClasse;
+    const classeAntes = save.personagem.classe;
+    const mapaAntes = save.estadoCaca.mapaAtualId;
+    const cacandoAntes = save.estadoCaca.cacando;
+    const emCidadeAntes = save.estadoCaca.emCidade;
+    const recAntes = save.estadoCaca.ticksRecuperacaoRestantes > 0;
+    const cartaAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
 
     let executouTick = false;
     let ticksNoQuadro = 0;
@@ -1015,7 +1198,7 @@ export function montarAplicacao(
       ticksNoQuadro += 1;
       executouTick = true;
 
-      const cartaAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
+      const cartaTickAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
       const passos = debugAtivo && estadoDebugUi.velocidade10x ? 10 : 1;
       const agoraMs = Date.now();
       for (let i = 0; i < passos; i += 1) {
@@ -1039,7 +1222,7 @@ export function montarAplicacao(
       }
       if (
         save.estadoCaca.destaqueCarta &&
-        save.estadoCaca.destaqueCarta.cartaId !== cartaAntes
+        save.estadoCaca.destaqueCarta.cartaId !== cartaTickAntes
       ) {
         tocarSomLoot();
         registrarAnuncioCartaLocal(
@@ -1057,14 +1240,30 @@ export function montarAplicacao(
       }
     }
 
-    return executouTick;
+    const cartaDepois = save.estadoCaca.destaqueCarta?.cartaId ?? null;
+    const mudancaEstrutural =
+      executouTick &&
+      (save.personagem.nivelBase !== nivelBaseAntes ||
+        save.personagem.nivelClasse !== nivelClasseAntes ||
+        save.personagem.classe !== classeAntes ||
+        save.estadoCaca.mapaAtualId !== mapaAntes ||
+        save.estadoCaca.cacando !== cacandoAntes ||
+        save.estadoCaca.emCidade !== emCidadeAntes ||
+        (save.estadoCaca.ticksRecuperacaoRestantes > 0) !== recAntes ||
+        cartaDepois !== cartaAntes);
+
+    return { houveTick: executouTick, mudancaEstrutural };
   }
 
   function loopAnimacao(agoraPerfMs: number): void {
-    const houveTick = avancarLogica(agoraPerfMs);
+    const { houveTick, mudancaEstrutural } = avancarLogica(agoraPerfMs);
     if (!document.hidden) {
-      if (houveTick) {
+      if (mudancaEstrutural) {
         render();
+        ultimoHudMs = agoraPerfMs;
+      } else if (houveTick && agoraPerfMs - ultimoHudMs >= 200) {
+        atualizarHud();
+        ultimoHudMs = agoraPerfMs;
       }
       if (abaAtiva === 'caca') {
         const alphaTick = Math.min(

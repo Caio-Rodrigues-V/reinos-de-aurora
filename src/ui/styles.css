@@ -585,9 +585,9 @@ body {
 }
 
 .map-canvas {
-  width: 100%;
-  height: auto;
   display: block;
+  margin: 0 auto;
+  image-rendering: pixelated;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: #0c1324;

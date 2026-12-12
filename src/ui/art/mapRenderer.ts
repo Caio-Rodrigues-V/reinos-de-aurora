@@ -60,6 +60,7 @@ export class RenderizadorMapa60fps {
   private camX = 0;
   private camY = 0;
   private cameraInicializada = false;
+  private ultimoDesenhoMs = 0;
   private ultimoEventoId = 0;
   private hitStopAteMs = 0;
   private tremorAteMs = 0;
@@ -86,6 +87,7 @@ export class RenderizadorMapa60fps {
 
   limparParaNovoMapa(): void {
     this.cameraInicializada = false;
+    this.ultimoDesenhoMs = 0;
     this.golpes.length = 0;
     this.mortes.length = 0;
     this.lootsVoando.length = 0;
@@ -226,7 +228,7 @@ export class RenderizadorMapa60fps {
       estado.jogadorAnteriorY +
       (estado.jogadorY - estado.jogadorAnteriorY) * tInterp;
 
-    // Câmera segue personagem com lerp 0.15
+    // Câmera segue personagem com suavização independente de FPS
     const alvoCamX = Math.max(
       0,
       Math.min(MAPA_LARGURA - VIEW_LARGURA, jogXBase - VIEW_LARGURA / 2)
@@ -235,13 +237,19 @@ export class RenderizadorMapa60fps {
       0,
       Math.min(MAPA_ALTURA - VIEW_ALTURA, jogYBase - VIEW_ALTURA / 2)
     );
+    const deltaMs =
+      this.ultimoDesenhoMs > 0
+        ? Math.max(0, Math.min(agoraMs - this.ultimoDesenhoMs, 100))
+        : 16.67;
+    this.ultimoDesenhoMs = agoraMs;
     if (!this.cameraInicializada) {
       this.camX = alvoCamX;
       this.camY = alvoCamY;
       this.cameraInicializada = true;
     } else {
-      this.camX += (alvoCamX - this.camX) * 0.15;
-      this.camY += (alvoCamY - this.camY) * 0.15;
+      const fator = 1 - Math.pow(0.85, deltaMs / 16.67);
+      this.camX += (alvoCamX - this.camX) * fator;
+      this.camY += (alvoCamY - this.camY) * fator;
     }
 
     // Tremor leve em crítico
