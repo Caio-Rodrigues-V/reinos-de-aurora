@@ -42,6 +42,11 @@ import {
   type EstadoCidadeUi,
 } from './renderCity';
 import {
+  criarEstadoDebugUi,
+  renderizarPainelDebug,
+  type EstadoDebugUi,
+} from './renderDebug';
+import {
   criarEstadoMochilaUi,
   renderizarMochila,
   type EstadoMochilaUi,
@@ -75,7 +80,8 @@ type AbaAtiva =
   | 'skills'
   | 'cartas'
   | 'analise'
-  | 'ficha';
+  | 'ficha'
+  | 'debug';
 
 export function montarAplicacao(
   container: HTMLElement,
@@ -105,6 +111,10 @@ export function montarAplicacao(
   const estadoSkillsUi: EstadoSkillsUi = criarEstadoSkillsUi();
   const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
+  const debugAtivo =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('debug');
+  const estadoDebugUi: EstadoDebugUi = criarEstadoDebugUi();
 
   let ultimoEventoSomId = 0;
   tentarCarregarSpritesheet('monsters');
@@ -478,6 +488,21 @@ export function montarAplicacao(
       btnTabAnalise,
       btnTabFicha
     );
+
+    if (debugAtivo) {
+      const btnTabDebug = document.createElement('button');
+      btnTabDebug.type = 'button';
+      btnTabDebug.className =
+        abaAtiva === 'debug' ? 'btn btn-tab active' : 'btn btn-tab';
+      btnTabDebug.textContent = estadoDebugUi.velocidade10x
+        ? 'Debug (10x)'
+        : 'Debug';
+      btnTabDebug.addEventListener('click', () => {
+        abaAtiva = 'debug';
+        render();
+      });
+      navTabs.appendChild(btnTabDebug);
+    }
     summary.appendChild(navTabs);
 
     topbar.appendChild(summary);
@@ -652,6 +677,15 @@ export function montarAplicacao(
           abaAtiva = 'caca';
           render();
         }
+      );
+    } else if (abaAtiva === 'debug' && debugAtivo) {
+      renderizarPainelDebug(
+        contentHost,
+        personagem,
+        estadoCaca,
+        configBot,
+        estadoDebugUi,
+        render
       );
     } else {
       renderizarTelaCaca(contentHost);
@@ -874,13 +908,17 @@ export function montarAplicacao(
 
   window.setInterval(() => {
     const cartaAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
-    processarTickCombate(
-      save.personagem,
-      save.estadoCaca,
-      save.configBot,
-      save.analise,
-      Date.now()
-    );
+    const passos = debugAtivo && estadoDebugUi.velocidade10x ? 10 : 1;
+    const agoraMs = Date.now();
+    for (let i = 0; i < passos; i += 1) {
+      processarTickCombate(
+        save.personagem,
+        save.estadoCaca,
+        save.configBot,
+        save.analise,
+        agoraMs + i * DURACAO_TICK_MS
+      );
+    }
 
     for (const ev of save.estadoCaca.eventosVisuais ?? []) {
       if (ev.id <= ultimoEventoSomId) continue;
