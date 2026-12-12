@@ -2,6 +2,8 @@ import type { ConfiguracaoBot } from './bot';
 import { xpNecessariaClasse } from './data/attributes';
 import {
   CATALOGO_CLASSES,
+  PRIMEIRAS_CLASSES,
+  SEGUNDAS_CLASSES_POR_PRIMEIRA,
   buscarHabilidadeClasse,
 } from './data/classes';
 import { buscarDefinicaoItem } from './data/items';
@@ -69,22 +71,39 @@ export function podeIniciarProvaClasse(personagem: Personagem): {
   pode: boolean;
   motivo: string;
 } {
-  if (personagem.classe !== 'aprendiz') {
-    return { pode: false, motivo: 'Você já escolheu sua 1ª classe.' };
+  if (personagem.classe === 'aprendiz') {
+    if (personagem.nivelClasse < 10) {
+      return {
+        pode: false,
+        motivo: `Precisa alcançar Nível de Classe 10 (atual: ${personagem.nivelClasse}).`,
+      };
+    }
+    if (personagem.pontosHabilidadeLivres > 0) {
+      return {
+        pode: false,
+        motivo: `Gaste todos os pontos de habilidade antes da prova (${personagem.pontosHabilidadeLivres} sobrando).`,
+      };
+    }
+    return { pode: true, motivo: 'Pronto para iniciar a prova de 1ª classe!' };
   }
-  if (personagem.nivelClasse < 10) {
-    return {
-      pode: false,
-      motivo: `Precisa alcançar Nível de Classe 10 (atual: ${personagem.nivelClasse}).`,
-    };
+
+  if (PRIMEIRAS_CLASSES.includes(personagem.classe)) {
+    if (personagem.nivelClasse < 40) {
+      return {
+        pode: false,
+        motivo: `Precisa alcançar Nível de Classe 40 na 1ª classe (atual: ${personagem.nivelClasse}).`,
+      };
+    }
+    if (personagem.pontosHabilidadeLivres > 0) {
+      return {
+        pode: false,
+        motivo: `Gaste todos os pontos de habilidade antes da prova (${personagem.pontosHabilidadeLivres} sobrando).`,
+      };
+    }
+    return { pode: true, motivo: 'Pronto para iniciar a prova de 2ª classe!' };
   }
-  if (personagem.pontosHabilidadeLivres > 0) {
-    return {
-      pode: false,
-      motivo: `Gaste todos os pontos de habilidade antes da prova (${personagem.pontosHabilidadeLivres} sobrando).`,
-    };
-  }
-  return { pode: true, motivo: 'Pronto para iniciar a prova de classe!' };
+
+  return { pode: false, motivo: 'Você já está na 2ª classe.' };
 }
 
 export function iniciarProvaClasse(
@@ -95,9 +114,19 @@ export function iniciarProvaClasse(
   if (!checagem.pode) {
     return { sucesso: false, mensagem: checagem.motivo };
   }
+
+  const permitidas =
+    personagem.classe === 'aprendiz'
+      ? PRIMEIRAS_CLASSES
+      : (SEGUNDAS_CLASSES_POR_PRIMEIRA[personagem.classe] ?? []);
+
+  if (!permitidas.includes(classeAlvoId)) {
+    return { sucesso: false, mensagem: 'Classe inválida para evolução atual.' };
+  }
+
   const def = CATALOGO_CLASSES[classeAlvoId];
-  if (!def || !def.prova || classeAlvoId === 'aprendiz') {
-    return { sucesso: false, mensagem: 'Classe inválida para prova.' };
+  if (!def || !def.prova) {
+    return { sucesso: false, mensagem: 'Classe sem prova configurada.' };
   }
 
   personagem.provaClasseAtiva = {
@@ -157,12 +186,16 @@ export function concluirProvaClasse(
     classeDef.prova.quantidadeItem
   );
 
+  const vindoDeAprendiz = personagem.classe === 'aprendiz';
+
   personagem.classe = classeDef.id;
   personagem.nivelClasse = 1;
   personagem.xpClasse = 0;
   personagem.xpClasseProximo = xpNecessariaClasse(1);
   personagem.pontosHabilidadeLivres = 0;
-  personagem.habilidadesAprendidas = {};
+  if (vindoDeAprendiz) {
+    personagem.habilidadesAprendidas = {};
+  }
   personagem.provaClasseAtiva = null;
 
   // Desequipa arma se não for permitida na nova classe

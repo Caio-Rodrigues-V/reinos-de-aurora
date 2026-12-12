@@ -19,7 +19,19 @@ export type ClasseId =
   | 'batedor'
   | 'trapaceiro'
   | 'clerigo'
-  | 'mercador';
+  | 'mercador'
+  | 'paladino'
+  | 'berserker'
+  | 'elementalista'
+  | 'sabio'
+  | 'cacador'
+  | 'menestrel'
+  | 'sombra'
+  | 'saqueador'
+  | 'sacerdote'
+  | 'monge'
+  | 'ferreiro'
+  | 'alquimista';
 
 export interface ProvaClasseAtiva {
   classeAlvoId: ClasseId;

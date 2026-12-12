@@ -75,15 +75,8 @@ export interface DefinicaoClasse {
   multiplicadorSp: number;
 }
 
-export const DEFINICOES_CLASSES: Record<ClasseId, DefinicaoClasse> = {
-  aprendiz: CATALOGO_CLASSES.aprendiz,
-  espadachim: CATALOGO_CLASSES.espadachim,
-  arcanista: CATALOGO_CLASSES.arcanista,
-  batedor: CATALOGO_CLASSES.batedor,
-  trapaceiro: CATALOGO_CLASSES.trapaceiro,
-  clerigo: CATALOGO_CLASSES.clerigo,
-  mercador: CATALOGO_CLASSES.mercador,
-};
+export const DEFINICOES_CLASSES: Record<ClasseId, DefinicaoClasse> =
+  CATALOGO_CLASSES;
 
 export function xpNecessariaBase(nivelBase: number): number {
   return Math.floor(60 * Math.pow(nivelBase, 1.55) + 40 * nivelBase);

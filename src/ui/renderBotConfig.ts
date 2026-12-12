@@ -7,7 +7,7 @@ import {
   type ModoAtaqueBot,
 } from '../game/bot';
 import { definirBotLigado, type EstadoCaca } from '../game/combat';
-import { CATALOGO_CLASSES } from '../game/data/classes';
+import { obterTodasHabilidadesClasse } from '../game/data/classes';
 import { MAPAS, buscarMapaPorId } from '../game/data/maps';
 import type { Personagem } from '../game/types';
 
@@ -218,7 +218,9 @@ export function renderizarConfiguracaoBot(
     const slotsRot = document.createElement('div');
     slotsRot.className = 'bot-checklist';
 
-    const ativasAprendidas = CATALOGO_CLASSES[personagem.classe].habilidades.filter(
+    const ativasAprendidas = obterTodasHabilidadesClasse(
+      personagem.classe
+    ).filter(
       (h) =>
         h.tipo === 'ativa' && (personagem.habilidadesAprendidas[h.id] ?? 0) > 0
     );

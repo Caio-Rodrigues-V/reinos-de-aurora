@@ -2,6 +2,8 @@ import type { ConfiguracaoBot } from '../game/bot';
 import {
   CATALOGO_CLASSES,
   PRIMEIRAS_CLASSES,
+  SEGUNDAS_CLASSES_POR_PRIMEIRA,
+  obterTodasHabilidadesClasse,
 } from '../game/data/classes';
 import { calcularEstatisticas } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
@@ -63,7 +65,7 @@ export function renderizarHabilidades(
   const skillsList = document.createElement('div');
   skillsList.className = 'slots-list';
 
-  for (const hab of classeAtual.habilidades) {
+  for (const hab of obterTodasHabilidadesClasse(personagem.classe)) {
     const nivelReal = personagem.habilidadesAprendidas[hab.id] ?? 0;
     const nivelRasc = rascunho.niveis[hab.id] ?? 0;
 
@@ -195,7 +197,12 @@ export function renderizarHabilidades(
     classPanel.appendChild(btnPreset);
   }
 
-  if (personagem.classe === 'aprendiz') {
+  const opcoesEvolucao =
+    personagem.classe === 'aprendiz'
+      ? PRIMEIRAS_CLASSES
+      : (SEGUNDAS_CLASSES_POR_PRIMEIRA[personagem.classe] ?? []);
+
+  if (opcoesEvolucao.length > 0) {
     const checagem = podeIniciarProvaClasse(personagem);
 
     if (personagem.provaClasseAtiva) {
@@ -250,7 +257,7 @@ export function renderizarHabilidades(
 
       const listClasses = document.createElement('div');
       listClasses.className = 'slots-list';
-      for (const cId of PRIMEIRAS_CLASSES) {
+      for (const cId of opcoesEvolucao) {
         const cDef = CATALOGO_CLASSES[cId];
         const row = document.createElement('div');
         row.className = 'slot-row';
