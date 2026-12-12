@@ -9,13 +9,14 @@ import { registrarCartaObtida } from './cards';
 import { ganharXpBase, ganharXpClasse } from './character';
 import { buscarCartaPorMonstroId } from './data/cards';
 import { buscarHabilidadeClasse } from './data/classes';
-import { COR_ELEMENTO } from './data/skills';
+import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
 import {
   MAPAS,
   buscarMapaPorId,
   type DefinicaoMapa,
   type DefinicaoMonstro,
 } from './data/maps';
+import { COR_ELEMENTO } from './data/skills';
 import {
   calcularEstatisticas,
   calcularModificadoresCartasCombate,
@@ -29,8 +30,9 @@ import {
   usarConsumivel,
   venderTodosMateriais,
 } from './inventory';
-import { bonusXpAlmasPercent } from './rebirth';
 import { calcularBonusDiario, registrarAbateDiario } from './journal';
+import { encontrarCaminhoAStar, type CelulaGrid } from './pathfinding';
+import { bonusXpAlmasPercent } from './rebirth';
 import { proximoRng, rngInteiro } from './rng';
 import { registrarAbateProvaClasse } from './skills';
 import type { Personagem } from './types';
@@ -42,6 +44,12 @@ export interface MonstroNoMapa {
   definicao: DefinicaoMonstro;
   x: number;
   y: number;
+  anteriorX: number;
+  anteriorY: number;
+  andando: boolean;
+  caminho: CelulaGrid[];
+  acumuladorMovMs: number;
+  ticksAteVagar: number;
   hpAtual: number;
   hpMaximo: number;
   isElite: boolean;
@@ -54,8 +62,12 @@ export interface LootNoChao {
   uid: number;
   itemId: string;
   nome: string;
+  raridade: RaridadeItem;
   x: number;
   y: number;
+  origemX: number;
+  origemY: number;
+  criadoTick: number;
 }
 
 export interface ItemColetadoResumo {
@@ -74,11 +86,31 @@ export interface ContadoresSessaoBot {
 
 export interface EventoVisualCombate {
   id: number;
-  tipo: 'dano' | 'critico' | 'skill' | 'cura' | 'nivel' | 'loot';
+  tipo:
+    | 'dano'
+    | 'dano_recebido'
+    | 'critico'
+    | 'skill'
+    | 'cura'
+    | 'erro'
+    | 'nivel'
+    | 'loot'
+    | 'morte_monstro'
+    | 'coleta';
   x: number;
   y: number;
   texto: string;
   cor?: string;
+  habilidadeNome?: string;
+  atacanteX?: number;
+  atacanteY?: number;
+  alvoX?: number;
+  alvoY?: number;
+  duracaoGolpeMs?: number;
+  atrasoMs?: number;
+  alvoUid?: number;
+  spriteId?: string;
+  raridade?: RaridadeItem;
   ticksRestantes: number;
 }
 
@@ -91,6 +123,12 @@ export interface EstadoCaca {
   sentado: boolean;
   jogadorX: number;
   jogadorY: number;
+  jogadorAnteriorX: number;
+  jogadorAnteriorY: number;
+  jogadorAndando: boolean;
+  caminhoJogador: CelulaGrid[];
+  acumuladorMovJogadorMs: number;
+  velocidadeJogadorMsPorCelula: number;
   alvoMonstroUid: number | null;
   alvoLootUid: number | null;
   monstrosNoMapa: MonstroNoMapa[];
@@ -107,7 +145,11 @@ export interface EstadoCaca {
   tickAtual: number;
   recargaHabilidades: Record<string, number>;
   acaoAtualBot: string;
-  destaqueCarta: { cartaId: string; nome: string; efeitoDescricao: string } | null;
+  destaqueCarta: {
+    cartaId: string;
+    nome: string;
+    efeitoDescricao: string;
+  } | null;
   eventosVisuais: EventoVisualCombate[];
   ultimoAtaqueTick: number;
   ultimoAlvoX: number;
@@ -117,21 +159,37 @@ export interface EstadoCaca {
   itensColetados: Record<string, ItemColetadoResumo>;
 }
 
-export const MAPA_LARGURA = 640;
-export const MAPA_ALTURA = 360;
-const MARGEM_SPAWN = 34;
-const QUANTIDADE_MONSTROS_MAPA = 7;
-const VELOCIDADE_JOGADOR_TICK = 22;
+export const TAMANHO_CELULA = 16;
+export const GRID_COLS = 64;
+export const GRID_ROWS = 40;
+export const MAPA_LARGURA = GRID_COLS * TAMANHO_CELULA; // 1024 px
+export const MAPA_ALTURA = GRID_ROWS * TAMANHO_CELULA; // 640 px
+export const VIEW_LARGURA = 640;
+export const VIEW_ALTURA = 360;
+
+export const DURACAO_TICK_MS = 50; // Passo fixo de 50ms (20 ticks/s)
+export const TICKS_RECUPERACAO_MORTE = 100; // 5s
+const TICKS_RESPAWN_MONSTRO = 60; // 3s
+const TICKS_REABASTECER_CIDADE = 40; // 2s
+
+const QUANTIDADE_MONSTROS_MAPA = 12;
 const ALCANCE_ATAQUE = 36;
 const ALCANCE_COLETA = 26;
-const TICKS_RESPAWN_MONSTRO = 12; // 3s
-const TICKS_REABASTECER_CIDADE = 8; // 2s
-
-export const DURACAO_TICK_MS = 250;
-export const TICKS_RECUPERACAO_MORTE = 20; // 5s
+const ALCANCE_AGRO = 96; // ~6 células
 const MAX_LINHAS_LOG = 30;
 
+function celulaParaPx(cel: number): number {
+  return cel * TAMANHO_CELULA + TAMANHO_CELULA / 2;
+}
+
+function pxParaCelula(px: number, maxCel: number): number {
+  return Math.max(0, Math.min(maxCel - 1, Math.floor(px / TAMANHO_CELULA)));
+}
+
 export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
+  const cx = celulaParaPx(Math.floor(GRID_COLS / 2));
+  const cy = celulaParaPx(Math.floor(GRID_ROWS / 2));
+
   const estado: EstadoCaca = {
     seed: seedInicial,
     proximoUid: 1,
@@ -139,8 +197,14 @@ export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
     emCidade: true,
     cacando: false,
     sentado: false,
-    jogadorX: MAPA_LARGURA / 2,
-    jogadorY: MAPA_ALTURA / 2,
+    jogadorX: cx,
+    jogadorY: cy,
+    jogadorAnteriorX: cx,
+    jogadorAnteriorY: cy,
+    jogadorAndando: false,
+    caminhoJogador: [],
+    acumuladorMovJogadorMs: 0,
+    velocidadeJogadorMsPorCelula: 150,
     alvoMonstroUid: null,
     alvoLootUid: null,
     monstrosNoMapa: [],
@@ -159,9 +223,9 @@ export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
     acaoAtualBot: 'Descansando na cidade',
     destaqueCarta: null,
     eventosVisuais: [],
-    ultimoAtaqueTick: -10,
-    ultimoAlvoX: MAPA_LARGURA / 2,
-    ultimoAlvoY: MAPA_ALTURA / 2,
+    ultimoAtaqueTick: -100,
+    ultimoAlvoX: cx,
+    ultimoAlvoY: cy,
     contadoresSessao: {
       abates: 0,
       pocoesHpUsadas: 0,
@@ -186,22 +250,14 @@ function registrarLog(estado: EstadoCaca, mensagem: string): void {
 
 function emitirEventoVisual(
   estado: EstadoCaca,
-  tipo: EventoVisualCombate['tipo'],
-  x: number,
-  y: number,
-  texto: string,
-  cor?: string
+  ev: Omit<EventoVisualCombate, 'id' | 'ticksRestantes'>
 ): void {
   estado.eventosVisuais.push({
+    ...ev,
     id: estado.proximoUid++,
-    tipo,
-    x,
-    y,
-    texto,
-    cor,
-    ticksRestantes: 5,
+    ticksRestantes: 4,
   });
-  if (estado.eventosVisuais.length > 18) {
+  if (estado.eventosVisuais.length > 32) {
     estado.eventosVisuais.shift();
   }
 }
@@ -210,31 +266,12 @@ function distancia(ax: number, ay: number, bx: number, by: number): number {
   return Math.hypot(bx - ax, by - ay);
 }
 
-function moverAte(
-  estado: EstadoCaca,
-  destinoX: number,
-  destinoY: number,
-  passo: number
-): boolean {
-  const dx = destinoX - estado.jogadorX;
-  const dy = destinoY - estado.jogadorY;
-  const dist = Math.hypot(dx, dy);
-  if (dist <= passo || dist === 0) {
-    estado.jogadorX = destinoX;
-    estado.jogadorY = destinoY;
-    return true;
-  }
-  estado.jogadorX += (dx / dist) * passo;
-  estado.jogadorY += (dy / dist) * passo;
-  return false;
-}
-
 function sortearPosicaoMapa(estado: EstadoCaca): { x: number; y: number } {
-  const rx = rngInteiro(estado.seed, MARGEM_SPAWN, MAPA_LARGURA - MARGEM_SPAWN);
+  const rx = rngInteiro(estado.seed, 3, GRID_COLS - 4);
   estado.seed = rx.proximaSeed;
-  const ry = rngInteiro(estado.seed, MARGEM_SPAWN, MAPA_ALTURA - MARGEM_SPAWN);
+  const ry = rngInteiro(estado.seed, 3, GRID_ROWS - 4);
   estado.seed = ry.proximaSeed;
-  return { x: rx.valor, y: ry.valor };
+  return { x: celulaParaPx(rx.valor), y: celulaParaPx(ry.valor) };
 }
 
 function criarMonstroNoMapa(
@@ -257,6 +294,9 @@ function criarMonstroNoMapa(
     estado.monstrosComunsMortos % 100 === 0;
   const hpMaximo = isElite ? definicao.hpMaximo * 3 : definicao.hpMaximo;
 
+  const tVagar = rngInteiro(estado.seed, 40, 100);
+  estado.seed = tVagar.proximaSeed;
+
   if (isElite) {
     registrarLog(
       estado,
@@ -269,6 +309,12 @@ function criarMonstroNoMapa(
     definicao,
     x: pos.x,
     y: pos.y,
+    anteriorX: pos.x,
+    anteriorY: pos.y,
+    andando: false,
+    caminho: [],
+    acumuladorMovMs: 0,
+    ticksAteVagar: tVagar.valor,
     hpAtual: hpMaximo,
     hpMaximo,
     isElite,
@@ -283,11 +329,177 @@ function popularMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
   estado.lootsNoChao = [];
   estado.alvoMonstroUid = null;
   estado.alvoLootUid = null;
-  estado.jogadorX = MAPA_LARGURA / 2;
-  estado.jogadorY = MAPA_ALTURA / 2;
+  const cx = celulaParaPx(Math.floor(GRID_COLS / 2));
+  const cy = celulaParaPx(Math.floor(GRID_ROWS / 2));
+  estado.jogadorX = cx;
+  estado.jogadorY = cy;
+  estado.jogadorAnteriorX = cx;
+  estado.jogadorAnteriorY = cy;
+  estado.caminhoJogador = [];
 
   for (let i = 0; i < QUANTIDADE_MONSTROS_MAPA; i += 1) {
     estado.monstrosNoMapa.push(criarMonstroNoMapa(estado, mapa, false));
+  }
+}
+
+export function moverJogadorParaCelula(
+  estado: EstadoCaca,
+  celX: number,
+  celY: number
+): void {
+  const atualX = pxParaCelula(estado.jogadorX, GRID_COLS);
+  const atualY = pxParaCelula(estado.jogadorY, GRID_ROWS);
+  estado.caminhoJogador = encontrarCaminhoAStar(
+    atualX,
+    atualY,
+    celX,
+    celY,
+    GRID_COLS,
+    GRID_ROWS
+  );
+  estado.sentado = false;
+  if (estado.emCidade) {
+    estado.emCidade = false;
+    estado.acaoAtualBot = 'Caminhando no mapa';
+  }
+}
+
+function avancarPassoAStarJogador(
+  estado: EstadoCaca,
+  destinoPxX: number,
+  destinoPxY: number
+): void {
+  const atualCelX = pxParaCelula(estado.jogadorX, GRID_COLS);
+  const atualCelY = pxParaCelula(estado.jogadorY, GRID_ROWS);
+  const destCelX = pxParaCelula(destinoPxX, GRID_COLS);
+  const destCelY = pxParaCelula(destinoPxY, GRID_ROWS);
+
+  const ultimo = estado.caminhoJogador[estado.caminhoJogador.length - 1];
+  if (
+    estado.caminhoJogador.length === 0 ||
+    !ultimo ||
+    ultimo.x !== destCelX ||
+    ultimo.y !== destCelY
+  ) {
+    estado.caminhoJogador = encontrarCaminhoAStar(
+      atualCelX,
+      atualCelY,
+      destCelX,
+      destCelY,
+      GRID_COLS,
+      GRID_ROWS
+    );
+  }
+}
+
+function processarMovimentoJogador(estado: EstadoCaca): void {
+  estado.jogadorAnteriorX = estado.jogadorX;
+  estado.jogadorAnteriorY = estado.jogadorY;
+
+  if (!estado.caminhoJogador || estado.caminhoJogador.length === 0) {
+    estado.jogadorAndando = false;
+    estado.acumuladorMovJogadorMs = 0;
+    return;
+  }
+
+  estado.jogadorAndando = true;
+  const velMs = estado.velocidadeJogadorMsPorCelula || 150;
+  estado.acumuladorMovJogadorMs += DURACAO_TICK_MS;
+
+  while (
+    estado.acumuladorMovJogadorMs >= velMs &&
+    estado.caminhoJogador.length > 0
+  ) {
+    estado.acumuladorMovJogadorMs -= velMs;
+    const prox = estado.caminhoJogador.shift()!;
+    estado.jogadorX = celulaParaPx(prox.x);
+    estado.jogadorY = celulaParaPx(prox.y);
+  }
+
+  if (estado.caminhoJogador.length === 0) {
+    estado.jogadorAndando = false;
+  }
+}
+
+function atualizarMonstrosVivos(estado: EstadoCaca): void {
+  const jogCelX = pxParaCelula(estado.jogadorX, GRID_COLS);
+  const jogCelY = pxParaCelula(estado.jogadorY, GRID_ROWS);
+
+  for (const m of estado.monstrosNoMapa) {
+    m.anteriorX = m.x;
+    m.anteriorY = m.y;
+
+    if (!m.vivo) {
+      m.andando = false;
+      continue;
+    }
+
+    const mCelX = pxParaCelula(m.x, GRID_COLS);
+    const mCelY = pxParaCelula(m.y, GRID_ROWS);
+    const distJog = distancia(m.x, m.y, estado.jogadorX, estado.jogadorY);
+
+    // Monstro agressivo persegue quem chega perto (quando jogador está no mapa)
+    if (
+      !estado.emCidade &&
+      m.definicao.agressivo &&
+      distJog <= ALCANCE_AGRO &&
+      distJog > ALCANCE_ATAQUE
+    ) {
+      const ultimo = m.caminho[m.caminho.length - 1];
+      if (!ultimo || ultimo.x !== jogCelX || ultimo.y !== jogCelY) {
+        m.caminho = encontrarCaminhoAStar(
+          mCelX,
+          mCelY,
+          jogCelX,
+          jogCelY,
+          GRID_COLS,
+          GRID_ROWS,
+          120
+        );
+      }
+    } else if (m.caminho.length === 0) {
+      // Fora de combate, anda a esmo 1 a 3 células a cada 2 a 5s
+      m.ticksAteVagar -= 1;
+      if (m.ticksAteVagar <= 0) {
+        const proxTimer = rngInteiro(estado.seed, 40, 100);
+        estado.seed = proxTimer.proximaSeed;
+        m.ticksAteVagar = proxTimer.valor;
+
+        const dx = rngInteiro(estado.seed, -3, 3);
+        estado.seed = dx.proximaSeed;
+        const dy = rngInteiro(estado.seed, -3, 3);
+        estado.seed = dy.proximaSeed;
+
+        const destX = Math.max(1, Math.min(GRID_COLS - 2, mCelX + dx.valor));
+        const destY = Math.max(1, Math.min(GRID_ROWS - 2, mCelY + dy.valor));
+        m.caminho = encontrarCaminhoAStar(
+          mCelX,
+          mCelY,
+          destX,
+          destY,
+          GRID_COLS,
+          GRID_ROWS,
+          60
+        );
+      }
+    }
+
+    if (m.caminho.length > 0) {
+      m.andando = true;
+      const velMonstro = m.definicao.velocidadeMsPorCelula ?? 200;
+      m.acumuladorMovMs += DURACAO_TICK_MS;
+      while (m.acumuladorMovMs >= velMonstro && m.caminho.length > 0) {
+        m.acumuladorMovMs -= velMonstro;
+        const prox = m.caminho.shift()!;
+        m.x = celulaParaPx(prox.x);
+        m.y = celulaParaPx(prox.y);
+      }
+      if (m.caminho.length === 0) {
+        m.andando = false;
+      }
+    } else {
+      m.andando = false;
+    }
   }
 }
 
@@ -318,12 +530,8 @@ export function calcularRiscoMapa(
     }
   }
 
-  if (piorGolpesParaMorrer >= 12) {
-    return 'Seguro';
-  }
-  if (piorGolpesParaMorrer >= 5) {
-    return 'Cuidado';
-  }
+  if (piorGolpesParaMorrer >= 12) return 'Seguro';
+  if (piorGolpesParaMorrer >= 5) return 'Cuidado';
   return 'Arriscado';
 }
 
@@ -374,6 +582,7 @@ export function definirBotLigado(
     estado.sentado = false;
     estado.alvoMonstroUid = null;
     estado.alvoLootUid = null;
+    estado.caminhoJogador = [];
     estado.acumuladorAtaqueJogador = 0;
     estado.acaoAtualBot = 'Controle manual (na cidade)';
     if (analise) {
@@ -425,6 +634,18 @@ export function alternarCaca(
   );
 }
 
+function contarPocoesHp(personagem: Personagem): number {
+  return (
+    contarItemPorId(personagem, 'pocao-hp-menor') +
+    contarItemPorId(personagem, 'pocao-hp-media') +
+    contarItemPorId(personagem, 'frasco-verde')
+  );
+}
+
+function contarPocoesSp(personagem: Personagem): number {
+  return contarItemPorId(personagem, 'pocao-sp-menor');
+}
+
 function processarMortePersonagem(
   personagem: Personagem,
   estado: EstadoCaca,
@@ -436,6 +657,7 @@ function processarMortePersonagem(
   estado.sentado = false;
   estado.alvoMonstroUid = null;
   estado.alvoLootUid = null;
+  estado.caminhoJogador = [];
   estado.acumuladorAtaqueJogador = 0;
   estado.ticksRecuperacaoRestantes = TICKS_RECUPERACAO_MORTE;
   estado.acaoAtualBot = 'Recuperando na cidade após derrota';
@@ -458,18 +680,6 @@ function processarMortePersonagem(
     estado,
     `Você caiu em combate, voltou à cidade e perdeu ${perda} XP (1%).`
   );
-}
-
-function contarPocoesHp(personagem: Personagem): number {
-  return (
-    contarItemPorId(personagem, 'pocao-hp-menor') +
-    contarItemPorId(personagem, 'pocao-hp-media') +
-    contarItemPorId(personagem, 'frasco-verde')
-  );
-}
-
-function contarPocoesSp(personagem: Personagem): number {
-  return contarItemPorId(personagem, 'pocao-sp-menor');
 }
 
 function executarReabastecimentoCidade(
@@ -541,6 +751,12 @@ function aplicarSobrevivenciaESuporte(
     );
     if (pocaoHp && usarConsumivel(personagem, pocaoHp.uid).sucesso) {
       estado.contadoresSessao.pocoesHpUsadas += 1;
+      emitirEventoVisual(estado, {
+        tipo: 'cura',
+        x: estado.jogadorX,
+        y: estado.jogadorY - 22,
+        texto: '+HP',
+      });
       registrarLog(estado, `Bot usou ${pocaoHp.nome}.`);
     }
   }
@@ -555,13 +771,22 @@ function aplicarSobrevivenciaESuporte(
     }
   }
 
-  // Suporte: cura de primeiros socorros configurável na fila
   for (const regra of configBot.suporte.fila) {
     if (!regra.ativo) continue;
-    if (regra.tipo === 'cura' && (personagem.hp / hpMax) * 100 <= regra.hpAbaixoPercent) {
+    if (
+      regra.tipo === 'cura' &&
+      (personagem.hp / hpMax) * 100 <= regra.hpAbaixoPercent
+    ) {
       if (personagem.sp >= 4) {
         personagem.sp -= 4;
-        personagem.hp = Math.min(hpMax, personagem.hp + Math.max(12, Math.floor(hpMax * 0.15)));
+        const cura = Math.max(12, Math.floor(hpMax * 0.15));
+        personagem.hp = Math.min(hpMax, personagem.hp + cura);
+        emitirEventoVisual(estado, {
+          tipo: 'cura',
+          x: estado.jogadorX,
+          y: estado.jogadorY - 22,
+          texto: `+${cura}`,
+        });
       }
     }
   }
@@ -590,6 +815,15 @@ function coletarLoot(
     if (analise) {
       registrarEventoAnalise(analise, agoraMs, 0, 0, 0, 1);
     }
+    emitirEventoVisual(estado, {
+      tipo: 'coleta',
+      x: loot.x,
+      y: loot.y,
+      alvoX: estado.jogadorX,
+      alvoY: estado.jogadorY,
+      texto: loot.nome,
+      raridade: loot.raridade,
+    });
     registrarLog(estado, `Coletou ${loot.nome} do chão.`);
   } else {
     registrarLog(estado, `Não coube na mochila: ${loot.nome}.`);
@@ -617,6 +851,7 @@ export function processarTickCombate(
       estado.recargaHabilidades[habId] -= 1;
     }
   }
+
   estado.pocoesHp = contarPocoesHp(personagem);
   estado.pocoesSp = contarPocoesSp(personagem);
   estado.pesoAtual = calcularPesoAtual(personagem);
@@ -657,21 +892,29 @@ export function processarTickCombate(
     return;
   }
 
-  // Descanso passivo na cidade
-  if (estado.emCidade || !estado.cacando || !configBot.ligado) {
-    estado.acaoAtualBot = 'Controle manual (na cidade)';
+  // Movimento manual quando bot está desligado (click-to-move)
+  if (!estado.cacando || !configBot.ligado) {
+    atualizarRespawnsMapa(estado, mapa);
+    atualizarMonstrosVivos(estado);
+    processarMovimentoJogador(estado);
+    estado.acaoAtualBot = estado.jogadorAndando
+      ? 'Caminhando no mapa'
+      : estado.emCidade
+        ? 'Controle manual (na cidade)'
+        : 'Explorando o mapa';
     personagem.hp = Math.min(
       stats.hpMaximo,
-      personagem.hp + Math.max(1, Math.floor(stats.hpMaximo * 0.04))
+      personagem.hp + Math.max(1, Math.floor(stats.hpMaximo * 0.015))
     );
     personagem.sp = Math.min(
       stats.spMaximo,
-      personagem.sp + Math.max(1, Math.floor(stats.spMaximo * 0.05))
+      personagem.sp + Math.max(1, Math.floor(stats.spMaximo * 0.02))
     );
     return;
   }
 
   atualizarRespawnsMapa(estado, mapa);
+  atualizarMonstrosVivos(estado);
   aplicarSobrevivenciaESuporte(
     personagem,
     estado,
@@ -683,7 +926,8 @@ export function processarTickCombate(
   // Verifica ida à cidade (peso ou falta de poções)
   const pesoPct = (estado.pesoAtual / estado.pesoMaximo) * 100;
   const precisaVoltarPeso =
-    configBot.cidade.voltarPorPeso && pesoPct >= configBot.cidade.pesoMaximoPercent;
+    configBot.cidade.voltarPorPeso &&
+    pesoPct >= configBot.cidade.pesoMaximoPercent;
   const precisaVoltarPocao =
     configBot.cidade.voltarSemPocoes && estado.pocoesHp <= 0;
 
@@ -692,6 +936,7 @@ export function processarTickCombate(
     estado.sentado = false;
     estado.alvoMonstroUid = null;
     estado.alvoLootUid = null;
+    estado.caminhoJogador = [];
     estado.ticksReabastecendoCidade = TICKS_REABASTECER_CIDADE;
     estado.contadoresSessao.idasCidade += 1;
     estado.acaoAtualBot = 'Voltando à cidade para vender e reabastecer';
@@ -714,19 +959,25 @@ export function processarTickCombate(
       spPctAtual <= configBot.sobrevivencia.sentarAbaixoSpPercent)
   ) {
     estado.sentado = true;
+    estado.caminhoJogador = [];
+    estado.jogadorAndando = false;
     estado.acaoAtualBot = 'Sentado recuperando HP/SP';
   }
 
   if (estado.sentado) {
-    personagem.hp = Math.min(
-      stats.hpMaximo,
-      personagem.hp + Math.max(2, Math.floor(stats.hpMaximo * 0.08))
-    );
-    personagem.sp = Math.min(
-      stats.spMaximo,
-      personagem.sp + Math.max(2, Math.floor(stats.spMaximo * 0.09))
-    );
+    const ganhoHp = Math.max(2, Math.floor(stats.hpMaximo * 0.03));
+    const ganhoSp = Math.max(2, Math.floor(stats.spMaximo * 0.04));
+    personagem.hp = Math.min(stats.hpMaximo, personagem.hp + ganhoHp);
+    personagem.sp = Math.min(stats.spMaximo, personagem.sp + ganhoSp);
     estado.acaoAtualBot = 'Sentado recuperando HP/SP';
+    if (estado.tickAtual % 6 === 0) {
+      emitirEventoVisual(estado, {
+        tipo: 'cura',
+        x: estado.jogadorX,
+        y: estado.jogadorY - 18,
+        texto: `+${ganhoHp}`,
+      });
+    }
     if (personagem.hp >= stats.hpMaximo && personagem.sp >= stats.spMaximo) {
       estado.sentado = false;
     } else {
@@ -754,7 +1005,8 @@ export function processarTickCombate(
       const lootAlvo = lootsValidos[0];
       estado.alvoLootUid = lootAlvo.uid;
       estado.acaoAtualBot = `Indo pegar ${lootAlvo.nome}`;
-      moverAte(estado, lootAlvo.x, lootAlvo.y, VELOCIDADE_JOGADOR_TICK);
+      avancarPassoAStarJogador(estado, lootAlvo.x, lootAlvo.y);
+      processarMovimentoJogador(estado);
       if (
         distancia(estado.jogadorX, estado.jogadorY, lootAlvo.x, lootAlvo.y) <=
         ALCANCE_COLETA
@@ -791,17 +1043,25 @@ export function processarTickCombate(
 
   if (!alvo) {
     estado.acaoAtualBot = 'Procurando próximo monstro...';
+    processarMovimentoJogador(estado);
     return;
   }
 
   const distAlvo = distancia(estado.jogadorX, estado.jogadorY, alvo.x, alvo.y);
   if (distAlvo > ALCANCE_ATAQUE) {
     estado.acaoAtualBot = `Indo até ${alvo.definicao.nome}`;
-    moverAte(estado, alvo.x, alvo.y, VELOCIDADE_JOGADOR_TICK);
+    avancarPassoAStarJogador(estado, alvo.x, alvo.y);
+    processarMovimentoJogador(estado);
     return;
   }
 
-  // 3) Combate corpo a corpo no alcance
+  // Alvo alcançado: para de andar
+  estado.caminhoJogador = [];
+  estado.jogadorAndando = false;
+  estado.jogadorAnteriorX = estado.jogadorX;
+  estado.jogadorAnteriorY = estado.jogadorY;
+
+  // 3) Combate no alcance com tempo de golpe vindo da velocidade de ataque
   estado.acaoAtualBot = `Atacando ${alvo.definicao.nome}`;
   const modCartas = calcularModificadoresCartasCombate(
     personagem,
@@ -809,6 +1069,12 @@ export function processarTickCombate(
   );
   const multCarta = 1 + modCartas.danoExtraPercent / 100;
   const segundosPorTick = DURACAO_TICK_MS / 1000;
+  const duracaoGolpeMs = Math.max(
+    220,
+    Math.round(1000 / Math.max(0.5, stats.velocidadeAtaque))
+  );
+  const atrasoMs = Math.round(duracaoGolpeMs * 0.5);
+
   estado.acumuladorAtaqueJogador += stats.velocidadeAtaque * segundosPorTick;
 
   while (estado.acumuladorAtaqueJogador >= 1 && alvo.hpAtual > 0) {
@@ -848,13 +1114,13 @@ export function processarTickCombate(
         if (defHab.curaHpBase) {
           const cura = defHab.curaHpBase + (nivel - 1) * 20;
           personagem.hp = Math.min(stats.hpMaximo, personagem.hp + cura);
-          emitirEventoVisual(
-            estado,
-            'cura',
-            estado.jogadorX,
-            estado.jogadorY - 18,
-            `+${cura}`
-          );
+          emitirEventoVisual(estado, {
+            tipo: 'cura',
+            x: estado.jogadorX,
+            y: estado.jogadorY - 22,
+            texto: `+${cura}`,
+            habilidadeNome: `${defHab.nome}!`,
+          });
           registrarLog(estado, `${defHab.nome} recuperou ${cura} HP.`);
         } else {
           const baseAtk = defHab.usaAtaqueMagico
@@ -863,20 +1129,15 @@ export function processarTickCombate(
           const mult = defHab.multiplicadorDano + (nivel - 1) * 0.12;
           const danoSkill = Math.max(
             1,
-            Math.floor((baseAtk * mult - alvo.definicao.defesa * 0.5) * multCarta)
+            Math.floor(
+              (baseAtk * mult - alvo.definicao.defesa * 0.5) * multCarta
+            )
           );
           alvo.hpAtual = Math.max(0, alvo.hpAtual - danoSkill);
           estado.ultimoAtaqueTick = estado.tickAtual;
           estado.ultimoAlvoX = alvo.x;
           estado.ultimoAlvoY = alvo.y;
-          emitirEventoVisual(
-            estado,
-            'skill',
-            alvo.x,
-            alvo.y - 16,
-            `${danoSkill}`,
-            COR_ELEMENTO[defHab.elemento]
-          );
+
           if (modCartas.rouboHpPercent > 0) {
             const roubo = Math.max(
               1,
@@ -884,6 +1145,22 @@ export function processarTickCombate(
             );
             personagem.hp = Math.min(stats.hpMaximo, personagem.hp + roubo);
           }
+
+          emitirEventoVisual(estado, {
+            tipo: 'skill',
+            x: alvo.x,
+            y: alvo.y - 18,
+            texto: `${danoSkill}`,
+            cor: COR_ELEMENTO[defHab.elemento],
+            habilidadeNome: `${defHab.nome}!`,
+            atacanteX: estado.jogadorX,
+            atacanteY: estado.jogadorY,
+            alvoX: alvo.x,
+            alvoY: alvo.y,
+            alvoUid: alvo.uid,
+            duracaoGolpeMs,
+            atrasoMs,
+          });
           registrarLog(
             estado,
             `${defHab.nome} causou ${danoSkill} em ${alvo.definicao.nome}!`
@@ -893,13 +1170,8 @@ export function processarTickCombate(
       }
     }
 
-    if (usouHabilidade) {
-      continue;
-    }
-
-    if (configBot.ataque.modo === 'so_habilidades') {
-      continue;
-    }
+    if (usouHabilidade) continue;
+    if (configBot.ataque.modo === 'so_habilidades') continue;
 
     const rAcerto = proximoRng(estado.seed);
     estado.seed = rAcerto.proximaSeed;
@@ -908,6 +1180,21 @@ export function processarTickCombate(
       Math.min(0.98, 0.8 + (stats.precisao - alvo.definicao.esquiva) * 0.008)
     );
     if (rAcerto.valor > chanceAcerto) {
+      estado.ultimoAtaqueTick = estado.tickAtual;
+      estado.ultimoAlvoX = alvo.x;
+      estado.ultimoAlvoY = alvo.y;
+      emitirEventoVisual(estado, {
+        tipo: 'erro',
+        x: alvo.x,
+        y: alvo.y - 18,
+        texto: 'Errou',
+        atacanteX: estado.jogadorX,
+        atacanteY: estado.jogadorY,
+        alvoX: alvo.x,
+        alvoY: alvo.y,
+        duracaoGolpeMs,
+        atrasoMs,
+      });
       continue;
     }
 
@@ -929,13 +1216,21 @@ export function processarTickCombate(
     estado.ultimoAtaqueTick = estado.tickAtual;
     estado.ultimoAlvoX = alvo.x;
     estado.ultimoAlvoY = alvo.y;
-    emitirEventoVisual(
-      estado,
-      isCrit ? 'critico' : 'dano',
-      alvo.x,
-      alvo.y - 16,
-      isCrit ? `${danoFinal}!` : `${danoFinal}`
-    );
+
+    emitirEventoVisual(estado, {
+      tipo: isCrit ? 'critico' : 'dano',
+      x: alvo.x,
+      y: alvo.y - 18,
+      texto: isCrit ? `${danoFinal}!` : `${danoFinal}`,
+      atacanteX: estado.jogadorX,
+      atacanteY: estado.jogadorY,
+      alvoX: alvo.x,
+      alvoY: alvo.y,
+      alvoUid: alvo.uid,
+      duracaoGolpeMs,
+      atrasoMs,
+    });
+
     if (modCartas.rouboHpPercent > 0) {
       const roubo = Math.max(
         1,
@@ -949,6 +1244,15 @@ export function processarTickCombate(
     alvo.vivo = false;
     alvo.ticksRespawnRestantes = TICKS_RESPAWN_MONSTRO;
     estado.alvoMonstroUid = null;
+
+    emitirEventoVisual(estado, {
+      tipo: 'morte_monstro',
+      x: alvo.x,
+      y: alvo.y,
+      texto: '',
+      alvoUid: alvo.uid,
+      spriteId: alvo.definicao.sprite ?? alvo.definicao.id,
+    });
 
     const mult = alvo.isElite ? 3 : 1;
     const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
@@ -971,6 +1275,8 @@ export function processarTickCombate(
     if (diarioAbates) {
       registrarAbateDiario(diarioAbates, alvo.definicao.id);
     }
+    registrarAbateProvaClasse(personagem, alvo.definicao.id);
+
     if (analise) {
       registrarEventoAnalise(
         analise,
@@ -981,7 +1287,6 @@ export function processarTickCombate(
         0
       );
     }
-    registrarAbateProvaClasse(personagem, alvo.definicao.id);
 
     if (!alvo.isElite) {
       estado.monstrosComunsMortos += 1;
@@ -993,16 +1298,26 @@ export function processarTickCombate(
       const rDrop = proximoRng(estado.seed);
       estado.seed = rDrop.proximaSeed;
       if (rDrop.valor * 100 < chance) {
-        const ox = rngInteiro(estado.seed, -14, 14);
+        const celX = pxParaCelula(alvo.x, GRID_COLS);
+        const celY = pxParaCelula(alvo.y, GRID_ROWS);
+        const ox = rngInteiro(estado.seed, -1, 1);
         estado.seed = ox.proximaSeed;
-        const oy = rngInteiro(estado.seed, -14, 14);
+        const oy = rngInteiro(estado.seed, -1, 1);
         estado.seed = oy.proximaSeed;
+        const destCelX = Math.max(1, Math.min(GRID_COLS - 2, celX + ox.valor));
+        const destCelY = Math.max(1, Math.min(GRID_ROWS - 2, celY + oy.valor));
+        const defDrop = buscarDefinicaoItem(drop.itemId);
+
         estado.lootsNoChao.push({
           uid: estado.proximoUid++,
           itemId: drop.itemId,
           nome: drop.nome,
-          x: Math.max(16, Math.min(MAPA_LARGURA - 16, alvo.x + ox.valor)),
-          y: Math.max(16, Math.min(MAPA_ALTURA - 16, alvo.y + oy.valor)),
+          raridade: defDrop?.raridade ?? 'comum',
+          x: celulaParaPx(destCelX),
+          y: celulaParaPx(destCelY),
+          origemX: alvo.x,
+          origemY: alvo.y,
+          criadoTick: estado.tickAtual,
         });
       }
     }
@@ -1035,17 +1350,19 @@ export function processarTickCombate(
       `${prefixo}${alvo.definicao.nome} derrotado (+${xpBaseGanho} XP, +${coroasGanhas} Coroas).`
     );
     if (subiuBase > 0) {
-      emitirEventoVisual(
-        estado,
-        'nivel',
-        estado.jogadorX,
-        estado.jogadorY - 24,
-        `Nv. ${personagem.nivelBase}!`
-      );
+      emitirEventoVisual(estado, {
+        tipo: 'nivel',
+        x: estado.jogadorX,
+        y: estado.jogadorY - 30,
+        texto: `NÍVEL ${personagem.nivelBase}!`,
+      });
       registrarLog(estado, `Subiu para Nível Base ${personagem.nivelBase}!`);
     }
     if (subiuClasse > 0) {
-      registrarLog(estado, `Subiu para Nível de Classe ${personagem.nivelClasse}!`);
+      registrarLog(
+        estado,
+        `Subiu para Nível de Classe ${personagem.nivelClasse}!`
+      );
     }
     return;
   }
@@ -1078,6 +1395,18 @@ export function processarTickCombate(
       )
     );
     personagem.hp = Math.max(0, personagem.hp - danoM);
+    emitirEventoVisual(estado, {
+      tipo: 'dano_recebido',
+      x: estado.jogadorX,
+      y: estado.jogadorY - 18,
+      texto: `-${danoM}`,
+      atacanteX: alvo.x,
+      atacanteY: alvo.y,
+      alvoX: estado.jogadorX,
+      alvoY: estado.jogadorY,
+      duracaoGolpeMs: 400,
+      atrasoMs: 200,
+    });
   }
 
   if (personagem.hp <= 0) {

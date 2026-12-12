@@ -83,6 +83,33 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   const isVipAtivo =
     vipExpiresAtMs !== null ? vipExpiresAtMs > Date.now() : Boolean(obj.isVip);
 
+  const estadoCaca = obj.estadoCaca;
+  estadoCaca.jogadorAnteriorX =
+    estadoCaca.jogadorAnteriorX ?? estadoCaca.jogadorX ?? 512;
+  estadoCaca.jogadorAnteriorY =
+    estadoCaca.jogadorAnteriorY ?? estadoCaca.jogadorY ?? 320;
+  estadoCaca.caminhoJogador = Array.isArray(estadoCaca.caminhoJogador)
+    ? estadoCaca.caminhoJogador
+    : [];
+  estadoCaca.acumuladorMovJogadorMs = estadoCaca.acumuladorMovJogadorMs ?? 0;
+  estadoCaca.velocidadeJogadorMsPorCelula =
+    estadoCaca.velocidadeJogadorMsPorCelula ?? 150;
+
+  for (const m of estadoCaca.monstrosNoMapa ?? []) {
+    m.anteriorX = m.anteriorX ?? m.x;
+    m.anteriorY = m.anteriorY ?? m.y;
+    m.caminho = Array.isArray(m.caminho) ? m.caminho : [];
+    m.acumuladorMovMs = m.acumuladorMovMs ?? 0;
+    m.ticksAteVagar = m.ticksAteVagar ?? 20;
+  }
+
+  for (const l of estadoCaca.lootsNoChao ?? []) {
+    l.raridade = l.raridade ?? 'comum';
+    l.origemX = l.origemX ?? l.x;
+    l.origemY = l.origemY ?? l.y;
+    l.criadoTick = l.criadoTick ?? estadoCaca.tickAtual ?? 0;
+  }
+
   return {
     version: SAVE_VERSION,
     salvoEmMs: typeof obj.salvoEmMs === 'number' ? obj.salvoEmMs : Date.now(),
@@ -90,7 +117,7 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
     vipExpiresAtMs,
     armazem: Array.isArray(obj.armazem) ? obj.armazem : [],
     personagem,
-    estadoCaca: obj.estadoCaca,
+    estadoCaca,
     configBot: obj.configBot,
     analise: obj.analise ?? criarEstadoAnalise(),
     modoDormir: obj.modoDormir ?? null,

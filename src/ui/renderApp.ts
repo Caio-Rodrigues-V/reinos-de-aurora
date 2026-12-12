@@ -1,11 +1,13 @@
 import type { AcaoJogo } from '../game/actions';
 import {
   DURACAO_TICK_MS,
-  MAPA_ALTURA,
-  MAPA_LARGURA,
+  TAMANHO_CELULA,
   TICKS_RECUPERACAO_MORTE,
+  VIEW_ALTURA,
+  VIEW_LARGURA,
   alternarCaca,
   calcularRiscoMapa,
+  moverJogadorParaCelula,
   processarTickCombate,
   selecionarMapa,
 } from '../game/combat';
@@ -98,15 +100,10 @@ import {
   desenharMiniaturaMapa,
   desenharSprite,
   iniciarAtlas,
-  obterFundoMapaOffscreen,
   resolverSpriteClasse,
 } from './art/atlas';
+import { RenderizadorMapa60fps } from './art/mapRenderer';
 import { corDaClasse } from './art/skillIcons';
-import {
-  TEMAS_MAPAS,
-  obterCorMonstro,
-  obterVisualClasse,
-} from './sprites';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 import {
   assinarChatRealtime,
@@ -173,15 +170,24 @@ export function montarAplicacao(
   const estadoDebugUi: EstadoDebugUi = criarEstadoDebugUi();
 
   let ultimoEventoSomId = 0;
-  const flashMonstroAteMs = new Map<number, number>();
-  const hpAnteriorMonstros = new Map<number, number>();
-  const monstrosMorrendo: Array<{
-    uid: number;
-    spriteId: string;
-    x: number;
-    y: number;
-    morreuEmMs: number;
-  }> = [];
+  const renderizadorMapa = new RenderizadorMapa60fps();
+  const canvasMapa = document.createElement('canvas');
+  canvasMapa.width = VIEW_LARGURA;
+  canvasMapa.height = VIEW_ALTURA;
+  canvasMapa.className = 'map-canvas';
+  canvasMapa.addEventListener('click', (ev) => {
+    if (save.estadoCaca.cacando || save.configBot.ligado) return;
+    const rect = canvasMapa.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const scaleX = VIEW_LARGURA / rect.width;
+    const scaleY = VIEW_ALTURA / rect.height;
+    const viewX = (ev.clientX - rect.left) * scaleX;
+    const viewY = (ev.clientY - rect.top) * scaleY;
+    const { camX, camY } = renderizadorMapa.obterCamera();
+    const celX = Math.floor((viewX + camX) / TAMANHO_CELULA);
+    const celY = Math.floor((viewY + camY) / TAMANHO_CELULA);
+    moverJogadorParaCelula(save.estadoCaca, celX, celY);
+  });
   iniciarAtlas(() => render());
 
   function despacharAcaoServidor(acao: AcaoJogo): void {
@@ -200,254 +206,6 @@ export function montarAplicacao(
         render();
       }
     );
-  }
-
-  function desenharFormaClasse(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    forma: 'circulo' | 'losango' | 'estrela' | 'escudo'
-  ): void {
-    ctx.beginPath();
-    if (forma === 'circulo') {
-      ctx.arc(x, y, 11, 0, Math.PI * 2);
-    } else if (forma === 'losango') {
-      ctx.moveTo(x, y - 13);
-      ctx.lineTo(x + 11, y);
-      ctx.lineTo(x, y + 13);
-      ctx.lineTo(x - 11, y);
-      ctx.closePath();
-    } else if (forma === 'escudo') {
-      ctx.moveTo(x - 10, y - 10);
-      ctx.lineTo(x + 10, y - 10);
-      ctx.lineTo(x + 10, y + 2);
-      ctx.lineTo(x, y + 13);
-      ctx.lineTo(x - 10, y + 2);
-      ctx.closePath();
-    } else {
-      for (let i = 0; i < 8; i += 1) {
-        const ang = (i * Math.PI) / 4;
-        const r = i % 2 === 0 ? 13 : 6;
-        const px = x + Math.cos(ang) * r;
-        const py = y + Math.sin(ang) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-    }
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-
-  function desenharMapa2D(canvas: HTMLCanvasElement): void {
-    const { personagem, estadoCaca, configBot } = save;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const agoraMs = Date.now();
-    const mapaAtual = buscarMapaPorId(estadoCaca.mapaAtualId);
-    const tema =
-      TEMAS_MAPAS[estadoCaca.mapaAtualId] ?? TEMAS_MAPAS['campos-de-aurora'];
-
-    ctx.clearRect(0, 0, MAPA_LARGURA, MAPA_ALTURA);
-    ctx.imageSmoothingEnabled = false;
-
-    // Fundo com tiles repetidos + props (canvas offscreen cacheado)
-    const fundoOff = obterFundoMapaOffscreen(
-      mapaAtual,
-      MAPA_LARGURA,
-      MAPA_ALTURA
-    );
-    if (fundoOff) {
-      ctx.drawImage(fundoOff, 0, 0);
-    } else {
-      const grad = ctx.createLinearGradient(0, 0, 0, MAPA_ALTURA);
-      grad.addColorStop(0, tema.fundoPrincipal);
-      grad.addColorStop(1, tema.fundoSecundario);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, MAPA_LARGURA, MAPA_ALTURA);
-    }
-
-    // Raio de coleta
-    if (configBot.coleta.coletarDoChao && !estadoCaca.emCidade) {
-      ctx.strokeStyle = 'rgba(95, 211, 245, 0.22)';
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(
-        estadoCaca.jogadorX,
-        estadoCaca.jogadorY,
-        Math.min(configBot.coleta.raioColeta, 140),
-        0,
-        Math.PI * 2
-      );
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    // Loot no chão
-    for (const loot of estadoCaca.lootsNoChao) {
-      ctx.fillStyle = '#ffd75e';
-      ctx.fillRect(Math.round(loot.x) - 4, Math.round(loot.y) - 4, 8, 8);
-      ctx.strokeStyle = '#1a1426';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(Math.round(loot.x) - 4, Math.round(loot.y) - 4, 8, 8);
-
-      ctx.fillStyle = '#fbf6ea';
-      ctx.font = '10px "Nunito Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(loot.nome, loot.x, loot.y - 8);
-    }
-
-    // Monstros morrendo (fade de 300ms)
-    for (let i = monstrosMorrendo.length - 1; i >= 0; i -= 1) {
-      const dm = monstrosMorrendo[i];
-      const dec = agoraMs - dm.morreuEmMs;
-      if (dec >= 300) {
-        monstrosMorrendo.splice(i, 1);
-        continue;
-      }
-      const alpha = 1 - dec / 300;
-      desenharSprite(ctx, dm.spriteId, dm.x, dm.y, {
-        alpha,
-        agoraMs,
-      });
-    }
-
-    // Monstros vivos (sprites 16x16 com fallback para bolinha colorida)
-    for (const m of estadoCaca.monstrosNoMapa) {
-      if (!m.vivo) continue;
-      const ehAlvo = m.uid === estadoCaca.alvoMonstroUid;
-      const flashBranco = (flashMonstroAteMs.get(m.uid) ?? 0) > agoraMs;
-
-      if (m.isElite) {
-        ctx.strokeStyle = '#ffd75e';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, 26, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      if (ehAlvo) {
-        ctx.strokeStyle = '#5fd3f5';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, 28, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      const spriteId = m.definicao.sprite ?? m.definicao.id;
-      const desenhou = desenharSprite(ctx, spriteId, m.x, m.y, {
-        flipX: m.x < estadoCaca.jogadorX,
-        flashBranco,
-        agoraMs,
-      });
-
-      if (!desenhou) {
-        ctx.fillStyle = flashBranco
-          ? '#fbf6ea'
-          : obterCorMonstro(m.definicao.id, m.isElite);
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, 11, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Barra de HP
-      const w = 36;
-      const pct = Math.max(0, m.hpAtual / m.hpMaximo);
-      ctx.fillStyle = '#11162a';
-      ctx.fillRect(m.x - w / 2 - 1, m.y - 34, w + 2, 6);
-      ctx.fillStyle = m.isElite ? '#ffd75e' : '#e8505b';
-      ctx.fillRect(m.x - w / 2, m.y - 33, w * pct, 4);
-
-      ctx.fillStyle = '#e8ecf8';
-      ctx.font = 'bold 11px "Nunito Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(m.definicao.nome, m.x, m.y + 36);
-    }
-
-    // Animação curta de ataque
-    if (estadoCaca.tickAtual - (estadoCaca.ultimoAtaqueTick ?? -10) <= 1) {
-      ctx.strokeStyle = '#ffd75e';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(estadoCaca.jogadorX, estadoCaca.jogadorY);
-      ctx.lineTo(estadoCaca.ultimoAlvoX, estadoCaca.ultimoAlvoY);
-      ctx.stroke();
-    }
-
-    // Personagem com sprite da classe
-    const spriteClasseId = resolverSpriteClasse(personagem.classe);
-    const desenhouPlayer = desenharSprite(
-      ctx,
-      spriteClasseId,
-      estadoCaca.jogadorX,
-      estadoCaca.jogadorY,
-      {
-        flipX: estadoCaca.ultimoAlvoX < estadoCaca.jogadorX,
-        alpha: estadoCaca.emCidade ? 0.65 : 1,
-        agoraMs,
-      }
-    );
-
-    if (!desenhouPlayer) {
-      const visualClasse = obterVisualClasse(personagem.classe);
-      ctx.fillStyle = estadoCaca.emCidade
-        ? '#9aa6c8'
-        : estadoCaca.sentado
-          ? '#ffd75e'
-          : visualClasse.cor;
-      desenharFormaClasse(
-        ctx,
-        estadoCaca.jogadorX,
-        estadoCaca.jogadorY,
-        visualClasse.forma
-      );
-    }
-
-    ctx.fillStyle = '#fbf6ea';
-    ctx.font = 'bold 12px "Pixelify Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      estadoCaca.sentado ? `${personagem.nome} (Sentado)` : personagem.nome,
-      estadoCaca.jogadorX,
-      estadoCaca.jogadorY - 34
-    );
-
-    // Partículas elementais + números de dano flutuando (600ms)
-    for (const ev of estadoCaca.eventosVisuais ?? []) {
-      const deslocamentoY = (5 - ev.ticksRestantes) * 6;
-      ctx.globalAlpha = Math.max(0.2, ev.ticksRestantes / 5);
-
-      if (ev.tipo === 'skill' && ev.cor) {
-        ctx.fillStyle = ev.cor;
-        for (let p = 0; p < 4; p += 1) {
-          const ang = (p * Math.PI) / 2 + (5 - ev.ticksRestantes) * 0.5;
-          const px = ev.x + Math.cos(ang) * (8 + (5 - ev.ticksRestantes) * 3);
-          const py =
-            ev.y + 10 + Math.sin(ang) * (8 + (5 - ev.ticksRestantes) * 3);
-          ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
-        }
-      }
-
-      ctx.font =
-        ev.tipo === 'critico' || ev.tipo === 'nivel'
-          ? 'bold 18px "Pixelify Sans", system-ui, sans-serif'
-          : 'bold 14px "Pixelify Sans", system-ui, sans-serif';
-      ctx.fillStyle =
-        ev.cor ??
-        (ev.tipo === 'critico'
-          ? '#ffd75e'
-          : ev.tipo === 'cura'
-            ? '#8fdc5a'
-            : ev.tipo === 'nivel'
-              ? '#b57cf0'
-              : '#fbf6ea');
-      ctx.textAlign = 'center';
-      ctx.fillText(ev.texto, ev.x, ev.y - deslocamentoY);
-      ctx.globalAlpha = 1;
-    }
   }
 
   function render(): void {
@@ -1075,13 +833,15 @@ export function montarAplicacao(
       </div>
     `;
 
-    // Mapa 2D visível
-    const canvas = document.createElement('canvas');
-    canvas.width = MAPA_LARGURA;
-    canvas.height = MAPA_ALTURA;
-    canvas.className = 'map-canvas';
-    desenharMapa2D(canvas);
-    huntPanel.appendChild(canvas);
+    // Mapa 2D visível (canvas único 640x360 com câmera suavizada)
+    renderizadorMapa.desenhar(
+      canvasMapa,
+      personagem,
+      estadoCaca,
+      1,
+      performance.now()
+    );
+    huntPanel.appendChild(canvasMapa);
 
     // Recuperação ou Alvo atual
     if (estadoCaca.ticksRecuperacaoRestantes > 0) {
@@ -1224,6 +984,7 @@ export function montarAplicacao(
           : 'Ir para este mapa';
       btnSelect.addEventListener('click', () => {
         selecionarMapa(personagem, estadoCaca, mapa.id);
+        renderizadorMapa.limparParaNovoMapa();
         despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId: mapa.id });
         render();
       });
@@ -1239,73 +1000,97 @@ export function montarAplicacao(
 
   render();
 
-  window.setInterval(() => {
-    const cartaAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
-    const passos = debugAtivo && estadoDebugUi.velocidade10x ? 10 : 1;
-    const agoraMs = Date.now();
-    for (let i = 0; i < passos; i += 1) {
-      processarTickCombate(
-        save.personagem,
-        save.estadoCaca,
-        save.configBot,
-        save.analise,
-        agoraMs + i * DURACAO_TICK_MS,
-        save.diarioAbates,
-        save.isVip
-      );
-    }
+  let ultimoTempoLogicaMs = performance.now();
+  let acumuladorTickMs = 0;
 
-    // Detecta dano e morte de monstros para flash branco (100ms) e fade (300ms)
-    for (const m of save.estadoCaca.monstrosNoMapa) {
-      const prevHp = hpAnteriorMonstros.get(m.uid);
-      if (prevHp !== undefined && m.hpAtual < prevHp) {
-        if (m.vivo) {
-          flashMonstroAteMs.set(m.uid, agoraMs + 100);
-        } else {
-          monstrosMorrendo.push({
-            uid: m.uid,
-            spriteId: m.definicao.sprite ?? m.definicao.id,
-            x: m.x,
-            y: m.y,
-            morreuEmMs: agoraMs,
-          });
+  function avancarLogica(agoraPerfMs: number): boolean {
+    const deltaMs = Math.max(0, Math.min(agoraPerfMs - ultimoTempoLogicaMs, 2000));
+    ultimoTempoLogicaMs = agoraPerfMs;
+    acumuladorTickMs += deltaMs;
+
+    let executouTick = false;
+    let ticksNoQuadro = 0;
+    while (acumuladorTickMs >= DURACAO_TICK_MS && ticksNoQuadro < 20) {
+      acumuladorTickMs -= DURACAO_TICK_MS;
+      ticksNoQuadro += 1;
+      executouTick = true;
+
+      const cartaAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
+      const passos = debugAtivo && estadoDebugUi.velocidade10x ? 10 : 1;
+      const agoraMs = Date.now();
+      for (let i = 0; i < passos; i += 1) {
+        processarTickCombate(
+          save.personagem,
+          save.estadoCaca,
+          save.configBot,
+          save.analise,
+          agoraMs + i * DURACAO_TICK_MS,
+          save.diarioAbates,
+          save.isVip
+        );
+      }
+
+      for (const ev of save.estadoCaca.eventosVisuais ?? []) {
+        if (ev.id <= ultimoEventoSomId) continue;
+        ultimoEventoSomId = ev.id;
+        if (ev.tipo === 'critico') tocarSomCritico();
+        else if (ev.tipo === 'nivel') tocarSomNivel();
+        else if (ev.tipo === 'dano' || ev.tipo === 'skill') tocarSomAtaque();
+      }
+      if (
+        save.estadoCaca.destaqueCarta &&
+        save.estadoCaca.destaqueCarta.cartaId !== cartaAntes
+      ) {
+        tocarSomLoot();
+        registrarAnuncioCartaLocal(
+          estadoSocialUi,
+          save.personagem.nome,
+          save.estadoCaca.destaqueCarta.nome
+        );
+        if (estadoNuvemUi.usuario) {
+          void enviarMensagemChatNuvem(
+            'global',
+            'Anúncio',
+            `${save.personagem.nome} encontrou ${save.estadoCaca.destaqueCarta.nome}!`
+          );
         }
       }
-      if (m.vivo) {
-        hpAnteriorMonstros.set(m.uid, m.hpAtual);
-      } else {
-        hpAnteriorMonstros.delete(m.uid);
-      }
     }
 
-    for (const ev of save.estadoCaca.eventosVisuais ?? []) {
-      if (ev.id <= ultimoEventoSomId) continue;
-      ultimoEventoSomId = ev.id;
-      if (ev.tipo === 'critico') tocarSomCritico();
-      else if (ev.tipo === 'nivel') tocarSomNivel();
-      else if (ev.tipo === 'dano' || ev.tipo === 'skill') tocarSomAtaque();
-    }
-    if (
-      save.estadoCaca.destaqueCarta &&
-      save.estadoCaca.destaqueCarta.cartaId !== cartaAntes
-    ) {
-      tocarSomLoot();
-      registrarAnuncioCartaLocal(
-        estadoSocialUi,
-        save.personagem.nome,
-        save.estadoCaca.destaqueCarta.nome
-      );
-      if (estadoNuvemUi.usuario) {
-        void enviarMensagemChatNuvem(
-          'global',
-          'Anúncio',
-          `${save.personagem.nome} encontrou ${save.estadoCaca.destaqueCarta.nome}!`
+    return executouTick;
+  }
+
+  function loopAnimacao(agoraPerfMs: number): void {
+    const houveTick = avancarLogica(agoraPerfMs);
+    if (!document.hidden) {
+      if (houveTick) {
+        render();
+      }
+      if (abaAtiva === 'caca') {
+        const alphaTick = Math.min(
+          1,
+          Math.max(0, acumuladorTickMs / DURACAO_TICK_MS)
+        );
+        renderizadorMapa.desenhar(
+          canvasMapa,
+          save.personagem,
+          save.estadoCaca,
+          alphaTick,
+          agoraPerfMs
         );
       }
     }
+    window.requestAnimationFrame(loopAnimacao);
+  }
 
-    render();
-  }, DURACAO_TICK_MS);
+  window.requestAnimationFrame(loopAnimacao);
+
+  // Continua a lógica mesmo com a aba oculta (sem desenhar)
+  window.setInterval(() => {
+    if (document.hidden) {
+      avancarLogica(performance.now());
+    }
+  }, 250);
 
   // Auto-save local a cada 10 segundos e ao fechar a aba
   window.setInterval(() => {

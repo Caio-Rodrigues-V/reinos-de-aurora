@@ -16,6 +16,8 @@ export interface DefinicaoMonstro {
   xpBase: number;
   xpClasse: number;
   coroas: number;
+  velocidadeMsPorCelula?: number;
+  agressivo?: boolean;
   tabelaDrops: DropTabela[];
 }
 
@@ -60,6 +62,8 @@ export const MAPAS: DefinicaoMapa[] = [
         xpBase: 18,
         xpClasse: 12,
         coroas: 5,
+        velocidadeMsPorCelula: 240,
+        agressivo: false,
         tabelaDrops: [
           { itemId: 'gota-gelada', nome: 'Gota Gelada', chancePercent: 35 },
           { itemId: 'frasco-verde', nome: 'Poção de Ervas', chancePercent: 12 },
@@ -125,6 +129,8 @@ export const MAPAS: DefinicaoMapa[] = [
         xpBase: 72,
         xpClasse: 48,
         coroas: 22,
+        velocidadeMsPorCelula: 145,
+        agressivo: true,
         tabelaDrops: [
           { itemId: 'presa-cinza', nome: 'Presa Cinzenta', chancePercent: 32 },
           { itemId: 'couro-leve', nome: 'Couro de Caçador', chancePercent: 3 },
@@ -189,6 +195,8 @@ export const MAPAS: DefinicaoMapa[] = [
         xpBase: 195,
         xpClasse: 130,
         coroas: 52,
+        velocidadeMsPorCelula: 140,
+        agressivo: true,
         tabelaDrops: [
           { itemId: 'asa-rubi', nome: 'Asa Carmesim', chancePercent: 25 },
           { itemId: 'cristal-menor', nome: 'Lasca de Rubi', chancePercent: 6 },
@@ -223,6 +231,8 @@ export const MAPAS: DefinicaoMapa[] = [
         xpBase: 340,
         xpClasse: 220,
         coroas: 92,
+        velocidadeMsPorCelula: 185,
+        agressivo: true,
         tabelaDrops: [
           { itemId: 'engrenagem-antiga', nome: 'Engrenagem Antiga', chancePercent: 24 },
           { itemId: 'lamina-solis', nome: 'Lâmina de Solis', chancePercent: 1.2 },
