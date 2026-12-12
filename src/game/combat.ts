@@ -22,6 +22,7 @@ import {
 } from './data/maps';
 import { COR_ELEMENTO } from './data/skills';
 import {
+  atributosEfetivos,
   calcularEstatisticas,
   calcularModificadoresCartasCombate,
   multiplicadorDiferencaNivel,
@@ -1379,12 +1380,16 @@ export function processarTickCombate(
     }
 
     const multDropVip = isVip ? 1.2 : 1;
-    const multSorteDrop = 1 + personagem.atributos.sorte / 200;
+    const multSorteDrop =
+      1 + atributosEfetivos(personagem).atributos.sorte / 200;
     for (const drop of alvo.definicao.tabelaDrops) {
-      const chance = Math.min(
-        90,
-        drop.chancePercent * multNivel * multSorteDrop * multDropVip * mult
-      );
+      const chance =
+        drop.chancePercent >= 100
+          ? 100
+          : Math.min(
+              90,
+              drop.chancePercent * multNivel * multSorteDrop * multDropVip * mult
+            );
       const rDrop = proximoRng(estado.seed);
       estado.seed = rDrop.proximaSeed;
       if (rDrop.valor * 100 < chance) {

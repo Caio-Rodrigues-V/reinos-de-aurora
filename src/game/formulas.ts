@@ -1,4 +1,4 @@
-import { calcularBonusAlbum } from './cards';
+import { calcularBonusAlbum, type BonusAlbumTotal } from './cards';
 import { DEFINICOES_CLASSES } from './data/attributes';
 import { buscarCartaPorId } from './data/cards';
 import {
@@ -178,7 +178,7 @@ export function bonusAtributoClasse(personagem: Personagem): Atributos {
   return bonus;
 }
 
-function atributosEfetivos(personagem: Personagem): {
+export function atributosEfetivos(personagem: Personagem): {
   atributos: Atributos;
   ataqueEquip: number;
   defesaEquip: number;
@@ -209,7 +209,10 @@ function atributosEfetivos(personagem: Personagem): {
   };
 }
 
-export function calcularAtaqueFisico(personagem: Personagem): number {
+export function calcularAtaqueFisico(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { atributos, ataqueEquip } = atributosEfetivos(personagem);
   const passivo = somarPassivosHabilidades(personagem).ataqueFisico;
   const { forca, destreza, sorte } = atributos;
@@ -222,13 +225,16 @@ export function calcularAtaqueFisico(personagem: Personagem): number {
     Math.floor((forca * forca) / 45) +
     Math.floor(destreza * 0.7) +
     Math.floor(sorte * 0.35);
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   return Math.floor(
     bruto * (1 + (album.ataquePercent + album.danoPercent) / 100)
   );
 }
 
-export function calcularAtaqueMagico(personagem: Personagem): number {
+export function calcularAtaqueMagico(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { atributos, ataqueEquip } = atributosEfetivos(personagem);
   const passivo = somarPassivosHabilidades(personagem).ataqueMagico;
   const { inteligencia, destreza, sorte } = atributos;
@@ -241,7 +247,7 @@ export function calcularAtaqueMagico(personagem: Personagem): number {
     Math.floor((inteligencia * inteligencia) / 42) +
     Math.floor(destreza * 0.4) +
     Math.floor(sorte * 0.25);
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   return Math.floor(
     bruto * (1 + (album.ataqueMagicoPercent + album.danoPercent) / 100)
   );
@@ -257,11 +263,14 @@ export function calcularPrecisao(personagem: Personagem): number {
   );
 }
 
-export function calcularEsquiva(personagem: Personagem): number {
+export function calcularEsquiva(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { atributos, esquivaEquip } = atributosEfetivos(personagem);
   const { agilidade, sorte } = atributos;
   const passivo = somarPassivosHabilidades(personagem).esquiva;
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const bruto =
     18 +
     esquivaEquip +
@@ -272,11 +281,14 @@ export function calcularEsquiva(personagem: Personagem): number {
   return Math.floor(bruto * (1 + album.esquivaPercent / 100));
 }
 
-export function calcularCritico(personagem: Personagem): number {
+export function calcularCritico(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { atributos, criticoEquip } = atributosEfetivos(personagem);
   const { sorte, destreza } = atributos;
   const passivo = somarPassivosHabilidades(personagem).critico;
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const bruto =
     2 +
     criticoEquip +
@@ -287,11 +299,14 @@ export function calcularCritico(personagem: Personagem): number {
   return Math.min(85, Math.round(bruto * 10) / 10);
 }
 
-export function calcularDefesaFisica(personagem: Personagem): number {
+export function calcularDefesaFisica(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { atributos, defesaEquip } = atributosEfetivos(personagem);
   const passivo = somarPassivosHabilidades(personagem).defesaFisica;
   const { vitalidade, forca } = atributos;
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const bruto =
     4 +
     defesaEquip +
@@ -302,10 +317,13 @@ export function calcularDefesaFisica(personagem: Personagem): number {
   return Math.floor(bruto * (1 + album.defesaPercent / 100));
 }
 
-export function calcularDefesaMagica(personagem: Personagem): number {
+export function calcularDefesaMagica(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { atributos, defesaEquip } = atributosEfetivos(personagem);
   const { inteligencia, vitalidade } = atributos;
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const bruto =
     4 +
     Math.floor(defesaEquip * 0.5) +
@@ -327,11 +345,14 @@ export function calcularVelocidadeAtaque(personagem: Personagem): number {
   return Math.min(4.5, Math.round(velocidade * 100) / 100);
 }
 
-export function calcularHpMaximo(personagem: Personagem): number {
+export function calcularHpMaximo(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { vitalidade } = atributosEfetivos(personagem).atributos;
   const passivo = somarPassivosHabilidades(personagem).hpMaximo;
   const classe = DEFINICOES_CLASSES[personagem.classe];
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const base =
     65 +
     passivo +
@@ -346,10 +367,13 @@ export function calcularHpMaximo(personagem: Personagem): number {
   );
 }
 
-export function calcularSpMaximo(personagem: Personagem): number {
+export function calcularSpMaximo(
+  personagem: Personagem,
+  bonusAlbum?: BonusAlbumTotal
+): number {
   const { inteligencia } = atributosEfetivos(personagem).atributos;
   const classe = DEFINICOES_CLASSES[personagem.classe];
-  const album = calcularBonusAlbum(personagem);
+  const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const base =
     25 +
     personagem.nivelBase * 4 +
@@ -368,17 +392,18 @@ export function calcularEstatisticas(
   diarioAbates: Record<string, number> = {}
 ): EstatisticasDerivadas {
   const diario = calcularBonusDiario(diarioAbates);
+  const album = calcularBonusAlbum(personagem);
   return {
-    ataqueFisico: calcularAtaqueFisico(personagem) + diario.ataqueFisico,
-    ataqueMagico: calcularAtaqueMagico(personagem) + diario.ataqueMagico,
+    ataqueFisico: calcularAtaqueFisico(personagem, album) + diario.ataqueFisico,
+    ataqueMagico: calcularAtaqueMagico(personagem, album) + diario.ataqueMagico,
     precisao: calcularPrecisao(personagem),
-    esquiva: calcularEsquiva(personagem),
-    critico: calcularCritico(personagem),
-    defesaFisica: calcularDefesaFisica(personagem),
-    defesaMagica: calcularDefesaMagica(personagem),
+    esquiva: calcularEsquiva(personagem, album),
+    critico: calcularCritico(personagem, album),
+    defesaFisica: calcularDefesaFisica(personagem, album),
+    defesaMagica: calcularDefesaMagica(personagem, album),
     velocidadeAtaque: calcularVelocidadeAtaque(personagem),
-    hpMaximo: calcularHpMaximo(personagem) + diario.hpMaximo,
-    spMaximo: calcularSpMaximo(personagem),
+    hpMaximo: calcularHpMaximo(personagem, album) + diario.hpMaximo,
+    spMaximo: calcularSpMaximo(personagem, album),
   };
 }
 

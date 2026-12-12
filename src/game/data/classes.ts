@@ -1,5 +1,6 @@
 import type { ModoAtaqueBot } from '../bot';
 import type { AtributoId, ClasseId } from '../types';
+import { MAPAS } from './maps';
 import {
   CAMINHO,
   SKILLS,
@@ -235,14 +236,26 @@ const PROVAS_2A: Record<string, ProvaClasse> = {
   },
 };
 
-const PROVA_TRANS: ProvaClasse = {
-  monstroId: 'gargula-quartzo',
-  monstroNome: 'Gárgula de Quartzo',
-  quantidadeAbates: 12,
-  itemId: 'lasca-vidro',
-  itemNome: 'Lasca de Quartzo',
-  quantidadeItem: 3,
-};
+function provaTranscendidaPorSegunda(segundaId: string): ProvaClasse | undefined {
+  const prova2a = PROVAS_2A[segundaId];
+  if (!prova2a) return undefined;
+  const mapa = MAPAS.find((m) =>
+    m.monstros.some((mon) => mon.id === prova2a.monstroId)
+  );
+  if (!mapa) return undefined;
+  const mat =
+    mapa.chefe.tabelaDrops.find((d) => d.chancePercent >= 100) ??
+    mapa.chefe.tabelaDrops[0];
+  if (!mat) return undefined;
+  return {
+    monstroId: mapa.chefe.id,
+    monstroNome: mapa.chefe.nome,
+    quantidadeAbates: 1,
+    itemId: mat.itemId,
+    itemNome: mat.nome,
+    quantidadeItem: 1,
+  };
+}
 
 const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
   aprendiz: {
@@ -485,7 +498,7 @@ for (const [primeiraId, caminho] of Object.entries(CAMINHO)) {
       armasPermitidas: base1.armasPermitidas,
       atributosClasse: base1.atributosClasse,
       descricao: `Classe Transcendida de ${base2?.nome ?? segId}.`,
-      prova: PROVA_TRANS,
+      prova: provaTranscendidaPorSegunda(segId),
       habilidades: skillsDaClasse(transId),
     };
   }
