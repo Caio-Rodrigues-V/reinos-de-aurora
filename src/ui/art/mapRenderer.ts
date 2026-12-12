@@ -552,7 +552,18 @@ export class RenderizadorMapa60fps {
             ctx.stroke();
           }
 
-          const ok = desenharAtorNinja(ctx, {
+          if ((personagem.renascimentos ?? 0) >= 5) {
+          const pulse = 0.35 + Math.sin(agoraMs / 240) * 0.15;
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 215, 94, ${pulse})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(jx, jy + 1, 9, 4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const ok = desenharAtorNinja(ctx, {
             tipo: 'monstro',
             id: m.definicao.id,
             x: sx,
@@ -618,6 +629,17 @@ export class RenderizadorMapa60fps {
           ctx.globalAlpha = Math.max(0, 1 - p) * 0.5;
           ctx.fillStyle = '#ffd75e';
           ctx.fillRect(jx - 8, 0, 16, jy + 6);
+          ctx.restore();
+        }
+
+        if ((personagem.renascimentos ?? 0) >= 5) {
+          const pulse = 0.35 + Math.sin(agoraMs / 240) * 0.15;
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 215, 94, ${pulse})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(jx, jy + 1, 9, 4, 0, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.restore();
         }
 

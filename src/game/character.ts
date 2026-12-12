@@ -294,8 +294,11 @@ export function salvarSlotDistribuicao(
   slotId: 1 | 2 | 3 | 4,
   isVip = false
 ): ResultadoAcao {
-  if (slotId === 4 && !isVip) {
-    return { sucesso: false, mensagem: 'Slot 4 é exclusivo VIP.' };
+  if (slotId === 4 && !isVip && (personagem.renascimentos ?? 0) < 2) {
+    return {
+      sucesso: false,
+      mensagem: 'Slot 4 requer VIP ou 2 Renascimentos.',
+    };
   }
   let slot = personagem.slotsDistribuicao.find((s) => s.id === slotId);
   if (!slot && slotId === 4) {
@@ -323,8 +326,11 @@ export function aplicarSlotDistribuicao(
   slotId: 1 | 2 | 3 | 4,
   isVip = false
 ): ResultadoAcao {
-  if (slotId === 4 && !isVip) {
-    return { sucesso: false, mensagem: 'Slot 4 é exclusivo VIP.' };
+  if (slotId === 4 && !isVip && (personagem.renascimentos ?? 0) < 2) {
+    return {
+      sucesso: false,
+      mensagem: 'Slot 4 requer VIP ou 2 Renascimentos.',
+    };
   }
   const slot = personagem.slotsDistribuicao.find((s) => s.id === slotId);
   if (!slot || !slot.atributos) {

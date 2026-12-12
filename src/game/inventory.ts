@@ -1,6 +1,7 @@
 import { CATALOGO_CLASSES } from './data/classes';
 import {
   ORDEM_RARIDADE,
+  RECEITAS_FERREIRO,
   buscarDefinicaoItem,
   type CategoriaItem,
   type SlotEquipamento,
@@ -31,7 +32,10 @@ export function criarEquipamentosVazios(): EquipamentosPersonagem {
 }
 
 export function calcularPesoMaximo(personagem: Personagem): number {
-  return 200 + personagem.atributos.forca * 8;
+  const base = 200 + personagem.atributos.forca * 8;
+  return (personagem.renascimentos ?? 0) >= 3
+    ? Math.floor(base * 1.1)
+    : base;
 }
 
 export function calcularPesoAtual(personagem: Personagem): number {
@@ -528,5 +532,50 @@ export function retirarDoArmazem(
   return {
     sucesso: true,
     mensagem: `${item.nome} retirado do armazém.`,
+  };
+}
+
+export function criarItemReceita(
+  personagem: Personagem,
+  receitaId: string
+): { sucesso: boolean; mensagem: string } {
+  const receita = RECEITAS_FERREIRO.find((r) => r.id === receitaId);
+  if (!receita) {
+    return { sucesso: false, mensagem: 'Receita inválida.' };
+  }
+  const def = buscarDefinicaoItem(receita.resultadoItemId);
+  if (!def) {
+    return { sucesso: false, mensagem: 'Item da receita não encontrado.' };
+  }
+  if (personagem.coroas < receita.custoCoroas) {
+    return {
+      sucesso: false,
+      mensagem: `Precisa de ${receita.custoCoroas} Coroas.`,
+    };
+  }
+  for (const mat of receita.materiais) {
+    if (contarItemPorId(personagem, mat.itemId) < mat.quantidade) {
+      const defMat = buscarDefinicaoItem(mat.itemId);
+      return {
+        sucesso: false,
+        mensagem: `Falta ${defMat?.nome ?? mat.itemId} (${contarItemPorId(
+          personagem,
+          mat.itemId
+        )}/${mat.quantidade}).`,
+      };
+    }
+  }
+
+  const add = adicionarItemMochila(personagem, def.id, 1);
+  if (!add.sucesso) return add;
+
+  personagem.coroas -= receita.custoCoroas;
+  for (const mat of receita.materiais) {
+    consumirItemPorId(personagem, mat.itemId, mat.quantidade);
+  }
+
+  return {
+    sucesso: true,
+    mensagem: `${def.nome} criado com sucesso!`,
   };
 }

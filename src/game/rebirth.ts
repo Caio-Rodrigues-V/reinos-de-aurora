@@ -8,8 +8,15 @@ import { SEGUNDAS_CLASSES, TRANSCENDIDAS_POR_SEGUNDA } from './data/classes';
 import { calcularHpMaximo, calcularSpMaximo } from './formulas';
 import type { Personagem } from './types';
 
+export const LIMITE_RENASCIMENTOS = 5;
 export const ALMAS_POR_RENASCIMENTO = 10;
 export const PONTOS_EXTRA_POR_RENASCIMENTO = 24;
+
+export interface MarcoRenascimento {
+  numero: number;
+  descricao: string;
+  desbloqueado: boolean;
+}
 
 export interface PreviaRenascer {
   pode: boolean;
@@ -18,16 +25,55 @@ export interface PreviaRenascer {
   almasTotaisDepois: number;
   bonusXpPercentDepois: number;
   pontosAtributoIniciaisDepois: number;
+  marcos: MarcoRenascimento[];
 }
 
 export function bonusXpAlmasPercent(almasEstelares: number): number {
   return Math.round(almasEstelares * 1.5 * 10) / 10;
 }
 
+export function obterMarcosRenascimento(
+  renascimentosAtuais: number
+): MarcoRenascimento[] {
+  return [
+    {
+      numero: 1,
+      descricao: '1º: Libera classes Transcendidas',
+      desbloqueado: renascimentosAtuais >= 1,
+    },
+    {
+      numero: 2,
+      descricao: '2º: +1 slot de distribuição de atributos',
+      desbloqueado: renascimentosAtuais >= 2,
+    },
+    {
+      numero: 3,
+      descricao: '3º: +10% peso máximo na mochila',
+      desbloqueado: renascimentosAtuais >= 3,
+    },
+    {
+      numero: 4,
+      descricao: '4º: Título "Lenda de Aurora" no ranking',
+      desbloqueado: renascimentosAtuais >= 4,
+    },
+    {
+      numero: 5,
+      descricao: '5º: Aura Estelar visual no personagem',
+      desbloqueado: renascimentosAtuais >= 5,
+    },
+  ];
+}
+
 export function podeRenascer(personagem: Personagem): {
   pode: boolean;
   motivo: string;
 } {
+  if ((personagem.renascimentos ?? 0) >= LIMITE_RENASCIMENTOS) {
+    return {
+      pode: false,
+      motivo: `Limite máximo de ${LIMITE_RENASCIMENTOS} Renascimentos atingido.`,
+    };
+  }
   const classesElegiveis = new Set([
     ...SEGUNDAS_CLASSES,
     ...Object.values(TRANSCENDIDAS_POR_SEGUNDA),
@@ -71,6 +117,7 @@ export function obterPreviaRenascer(personagem: Personagem): PreviaRenascer {
     pontosAtributoIniciaisDepois:
       PONTOS_INICIAIS_ATRIBUTO +
       renascimentosDepois * PONTOS_EXTRA_POR_RENASCIMENTO,
+    marcos: obterMarcosRenascimento(personagem.renascimentos ?? 0),
   };
 }
 
@@ -85,6 +132,9 @@ export function executarRenascer(
   personagem.renascimentos += 1;
   personagem.almasEstelares = previa.almasTotaisDepois;
   personagem.transcendido = true;
+  if (personagem.renascimentos >= 4) {
+    personagem.titulo = 'Lenda de Aurora';
+  }
   personagem.classe = 'aprendiz-celeste';
   personagem.nivelBase = 1;
   personagem.xpBase = 0;

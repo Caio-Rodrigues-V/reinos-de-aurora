@@ -2,6 +2,7 @@ import type { EstadoCaca } from '../game/combat';
 import { ITENS_LOJA_SELOS, comprarComSelos } from '../game/contracts';
 import {
   ITENS_LOJA_CIDADE,
+  RECEITAS_FERREIRO,
   ROTULOS_RARIDADE,
   buscarDefinicaoItem,
 } from '../game/data/items';
@@ -9,6 +10,7 @@ import {
   NIVEL_REFINO_MAXIMO,
   comprarItemLoja,
   contarItemPorId,
+  criarItemReceita,
   obterRequisitosRefino,
   refinarItem,
   venderTodosMateriais,
@@ -17,6 +19,7 @@ import type { ItemNaMochila, Personagem } from '../game/types';
 import { criarHtmlIconeItem } from './art/icons';
 
 export interface EstadoCidadeUi {
+  abaFerreiro: 'refinar' | 'criar';
   itemRefinoUid: number | null;
   mensagem: string;
   erro: boolean;
@@ -24,6 +27,7 @@ export interface EstadoCidadeUi {
 
 export function criarEstadoCidadeUi(): EstadoCidadeUi {
   return {
+    abaFerreiro: 'refinar',
     itemRefinoUid: null,
     mensagem: 'Compre suprimentos, venda drops ou refine seus equipamentos.',
     erro: false,
@@ -129,109 +133,182 @@ export function renderizarCidade(
   shopPanel.appendChild(shopList);
   grid.appendChild(shopPanel);
 
-  // Direita: Forja e Refino (+1 até +10)
+  // Direita: Forja (Refinar / Criar)
   const forgePanel = document.createElement('section');
   forgePanel.className = 'panel';
 
   const qtdForja = contarItemPorId(personagem, 'minerio-forja');
   const qtdBrilhante = contarItemPorId(personagem, 'minerio-brilhante');
 
-  forgePanel.innerHTML = `
-    <div class="panel-header">
-      <h2>Forja de Refino (+1 até +10)</h2>
-      <span class="points-pill">Minérios: ${qtdForja} Forja · ${qtdBrilhante} Brilhante</span>
-    </div>
+  const forgeHeader = document.createElement('div');
+  forgeHeader.className = 'panel-header';
+  forgeHeader.innerHTML = `
+    <h2>Ferreiro</h2>
+    <span class="points-pill">Minérios: ${qtdForja} Forja · ${qtdBrilhante} Brilhante</span>
   `;
+  const forgeTabs = document.createElement('div');
+  forgeTabs.className = 'slot-buttons';
+  const btnTabRef = document.createElement('button');
+  btnTabRef.type = 'button';
+  btnTabRef.className =
+    ui.abaFerreiro === 'refinar' ? 'btn btn-tab active' : 'btn';
+  btnTabRef.textContent = 'Refinar';
+  btnTabRef.addEventListener('click', () => {
+    ui.abaFerreiro = 'refinar';
+    aoAtualizar();
+  });
+  const btnTabCriar = document.createElement('button');
+  btnTabCriar.type = 'button';
+  btnTabCriar.className =
+    ui.abaFerreiro === 'criar' ? 'btn btn-tab active' : 'btn';
+  btnTabCriar.textContent = 'Criar';
+  btnTabCriar.addEventListener('click', () => {
+    ui.abaFerreiro = 'criar';
+    aoAtualizar();
+  });
+  forgeTabs.append(btnTabRef, btnTabCriar);
+  forgeHeader.appendChild(forgeTabs);
+  forgePanel.appendChild(forgeHeader);
 
-  const regra = document.createElement('div');
-  regra.className = 'tooltip-box';
-  regra.innerHTML = `
-    <div class="tooltip-title">Regra segura de refino</div>
-    <div>De +1 a +4: sempre funciona (100%). De +5 a +10: se falhar, perde apenas 1 nível de refino e o item nunca quebra.</div>
-  `;
-  forgePanel.appendChild(regra);
+  if (ui.abaFerreiro === 'criar') {
+    const recList = document.createElement('div');
+    recList.className = 'slots-list';
+    for (const rec of RECEITAS_FERREIRO) {
+      const defRes = buscarDefinicaoItem(rec.resultadoItemId);
+      if (!defRes) continue;
+      const temTudo =
+        personagem.coroas >= rec.custoCoroas &&
+        rec.materiais.every(
+          (m) => contarItemPorId(personagem, m.itemId) >= m.quantidade
+        );
+      const matsTxt = rec.materiais
+        .map((m) => {
+          const defM = buscarDefinicaoItem(m.itemId);
+          const tem = contarItemPorId(personagem, m.itemId);
+          return `${defM?.nome ?? m.itemId}: ${tem}/${m.quantidade}`;
+        })
+        .join(' · ');
 
-  const equipamentosDisponiveis: Array<{
-    item: ItemNaMochila;
-    origem: string;
-  }> = [];
-
-  for (const eq of Object.values(personagem.equipamentos)) {
-    if (eq) equipamentosDisponiveis.push({ item: eq, origem: 'Equipado' });
-  }
-  for (const bagItem of personagem.mochila) {
-    if (bagItem.categoria === 'equipamento') {
-      equipamentosDisponiveis.push({ item: bagItem, origem: 'Mochila' });
-    }
-  }
-
-  if (equipamentosDisponiveis.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'bot-hint';
-    empty.textContent =
-      'Você ainda não possui equipamentos. Compre na loja ou drope em combate.';
-    forgePanel.appendChild(empty);
-  } else {
-    const selecionado =
-      equipamentosDisponiveis.find((e) => e.item.uid === ui.itemRefinoUid) ??
-      equipamentosDisponiveis[0];
-    ui.itemRefinoUid = selecionado.item.uid;
-
-    const select = document.createElement('select');
-    select.className = 'name-input';
-    select.style.width = '100%';
-    for (const entry of equipamentosDisponiveis) {
-      const opt = document.createElement('option');
-      opt.value = String(entry.item.uid);
-      const ref =
-        entry.item.nivelRefino > 0 ? `+${entry.item.nivelRefino} ` : '';
-      opt.textContent = `[${entry.origem}] ${ref}${entry.item.nome} (${
-        ROTULOS_RARIDADE[entry.item.raridade]
-      })`;
-      opt.selected = entry.item.uid === selecionado.item.uid;
-      select.appendChild(opt);
-    }
-    select.addEventListener('change', () => {
-      ui.itemRefinoUid = Number(select.value);
-      aoAtualizar();
-    });
-    forgePanel.appendChild(select);
-
-    const itemAlvo = selecionado.item;
-    const noMax = itemAlvo.nivelRefino >= NIVEL_REFINO_MAXIMO;
-    const req = obterRequisitosRefino(itemAlvo.nivelRefino);
-
-    const infoBox = document.createElement('div');
-    infoBox.className = 'slot-row';
-    infoBox.innerHTML = noMax
-      ? `<div class="slot-meta"><strong>+${itemAlvo.nivelRefino} ${itemAlvo.nome}</strong><span>Refino máximo atingido!</span></div>`
-      : `<div class="slot-meta">
-          <strong>${itemAlvo.nome} (+${itemAlvo.nivelRefino} → +${
-            itemAlvo.nivelRefino + 1
+      const row = document.createElement('div');
+      row.className = 'slot-row';
+      row.innerHTML = `
+        <div class="slot-meta">
+          <strong style="display:flex;align-items:center;gap:6px">${criarHtmlIconeItem(
+            defRes.id,
+            defRes.raridade
+          )} <span class="rarity-${defRes.raridade}">${defRes.nome}</span> (${
+            rec.mapaNome
           })</strong>
-          <span>Chance: ${req.chancePercent}% · Requer: 1x ${
-            req.nomeMinerio
-          } + ${req.custoCoroas} Coroas</span>
-        </div>`;
+          <span>${defRes.descricao}</span>
+          <span>Requer: ${matsTxt} · ${rec.custoCoroas} Coroas</span>
+        </div>
+      `;
+      const btnCriar = document.createElement('button');
+      btnCriar.type = 'button';
+      btnCriar.className = temTudo ? 'btn btn-tab active' : 'btn';
+      btnCriar.textContent = 'Criar';
+      btnCriar.disabled = !temTudo;
+      btnCriar.addEventListener('click', () => {
+        const res = criarItemReceita(personagem, rec.id);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+      row.appendChild(btnCriar);
+      recList.appendChild(row);
+    }
+    forgePanel.appendChild(recList);
+  } else {
+    const regra = document.createElement('div');
+    regra.className = 'tooltip-box';
+    regra.innerHTML = `
+      <div class="tooltip-title">Regra segura de refino</div>
+      <div>De +1 a +4: sempre funciona (100%). De +5 a +10: se falhar, perde apenas 1 nível de refino e o item nunca quebra.</div>
+    `;
+    forgePanel.appendChild(regra);
 
-    const btnRefinar = document.createElement('button');
-    btnRefinar.type = 'button';
-    btnRefinar.className = 'btn btn-tab active';
-    btnRefinar.textContent = noMax ? 'Máximo' : 'Refinar';
-    btnRefinar.disabled =
-      noMax ||
-      personagem.coroas < req.custoCoroas ||
-      contarItemPorId(personagem, req.minerioId) < 1;
-    btnRefinar.addEventListener('click', () => {
-      const res = refinarItem(personagem, itemAlvo.uid, estadoCaca.seed);
-      estadoCaca.seed = res.proximaSeed;
-      ui.mensagem = res.mensagem;
-      ui.erro = !res.sucesso;
-      aoAtualizar();
-    });
+    const equipamentosDisponiveis: Array<{
+      item: ItemNaMochila;
+      origem: string;
+    }> = [];
 
-    infoBox.appendChild(btnRefinar);
-    forgePanel.appendChild(infoBox);
+    for (const eq of Object.values(personagem.equipamentos)) {
+      if (eq) equipamentosDisponiveis.push({ item: eq, origem: 'Equipado' });
+    }
+    for (const bagItem of personagem.mochila) {
+      if (bagItem.categoria === 'equipamento') {
+        equipamentosDisponiveis.push({ item: bagItem, origem: 'Mochila' });
+      }
+    }
+
+    if (equipamentosDisponiveis.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'bot-hint';
+      empty.textContent =
+        'Você ainda não possui equipamentos. Compre na loja ou drope em combate.';
+      forgePanel.appendChild(empty);
+    } else {
+      const selecionado =
+        equipamentosDisponiveis.find((e) => e.item.uid === ui.itemRefinoUid) ??
+        equipamentosDisponiveis[0];
+      ui.itemRefinoUid = selecionado.item.uid;
+
+      const select = document.createElement('select');
+      select.className = 'name-input';
+      select.style.width = '100%';
+      for (const entry of equipamentosDisponiveis) {
+        const opt = document.createElement('option');
+        opt.value = String(entry.item.uid);
+        const ref =
+          entry.item.nivelRefino > 0 ? `+${entry.item.nivelRefino} ` : '';
+        opt.textContent = `[${entry.origem}] ${ref}${entry.item.nome} (${
+          ROTULOS_RARIDADE[entry.item.raridade]
+        })`;
+        opt.selected = entry.item.uid === selecionado.item.uid;
+        select.appendChild(opt);
+      }
+      select.addEventListener('change', () => {
+        ui.itemRefinoUid = Number(select.value);
+        aoAtualizar();
+      });
+      forgePanel.appendChild(select);
+
+      const itemAlvo = selecionado.item;
+      const noMax = itemAlvo.nivelRefino >= NIVEL_REFINO_MAXIMO;
+      const req = obterRequisitosRefino(itemAlvo.nivelRefino);
+
+      const infoBox = document.createElement('div');
+      infoBox.className = 'slot-row';
+      infoBox.innerHTML = noMax
+        ? `<div class="slot-meta"><strong>+${itemAlvo.nivelRefino} ${itemAlvo.nome}</strong><span>Refino máximo atingido!</span></div>`
+        : `<div class="slot-meta">
+            <strong>${itemAlvo.nome} (+${itemAlvo.nivelRefino} → +${
+              itemAlvo.nivelRefino + 1
+            })</strong>
+            <span>Chance: ${req.chancePercent}% · Requer: 1x ${
+              req.nomeMinerio
+            } + ${req.custoCoroas} Coroas</span>
+          </div>`;
+
+      const btnRefinar = document.createElement('button');
+      btnRefinar.type = 'button';
+      btnRefinar.className = 'btn btn-tab active';
+      btnRefinar.textContent = noMax ? 'Máximo' : 'Refinar';
+      btnRefinar.disabled =
+        noMax ||
+        personagem.coroas < req.custoCoroas ||
+        contarItemPorId(personagem, req.minerioId) < 1;
+      btnRefinar.addEventListener('click', () => {
+        const res = refinarItem(personagem, itemAlvo.uid, estadoCaca.seed);
+        estadoCaca.seed = res.proximaSeed;
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+
+      infoBox.appendChild(btnRefinar);
+      forgePanel.appendChild(infoBox);
+    }
   }
 
   const feedback = document.createElement('div');

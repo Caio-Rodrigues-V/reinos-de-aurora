@@ -353,13 +353,22 @@ export function renderizarHabilidades(
   rebirthCard.innerHTML = `
     <div class="tooltip-title">Renascer (Transclasse) · Renascimentos: ${
       personagem.renascimentos ?? 0
-    } · Almas Estelares: ${personagem.almasEstelares ?? 0} (+${bonusAtualXp}% XP)</div>
+    }/5 · Almas Estelares: ${personagem.almasEstelares ?? 0} (+${bonusAtualXp}% XP)</div>
     <div>Requer Nível Base 99 e Nível de Classe 50 na 2ª classe. Volta ao Nv. 1 como <strong>Aprendiz Celeste</strong>, mantendo itens, equipamentos e cartas.</div>
     <div class="tooltip-deltas">
       <span class="delta-chip">+${previaRenascer.almasGanhas} Almas Estelares</span>
       <span class="delta-chip">XP Permanente: +${previaRenascer.bonusXpPercentDepois}%</span>
       <span class="delta-chip">Pontos iniciais: ${previaRenascer.pontosAtributoIniciaisDepois}</span>
-      <span class="delta-chip">Libera Transcendidas</span>
+    </div>
+    <div class="tooltip-deltas" style="margin-top:4px">
+      ${previaRenascer.marcos
+        .map(
+          (m) =>
+            `<span class="delta-chip" style="${
+              m.desbloqueado ? 'border-color:#5fae4f;color:#8fdc5a' : ''
+            }">${m.descricao}</span>`
+        )
+        .join('')}
     </div>
   `;
 

@@ -1,7 +1,126 @@
-import { buscarCartaPorId } from './data/cards';
+import { buscarCartaPorId, buscarCartaPorMonstroId } from './data/cards';
 import { buscarDefinicaoItem } from './data/items';
+import { MAPAS } from './data/maps';
 import { calcularHpMaximo, calcularSpMaximo } from './formulas';
 import type { ItemNaMochila, Personagem } from './types';
+
+export interface BonusAlbumMapa {
+  mapaId: string;
+  mapaNome: string;
+  completo: boolean;
+  encontradas: number;
+  total: number;
+  descricao: string;
+}
+
+export interface BonusAlbumTotal {
+  hpPercent: number;
+  spPercent: number;
+  esquivaPercent: number;
+  ataquePercent: number;
+  defesaPercent: number;
+  criticoPercent: number;
+  ataqueMagicoPercent: number;
+  danoPercent: number;
+  mapas: BonusAlbumMapa[];
+}
+
+const BONUS_POR_MAPA: Record<
+  string,
+  {
+    descricao: string;
+    aplicar: (tot: BonusAlbumTotal) => void;
+  }
+> = {
+  'campos-de-aurora': {
+    descricao: '+2% HP Máximo',
+    aplicar: (t) => {
+      t.hpPercent += 2;
+    },
+  },
+  'bosque-nebuloso': {
+    descricao: '+2% Esquiva',
+    aplicar: (t) => {
+      t.esquivaPercent += 2;
+    },
+  },
+  'ruinas-de-solis': {
+    descricao: '+3% Ataque Físico',
+    aplicar: (t) => {
+      t.ataquePercent += 3;
+    },
+  },
+  'desfiladeiro-da-bruma': {
+    descricao: '+3% Defesa Física e Mágica',
+    aplicar: (t) => {
+      t.defesaPercent += 3;
+    },
+  },
+  'pantano-de-cinza': {
+    descricao: '+5% SP Máximo',
+    aplicar: (t) => {
+      t.spPercent += 5;
+    },
+  },
+  'cidadela-de-vidro': {
+    descricao: '+4% Crítico',
+    aplicar: (t) => {
+      t.criticoPercent += 4;
+    },
+  },
+  'forja-vulcanica': {
+    descricao: '+5% Ataque Físico e Mágico',
+    aplicar: (t) => {
+      t.ataquePercent += 5;
+      t.ataqueMagicoPercent += 5;
+    },
+  },
+  'pico-estelar': {
+    descricao: '+5% Dano',
+    aplicar: (t) => {
+      t.danoPercent += 5;
+    },
+  },
+};
+
+export function calcularBonusAlbum(personagem: Personagem): BonusAlbumTotal {
+  const total: BonusAlbumTotal = {
+    hpPercent: 0,
+    spPercent: 0,
+    esquivaPercent: 0,
+    ataquePercent: 0,
+    defesaPercent: 0,
+    criticoPercent: 0,
+    ataqueMagicoPercent: 0,
+    danoPercent: 0,
+    mapas: [],
+  };
+
+  for (const mapa of MAPAS) {
+    const idsMonstros = [...mapa.monstros.map((m) => m.id), mapa.chefe.id];
+    const cartasMapa = idsMonstros
+      .map((id) => buscarCartaPorMonstroId(id))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+    const encontradas = cartasMapa.filter(
+      (c) => (personagem.albumCartas[c.id] ?? 0) > 0
+    ).length;
+    const completo = cartasMapa.length > 0 && encontradas >= cartasMapa.length;
+    const regra = BONUS_POR_MAPA[mapa.id];
+    if (completo && regra) {
+      regra.aplicar(total);
+    }
+    total.mapas.push({
+      mapaId: mapa.id,
+      mapaNome: mapa.nome,
+      completo,
+      encontradas,
+      total: cartasMapa.length,
+      descricao: regra?.descricao ?? '',
+    });
+  }
+
+  return total;
+}
 
 export function registrarCartaObtida(
   personagem: Personagem,

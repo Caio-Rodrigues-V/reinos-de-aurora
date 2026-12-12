@@ -1,4 +1,7 @@
-import { encaixarCartaNoEquipamento } from '../game/cards';
+import {
+  calcularBonusAlbum,
+  encaixarCartaNoEquipamento,
+} from '../game/cards';
 import { CATALOGO_CARTAS } from '../game/data/cards';
 import { ROTULOS_RARIDADE } from '../game/data/items';
 import type { ItemNaMochila, Personagem } from '../game/types';
@@ -43,6 +46,24 @@ export function renderizarCartas(
       <span class="points-pill">${descobertas} / ${CATALOGO_CARTAS.length} encontradas</span>
     </div>
   `;
+
+  const bonusAlbum = calcularBonusAlbum(personagem);
+  const albumBonusBox = document.createElement('div');
+  albumBonusBox.className = 'tooltip-box';
+  albumBonusBox.innerHTML = `
+    <div class="tooltip-title">Conjuntos por Mapa (bônus permanentes)</div>
+    <div class="tooltip-deltas">
+      ${bonusAlbum.mapas
+        .map(
+          (m) =>
+            `<span class="delta-chip" style="${
+              m.completo ? 'border-color:#5fae4f;color:#8fdc5a' : ''
+            }">${m.mapaNome}: ${m.encontradas}/${m.total} (${m.descricao})</span>`
+        )
+        .join('')}
+    </div>
+  `;
+  albumPanel.appendChild(albumBonusBox);
 
   const albumList = document.createElement('div');
   albumList.className = 'slots-list';
