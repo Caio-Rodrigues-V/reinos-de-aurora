@@ -29,6 +29,7 @@ import {
   venderTodosMateriais,
 } from './inventory';
 import { bonusXpAlmasPercent } from './rebirth';
+import { calcularBonusDiario, registrarAbateDiario } from './journal';
 import { proximoRng, rngInteiro } from './rng';
 import { registrarAbateProvaClasse } from './skills';
 import type { Personagem } from './types';
@@ -599,7 +600,8 @@ export function processarTickCombate(
   estado: EstadoCaca,
   configBot: ConfiguracaoBot,
   analise?: EstadoAnalise,
-  agoraMs = Date.now()
+  agoraMs = Date.now(),
+  diarioAbates?: Record<string, number>
 ): void {
   estado.tickAtual += 1;
   estado.eventosVisuais = (estado.eventosVisuais ?? [])
@@ -614,7 +616,7 @@ export function processarTickCombate(
   estado.pocoesSp = contarPocoesSp(personagem);
   estado.pesoAtual = calcularPesoAtual(personagem);
   estado.pesoMaximo = calcularPesoMaximo(personagem);
-  const stats = calcularEstatisticas(personagem);
+  const stats = calcularEstatisticas(personagem, diarioAbates ?? {});
   const mapa = buscarMapaPorId(estado.mapaAtualId);
 
   // Recuperação pós-morte na cidade
@@ -936,7 +938,12 @@ export function processarTickCombate(
     estado.alvoMonstroUid = null;
 
     const mult = alvo.isElite ? 3 : 1;
-    const multAlmas = 1 + bonusXpAlmasPercent(personagem.almasEstelares ?? 0) / 100;
+    const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
+    const multAlmas =
+      1 +
+      (bonusXpAlmasPercent(personagem.almasEstelares ?? 0) +
+        bonusDiario.bonusXpPercent) /
+        100;
     const xpBaseGanho = Math.floor(alvo.definicao.xpBase * mult * multAlmas);
     const xpClasseGanho = Math.floor(alvo.definicao.xpClasse * mult * multAlmas);
     const coroasGanhas = alvo.definicao.coroas * mult;
@@ -946,6 +953,9 @@ export function processarTickCombate(
     personagem.coroas += coroasGanhas;
     estado.totalAbates += 1;
     estado.contadoresSessao.abates += 1;
+    if (diarioAbates) {
+      registrarAbateDiario(diarioAbates, alvo.definicao.id);
+    }
     if (analise) {
       registrarEventoAnalise(
         analise,

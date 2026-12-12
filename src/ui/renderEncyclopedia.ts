@@ -1,0 +1,354 @@
+import { obterTodasHabilidadesClasse } from '../game/data/classes';
+import { CATALOGO_ITENS, ROTULOS_RARIDADE } from '../game/data/items';
+import { MAPAS, type DefinicaoMonstro } from '../game/data/maps';
+import { simularDanoContraMonstro } from '../game/formulas';
+import { METAS_DIARIO, calcularBonusDiario } from '../game/journal';
+import {
+  CATALOGO_MISSOES,
+  resgatarRecompensaMissao,
+} from '../game/missions';
+import type { SaveJogo } from '../game/save';
+
+export type SubAbaEnciclopedia =
+  | 'missoes'
+  | 'diario'
+  | 'calculadora'
+  | 'monstros'
+  | 'itens'
+  | 'mapas';
+
+export interface EstadoEnciclopediaUi {
+  subAba: SubAbaEnciclopedia;
+  busca: string;
+  calcMonstroId: string;
+  calcHabilidadeId: string;
+  mensagem: string;
+  erro: boolean;
+}
+
+export function criarEstadoEnciclopediaUi(): EstadoEnciclopediaUi {
+  return {
+    subAba: 'missoes',
+    busca: '',
+    calcMonstroId: MAPAS[0].monstros[0].id,
+    calcHabilidadeId: '',
+    mensagem: 'Explore o Diário de caça, Missões e a Enciclopédia.',
+    erro: false,
+  };
+}
+
+const SUB_ABAS: Array<{ id: SubAbaEnciclopedia; label: string }> = [
+  { id: 'missoes', label: 'Missões' },
+  { id: 'diario', label: 'Diário de Caça' },
+  { id: 'calculadora', label: 'Calculadora' },
+  { id: 'monstros', label: 'Monstros' },
+  { id: 'itens', label: 'Itens' },
+  { id: 'mapas', label: 'Mapas' },
+];
+
+export function renderizarEnciclopedia(
+  container: HTMLElement,
+  save: SaveJogo,
+  ui: EstadoEnciclopediaUi,
+  aoAtualizar: () => void
+): void {
+  container.innerHTML = '';
+
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+
+  const header = document.createElement('div');
+  header.className = 'panel-header';
+  header.innerHTML = `<h2>Enciclopédia, Diário e Missões</h2>`;
+
+  const subTabs = document.createElement('div');
+  subTabs.className = 'nav-tabs';
+  for (const s of SUB_ABAS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = ui.subAba === s.id ? 'btn btn-tab active' : 'btn btn-tab';
+    b.textContent = s.label;
+    b.addEventListener('click', () => {
+      ui.subAba = s.id;
+      aoAtualizar();
+    });
+    subTabs.appendChild(b);
+  }
+  header.appendChild(subTabs);
+  panel.appendChild(header);
+
+  if (ui.subAba === 'missoes') {
+    const trilhaAtual = save.trilhaMissao ?? 'com-historia';
+    if (!save.trilhaMissao) {
+      save.trilhaMissao = 'com-historia';
+    }
+
+    const switchRow = document.createElement('div');
+    switchRow.className = 'actions-row';
+    switchRow.innerHTML = `<span>Trilha ativa: <strong>${
+      trilhaAtual === 'com-historia' ? 'Com história' : 'Direto ao ponto'
+    }</strong></span>`;
+
+    const btnsTrilha = document.createElement('div');
+    btnsTrilha.className = 'slot-buttons';
+
+    const btnHist = document.createElement('button');
+    btnHist.type = 'button';
+    btnHist.className =
+      trilhaAtual === 'com-historia' ? 'btn btn-tab active' : 'btn';
+    btnHist.textContent = 'Com história';
+    btnHist.addEventListener('click', () => {
+      save.trilhaMissao = 'com-historia';
+      ui.mensagem = 'Trilha alterada para "Com história".';
+      ui.erro = false;
+      aoAtualizar();
+    });
+
+    const btnDir = document.createElement('button');
+    btnDir.type = 'button';
+    btnDir.className =
+      trilhaAtual === 'direto-ao-ponto' ? 'btn btn-tab active' : 'btn';
+    btnDir.textContent = 'Direto ao ponto';
+    btnDir.addEventListener('click', () => {
+      save.trilhaMissao = 'direto-ao-ponto';
+      ui.mensagem = 'Trilha alterada para "Direto ao ponto".';
+      ui.erro = false;
+      aoAtualizar();
+    });
+
+    btnsTrilha.append(btnHist, btnDir);
+    switchRow.appendChild(btnsTrilha);
+    panel.appendChild(switchRow);
+
+    const list = document.createElement('div');
+    list.className = 'slots-list';
+    for (const m of CATALOGO_MISSOES.filter((x) => x.trilha === trilhaAtual)) {
+      const jaResgatada = save.missoesConcluidas.includes(m.id);
+      const concluida = m.verificarConcluida(save.personagem, save.diarioAbates);
+
+      const card = document.createElement('div');
+      card.className = jaResgatada
+        ? 'map-card'
+        : concluida
+          ? 'map-card selected'
+          : 'map-card';
+      card.innerHTML = `
+        <div class="map-head">
+          <strong>${m.titulo}</strong>
+          <span class="risk-badge ${
+            jaResgatada ? 'risk-safe' : concluida ? 'risk-warn' : 'risk-danger'
+          }">${jaResgatada ? 'Resgatada' : concluida ? 'Pronta' : 'Em andamento'}</span>
+        </div>
+        ${m.narrativa ? `<p class="map-desc">${m.narrativa}</p>` : ''}
+        <p class="map-desc">Objetivo: ${m.objetivoTexto} · Recompensa: ${m.recompensaCoroas} Coroas</p>
+      `;
+
+      if (!jaResgatada) {
+        const btnResgatar = document.createElement('button');
+        btnResgatar.type = 'button';
+        btnResgatar.className = 'btn';
+        btnResgatar.disabled = !concluida;
+        btnResgatar.textContent = concluida
+          ? 'Resgatar recompensa'
+          : 'Objetivo pendente';
+        btnResgatar.addEventListener('click', () => {
+          const res = resgatarRecompensaMissao(
+            save.personagem,
+            save.diarioAbates,
+            save.missoesConcluidas,
+            m.id
+          );
+          ui.mensagem = res.mensagem;
+          ui.erro = !res.sucesso;
+          aoAtualizar();
+        });
+        card.appendChild(btnResgatar);
+      }
+
+      list.appendChild(card);
+    }
+    panel.appendChild(list);
+  } else if (ui.subAba === 'diario') {
+    const bonus = calcularBonusDiario(save.diarioAbates);
+    const resumo = document.createElement('div');
+    resumo.className = 'tooltip-box';
+    resumo.innerHTML = `
+      <div class="tooltip-title">Bônus permanentes do Diário para a conta (${bonus.metasConcluidas} metas)</div>
+      <div class="tooltip-deltas">
+        <span class="delta-chip">+${bonus.ataqueFisico} Ataque Físico</span>
+        <span class="delta-chip">+${bonus.ataqueMagico} Ataque Mágico</span>
+        <span class="delta-chip">+${bonus.hpMaximo} HP Máximo</span>
+        <span class="delta-chip">+${bonus.bonusXpPercent}% XP</span>
+      </div>
+    `;
+    panel.appendChild(resumo);
+
+    const list = document.createElement('div');
+    list.className = 'slots-list';
+    for (const mapa of MAPAS) {
+      for (const monstro of mapa.monstros) {
+        const abates = save.diarioAbates[monstro.id] ?? 0;
+        const badges = METAS_DIARIO.map((meta) => {
+          const ok = abates >= meta;
+          return `<span class="risk-badge ${ok ? 'risk-safe' : 'risk-warn'}">${meta.toLocaleString(
+            'pt-BR'
+          )}</span>`;
+        }).join(' ');
+
+        const row = document.createElement('div');
+        row.className = 'slot-row';
+        row.innerHTML = `
+          <div class="slot-meta">
+            <strong>${monstro.nome} (${mapa.nome})</strong>
+            <span>Abates totais: ${abates.toLocaleString('pt-BR')}</span>
+          </div>
+          <div class="slot-buttons">${badges}</div>
+        `;
+        list.appendChild(row);
+      }
+    }
+    panel.appendChild(list);
+  } else if (ui.subAba === 'calculadora') {
+    const todosMonstros: Array<{ mapa: string; m: DefinicaoMonstro }> =
+      MAPAS.flatMap((mp) => mp.monstros.map((m) => ({ mapa: mp.nome, m })));
+    const alvo =
+      todosMonstros.find((x) => x.m.id === ui.calcMonstroId)?.m ??
+      todosMonstros[0].m;
+
+    const selMonstro = document.createElement('select');
+    selMonstro.className = 'name-input';
+    selMonstro.style.width = '100%';
+    for (const item of todosMonstros) {
+      const opt = document.createElement('option');
+      opt.value = item.m.id;
+      opt.textContent = `${item.m.nome} (Nv. ${item.m.nivel} · ${item.mapa})`;
+      opt.selected = item.m.id === alvo.id;
+      selMonstro.appendChild(opt);
+    }
+    selMonstro.addEventListener('change', () => {
+      ui.calcMonstroId = selMonstro.value;
+      aoAtualizar();
+    });
+
+    const skillsAtivas = obterTodasHabilidadesClasse(
+      save.personagem.classe
+    ).filter((h) => h.tipo === 'ativa' && h.multiplicadorDano > 0);
+    const selSkill = document.createElement('select');
+    selSkill.className = 'name-input';
+    selSkill.style.width = '100%';
+    const optBasico = document.createElement('option');
+    optBasico.value = '';
+    optBasico.textContent = 'Ataque Básico';
+    selSkill.appendChild(optBasico);
+    for (const sk of skillsAtivas) {
+      const opt = document.createElement('option');
+      opt.value = sk.id;
+      opt.textContent = `${sk.nome} (Nv. ${
+        save.personagem.habilidadesAprendidas[sk.id] ?? 1
+      })`;
+      opt.selected = ui.calcHabilidadeId === sk.id;
+      selSkill.appendChild(opt);
+    }
+    selSkill.addEventListener('change', () => {
+      ui.calcHabilidadeId = selSkill.value;
+      aoAtualizar();
+    });
+
+    const calc = simularDanoContraMonstro(
+      save.personagem,
+      alvo,
+      ui.calcHabilidadeId,
+      save.diarioAbates
+    );
+
+    const resBox = document.createElement('div');
+    resBox.className = 'stats-grid';
+    resBox.innerHTML = `
+      <div class="stat-item"><span>Chance de Acerto</span><strong>${calc.chanceAcertoPercent}%</strong></div>
+      <div class="stat-item"><span>Dano Normal (Mín–Máx)</span><strong>${calc.danoMin} – ${calc.danoMax}</strong></div>
+      <div class="stat-item"><span>Dano Crítico</span><strong>${calc.danoCritico}</strong></div>
+      <div class="stat-item"><span>DPS Estimado</span><strong>${calc.dpsEstimado}</strong></div>
+      <div class="stat-item"><span>Golpes p/ Derrotar</span><strong>${calc.golpesParaMatar} (${calc.segundosParaMatar}s)</strong></div>
+      <div class="stat-item"><span>Dano do Monstro em Você</span><strong>${calc.danoMonstroMedio} (${calc.chanceAcertoMonstroPercent}% acerto)</strong></div>
+    `;
+
+    panel.append(selMonstro, selSkill, resBox);
+  } else {
+    // Monstros / Itens / Mapas pesquisáveis
+    const buscaInp = document.createElement('input');
+    buscaInp.id = 'enciclopedia-busca';
+    buscaInp.type = 'text';
+    buscaInp.className = 'name-input';
+    buscaInp.style.width = '100%';
+    buscaInp.placeholder = 'Filtrar por nome...';
+    buscaInp.value = ui.busca;
+    buscaInp.addEventListener('input', () => {
+      ui.busca = buscaInp.value;
+      aoAtualizar();
+    });
+    panel.appendChild(buscaInp);
+
+    const termo = ui.busca.trim().toLowerCase();
+    const list = document.createElement('div');
+    list.className = 'slots-list';
+
+    if (ui.subAba === 'monstros') {
+      for (const mapa of MAPAS) {
+        for (const m of mapa.monstros) {
+          if (termo && !m.nome.toLowerCase().includes(termo)) continue;
+          const drops = m.tabelaDrops
+            .map((d) => `${d.nome} (${d.chancePercent}%)`)
+            .join(', ');
+          const row = document.createElement('div');
+          row.className = 'map-card';
+          row.innerHTML = `
+            <div class="map-head">
+              <strong>${m.nome} (Nv. ${m.nivel})</strong>
+              <span class="map-req">${mapa.nome}</span>
+            </div>
+            <p class="map-desc">HP ${m.hpMaximo} · ATQ ${m.ataque} · DEF ${m.defesa} · Esquiva ${m.esquiva} · ${m.xpBase} XP · ${m.coroas} Coroas</p>
+            <p class="map-desc">Drops: ${drops}</p>
+          `;
+          list.appendChild(row);
+        }
+      }
+    } else if (ui.subAba === 'itens') {
+      for (const item of Object.values(CATALOGO_ITENS)) {
+        if (termo && !item.nome.toLowerCase().includes(termo)) continue;
+        const row = document.createElement('div');
+        row.className = 'slot-row';
+        row.innerHTML = `
+          <div class="slot-meta">
+            <strong><span class="rarity-${item.raridade}">${item.nome}</span> (${ROTULOS_RARIDADE[item.raridade]})</strong>
+            <span>${item.categoria} · Peso ${item.peso} · Venda ${item.valorVenda} Coroas · ${item.descricao}</span>
+          </div>
+        `;
+        list.appendChild(row);
+      }
+    } else {
+      for (const mapa of MAPAS) {
+        if (termo && !mapa.nome.toLowerCase().includes(termo)) continue;
+        const row = document.createElement('div');
+        row.className = 'map-card';
+        row.innerHTML = `
+          <div class="map-head">
+            <strong>${mapa.nome}</strong>
+            <span class="map-req">Nv. ${mapa.nivelMinimo}+</span>
+          </div>
+          <p class="map-desc">${mapa.descricao} Monstros: ${mapa.monstros
+            .map((m) => m.nome)
+            .join(', ')}.</p>
+        `;
+        list.appendChild(row);
+      }
+    }
+    panel.appendChild(list);
+  }
+
+  const feedback = document.createElement('div');
+  feedback.className = ui.erro ? 'feedback error' : 'feedback';
+  feedback.textContent = ui.mensagem;
+  panel.appendChild(feedback);
+
+  container.appendChild(panel);
+}

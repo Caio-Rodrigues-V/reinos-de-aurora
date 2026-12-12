@@ -47,6 +47,11 @@ import {
   type EstadoDebugUi,
 } from './renderDebug';
 import {
+  criarEstadoEnciclopediaUi,
+  renderizarEnciclopedia,
+  type EstadoEnciclopediaUi,
+} from './renderEncyclopedia';
+import {
   criarEstadoMochilaUi,
   renderizarMochila,
   type EstadoMochilaUi,
@@ -79,6 +84,7 @@ type AbaAtiva =
   | 'cidade'
   | 'skills'
   | 'cartas'
+  | 'enciclopedia'
   | 'analise'
   | 'ficha'
   | 'debug';
@@ -110,6 +116,8 @@ export function montarAplicacao(
   const estadoCidadeUi: EstadoCidadeUi = criarEstadoCidadeUi();
   const estadoSkillsUi: EstadoSkillsUi = criarEstadoSkillsUi();
   const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
+  const estadoEnciclopediaUi: EstadoEnciclopediaUi =
+    criarEstadoEnciclopediaUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
   const debugAtivo =
     typeof window !== 'undefined' &&
@@ -328,7 +336,9 @@ export function montarAplicacao(
 
     // Evita destruir inputs enquanto o usuário digita
     if (
-      (abaAtiva === 'bot' || abaAtiva === 'mochila') &&
+      (abaAtiva === 'bot' ||
+        abaAtiva === 'mochila' ||
+        abaAtiva === 'enciclopedia') &&
       editandoInput
     ) {
       if (abaAtiva === 'bot') {
@@ -337,7 +347,7 @@ export function montarAplicacao(
       return;
     }
 
-    const stats = calcularEstatisticas(personagem);
+    const stats = calcularEstatisticas(personagem, save.diarioAbates);
     const classe = DEFINICOES_CLASSES[personagem.classe];
     const hpPct = Math.min(100, Math.round((personagem.hp / stats.hpMaximo) * 100));
     const spPct = Math.min(100, Math.round((personagem.sp / stats.spMaximo) * 100));
@@ -459,6 +469,16 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabEnciclopedia = document.createElement('button');
+    btnTabEnciclopedia.type = 'button';
+    btnTabEnciclopedia.className =
+      abaAtiva === 'enciclopedia' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabEnciclopedia.textContent = 'Enciclopédia';
+    btnTabEnciclopedia.addEventListener('click', () => {
+      abaAtiva = 'enciclopedia';
+      render();
+    });
+
     const btnTabAnalise = document.createElement('button');
     btnTabAnalise.type = 'button';
     btnTabAnalise.className =
@@ -485,6 +505,7 @@ export function montarAplicacao(
       btnTabCidade,
       btnTabSkills,
       btnTabCartas,
+      btnTabEnciclopedia,
       btnTabAnalise,
       btnTabFicha
     );
@@ -580,6 +601,38 @@ export function montarAplicacao(
     );
     shell.appendChild(hotbar);
 
+    if (save.trilhaMissao === null) {
+      const trilhaBanner = document.createElement('section');
+      trilhaBanner.className = 'tooltip-box';
+      trilhaBanner.innerHTML = `
+        <div class="tooltip-title">Como você quer jogar sua jornada? (Você pode trocar depois em Enciclopédia &gt; Missões)</div>
+      `;
+      const btnsEscolha = document.createElement('div');
+      btnsEscolha.className = 'slot-buttons';
+
+      const bHist = document.createElement('button');
+      bHist.type = 'button';
+      bHist.className = 'btn btn-tab active';
+      bHist.textContent = 'Com história';
+      bHist.addEventListener('click', () => {
+        save.trilhaMissao = 'com-historia';
+        render();
+      });
+
+      const bDir = document.createElement('button');
+      bDir.type = 'button';
+      bDir.className = 'btn';
+      bDir.textContent = 'Direto ao ponto';
+      bDir.addEventListener('click', () => {
+        save.trilhaMissao = 'direto-ao-ponto';
+        render();
+      });
+
+      btnsEscolha.append(bHist, bDir);
+      trilhaBanner.appendChild(btnsEscolha);
+      shell.appendChild(trilhaBanner);
+    }
+
     if (estadoCaca.destaqueCarta) {
       const cardBanner = document.createElement('section');
       cardBanner.className = 'tooltip-box';
@@ -643,6 +696,13 @@ export function montarAplicacao(
       );
     } else if (abaAtiva === 'cartas') {
       renderizarCartas(contentHost, personagem, estadoCartasUi, render);
+    } else if (abaAtiva === 'enciclopedia') {
+      renderizarEnciclopedia(
+        contentHost,
+        save,
+        estadoEnciclopediaUi,
+        render
+      );
     } else if (abaAtiva === 'analise') {
       renderizarAnalise(
         contentHost,
@@ -916,7 +976,8 @@ export function montarAplicacao(
         save.estadoCaca,
         save.configBot,
         save.analise,
-        agoraMs + i * DURACAO_TICK_MS
+        agoraMs + i * DURACAO_TICK_MS,
+        save.diarioAbates
       );
     }
 

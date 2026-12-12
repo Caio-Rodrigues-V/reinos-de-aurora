@@ -7,6 +7,7 @@ import { criarConfiguracaoBotPadrao, type ConfiguracaoBot } from './bot';
 import { criarPersonagem, ganharXpBase, ganharXpClasse } from './character';
 import { criarEstadoCaca, type EstadoCaca } from './combat';
 import { buscarMapaPorId } from './data/maps';
+import type { TrilhaMissao } from './missions';
 import type { Personagem } from './types';
 
 export const SAVE_VERSION = 1;
@@ -39,6 +40,9 @@ export interface SaveJogo {
   configBot: ConfiguracaoBot;
   analise: EstadoAnalise;
   modoDormir: EstadoModoDormir | null;
+  diarioAbates: Record<string, number>;
+  trilhaMissao: TrilhaMissao | null;
+  missoesConcluidas: string[];
 }
 
 export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
@@ -51,6 +55,9 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     configBot: criarConfiguracaoBotPadrao(),
     analise: criarEstadoAnalise(),
     modoDormir: null,
+    diarioAbates: {},
+    trilhaMissao: null,
+    missoesConcluidas: [],
   };
 }
 
@@ -76,6 +83,9 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
     configBot: obj.configBot,
     analise: obj.analise ?? criarEstadoAnalise(),
     modoDormir: obj.modoDormir ?? null,
+    diarioAbates: obj.diarioAbates ?? {},
+    trilhaMissao: obj.trilhaMissao ?? null,
+    missoesConcluidas: obj.missoesConcluidas ?? [],
   };
 }
 

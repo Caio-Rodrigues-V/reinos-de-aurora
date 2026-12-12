@@ -2,6 +2,8 @@ import { DEFINICOES_CLASSES } from './data/attributes';
 import { buscarCartaPorId } from './data/cards';
 import { buscarHabilidadeClasse } from './data/classes';
 import { buscarDefinicaoItem } from './data/items';
+import type { DefinicaoMonstro } from './data/maps';
+import { calcularBonusDiario } from './journal';
 import type { Atributos, EstatisticasDerivadas, Personagem } from './types';
 
 interface BonusPassivosSkills {
@@ -299,18 +301,114 @@ export function calcularSpMaximo(personagem: Personagem): number {
 }
 
 export function calcularEstatisticas(
-  personagem: Personagem
+  personagem: Personagem,
+  diarioAbates: Record<string, number> = {}
 ): EstatisticasDerivadas {
+  const diario = calcularBonusDiario(diarioAbates);
   return {
-    ataqueFisico: calcularAtaqueFisico(personagem),
-    ataqueMagico: calcularAtaqueMagico(personagem),
+    ataqueFisico: calcularAtaqueFisico(personagem) + diario.ataqueFisico,
+    ataqueMagico: calcularAtaqueMagico(personagem) + diario.ataqueMagico,
     precisao: calcularPrecisao(personagem),
     esquiva: calcularEsquiva(personagem),
     critico: calcularCritico(personagem),
     defesaFisica: calcularDefesaFisica(personagem),
     defesaMagica: calcularDefesaMagica(personagem),
     velocidadeAtaque: calcularVelocidadeAtaque(personagem),
-    hpMaximo: calcularHpMaximo(personagem),
+    hpMaximo: calcularHpMaximo(personagem) + diario.hpMaximo,
     spMaximo: calcularSpMaximo(personagem),
+  };
+}
+
+export interface ResultadoCalculadoraDano {
+  chanceAcertoPercent: number;
+  danoMin: number;
+  danoMedio: number;
+  danoMax: number;
+  danoCritico: number;
+  dpsEstimado: number;
+  golpesParaMatar: number;
+  segundosParaMatar: number;
+  chanceAcertoMonstroPercent: number;
+  danoMonstroMedio: number;
+}
+
+export function simularDanoContraMonstro(
+  personagem: Personagem,
+  monstro: DefinicaoMonstro,
+  habilidadeId = '',
+  diarioAbates: Record<string, number> = {}
+): ResultadoCalculadoraDano {
+  const stats = calcularEstatisticas(personagem, diarioAbates);
+  const modCartas = calcularModificadoresCartasCombate(personagem, monstro.id);
+  const multCarta = 1 + modCartas.danoExtraPercent / 100;
+
+  let baseAtk = stats.ataqueFisico;
+  let multSkill = 1;
+  let defAlvo = monstro.defesa;
+
+  if (habilidadeId) {
+    const hab = buscarHabilidadeClasse(personagem.classe, habilidadeId);
+    const nv = personagem.habilidadesAprendidas[habilidadeId] ?? 1;
+    if (hab && hab.tipo === 'ativa' && hab.multiplicadorDano > 0) {
+      baseAtk = hab.usaAtaqueMagico ? stats.ataqueMagico : stats.ataqueFisico;
+      multSkill = hab.multiplicadorDano + Math.max(0, nv - 1) * 0.12;
+      defAlvo = Math.floor(monstro.defesa * 0.5);
+    }
+  }
+
+  const chanceAcerto = Math.max(
+    0.2,
+    Math.min(0.98, 0.8 + (stats.precisao - monstro.esquiva) * 0.008)
+  );
+  const danoMin = Math.max(
+    1,
+    Math.floor((baseAtk * 0.9 * multSkill - defAlvo) * multCarta)
+  );
+  const danoMedio = Math.max(
+    1,
+    Math.floor((baseAtk * multSkill - defAlvo) * multCarta)
+  );
+  const danoMax = Math.max(
+    1,
+    Math.floor((baseAtk * 1.1 * multSkill - defAlvo) * multCarta)
+  );
+  const danoCritico = Math.max(
+    1,
+    Math.floor(baseAtk * multSkill * 1.5 * multCarta)
+  );
+
+  const danoEsperadoPorGolpe =
+    chanceAcerto *
+    ((1 - stats.critico / 100) * danoMedio +
+      (stats.critico / 100) * danoCritico);
+  const dpsEstimado =
+    Math.round(danoEsperadoPorGolpe * stats.velocidadeAtaque * 10) / 10;
+  const golpesParaMatar = Math.ceil(
+    monstro.hpMaximo / Math.max(1, danoEsperadoPorGolpe)
+  );
+  const segundosParaMatar =
+    Math.round((golpesParaMatar / Math.max(0.1, stats.velocidadeAtaque)) * 10) /
+    10;
+
+  const chanceAcertoMonstro = Math.max(
+    0.15,
+    Math.min(0.95, 0.75 + (monstro.nivel * 1.5 - stats.esquiva) * 0.01)
+  );
+  const danoMonstroMedio = Math.max(
+    1,
+    Math.floor(monstro.ataque - stats.defesaFisica * 0.75)
+  );
+
+  return {
+    chanceAcertoPercent: Math.round(chanceAcerto * 100),
+    danoMin,
+    danoMedio,
+    danoMax,
+    danoCritico,
+    dpsEstimado,
+    golpesParaMatar,
+    segundosParaMatar,
+    chanceAcertoMonstroPercent: Math.round(chanceAcertoMonstro * 100),
+    danoMonstroMedio,
   };
 }
