@@ -10,6 +10,15 @@ export interface ArteAtorNinja {
   temAtaque: boolean;
 }
 
+export interface PropMapaConfig {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  tileset?: string;
+  peso?: number;
+}
+
 export interface ArteMapaNinja {
   tilesetChao: string;
   tileChaoX: number;
@@ -19,7 +28,7 @@ export interface ArteMapaNinja {
   tileDetalheY?: number;
   filtroEscuro: string;
   particulas?: 'estrelas' | 'brasas';
-  props: Array<{ x: number; y: number; w: number; h: number; tileset?: string }>;
+  props: PropMapaConfig[];
 }
 
 const BASE_NINJA = '/assets/ninja';
@@ -327,11 +336,12 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
     tileDetalheY: 16,
     filtroEscuro: 'rgba(13, 11, 18, 0.22)',
     props: [
-      { x: 0, y: 128, w: 16, h: 16 }, // arbusto
-      { x: 0, y: 144, w: 16, h: 16 }, // flor
-      { x: 16, y: 144, w: 16, h: 16 }, // flor 2
-      { x: 16, y: 0, w: 16, h: 16 }, // arvore pequena
-      { x: 0, y: 176, w: 16, h: 16 }, // pedra
+      { x: 0, y: 176, w: 16, h: 16, peso: 6 }, // flor 1
+      { x: 16, y: 176, w: 16, h: 16, peso: 6 }, // flor 2
+      { x: 0, y: 160, w: 16, h: 16, peso: 5 }, // arbusto
+      { x: 96, y: 128, w: 32, h: 32, peso: 3 }, // arvore pequena
+      { x: 0, y: 0, w: 32, h: 32, peso: 2 }, // arvore redonda
+      { x: 64, y: 32, w: 64, h: 48, peso: 1 }, // arvore tripla
     ],
   },
   'bosque-nebuloso': {
@@ -340,10 +350,11 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
     tileChaoY: 112,
     filtroEscuro: 'rgba(13, 11, 18, 0.34)',
     props: [
-      { x: 32, y: 0, w: 16, h: 16 }, // arvore seca
-      { x: 0, y: 32, w: 32, h: 32 }, // arvore grande
-      { x: 16, y: 128, w: 16, h: 16 }, // arbusto escuro
-      { x: 16, y: 176, w: 16, h: 16 }, // pedra
+      { x: 32, y: 160, w: 16, h: 16, peso: 5 }, // arbusto escuro
+      { x: 32, y: 0, w: 32, h: 32, peso: 3 }, // pinheiro
+      { x: 0, y: 32, w: 64, h: 48, peso: 1 }, // pinheiro triplo
+      { x: 64, y: 0, w: 32, h: 32, peso: 2 }, // arvore seca
+      { x: 0, y: 128, w: 32, h: 32, peso: 2 }, // toco
     ],
   },
   'ruinas-de-solis': {
@@ -354,10 +365,10 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
     tileDetalheY: 240,
     filtroEscuro: 'rgba(13, 11, 18, 0.32)',
     props: [
-      { x: 192, y: 192, w: 32, h: 32 }, // rocha/ruina
-      { x: 0, y: 176, w: 16, h: 16 }, // pedra
-      { x: 16, y: 176, w: 16, h: 16 }, // pedra 2
-      { x: 32, y: 0, w: 16, h: 16 }, // arvore seca
+      { x: 128, y: 208, w: 16, h: 16, peso: 5 }, // pedra
+      { x: 64, y: 0, w: 32, h: 32, peso: 2 }, // arvore seca
+      { x: 0, y: 80, w: 64, h: 48, peso: 1 }, // arvores secas grandes
+      { x: 0, y: 128, w: 32, h: 32, peso: 2 }, // toco
     ],
   },
   'desfiladeiro-da-bruma': {
@@ -373,6 +384,7 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
         y: 0,
         w: 16,
         h: 16,
+        peso: 4,
         tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
       },
       {
@@ -380,6 +392,7 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
         y: 16,
         w: 16,
         h: 16,
+        peso: 4,
         tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
       },
       {
@@ -387,6 +400,7 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
         y: 16,
         w: 16,
         h: 32,
+        peso: 2,
         tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
       },
       {
@@ -394,6 +408,7 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
         y: 0,
         w: 16,
         h: 16,
+        peso: 5,
         tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
       },
     ],
@@ -412,6 +427,7 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
         y: 112,
         w: 16,
         h: 16,
+        peso: 4,
         tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWater.png`,
       },
       {
@@ -419,10 +435,12 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
         y: 128,
         w: 16,
         h: 16,
+        peso: 4,
         tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWater.png`,
       },
-      { x: 16, y: 128, w: 16, h: 16 },
-      { x: 32, y: 0, w: 16, h: 16 },
+      { x: 32, y: 160, w: 16, h: 16, peso: 5 },
+      { x: 64, y: 0, w: 32, h: 32, peso: 2 },
+      { x: 0, y: 128, w: 32, h: 32, peso: 2 },
     ],
   },
   'cidadela-de-vidro': {

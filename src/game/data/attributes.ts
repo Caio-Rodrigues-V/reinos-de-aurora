@@ -79,7 +79,7 @@ export const DEFINICOES_CLASSES: Record<ClasseId, DefinicaoClasse> =
   CATALOGO_CLASSES;
 
 export function xpNecessariaBase(nivelBase: number): number {
-  return Math.max(30, Math.floor(15 * nivelBase ** 1.88 * 1.035 ** nivelBase));
+  return Math.max(30, Math.floor(15 * nivelBase ** .88 * 1.035 ** nivelBase));
 }
 
 const PRIMEIRAS_IDS: ReadonlySet<ClasseId> = new Set([

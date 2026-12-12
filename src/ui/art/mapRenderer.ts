@@ -17,6 +17,7 @@ import {
   desenharFxNinja,
   obterFundoMapaNinja,
   obterImagemUrl,
+  obterPropsAltosMapaNinja,
   type AnimNinja,
   type Direcao4,
 } from './ninjaArt';
@@ -717,6 +718,39 @@ export class RenderizadorMapa60fps {
         }
       },
     });
+
+    for (const prop of obterPropsAltosMapaNinja(
+      mapaAtual,
+      MAPA_LARGURA,
+      MAPA_ALTURA
+    )) {
+      const px = Math.round(prop.x - prop.cfg.w / 2 - camRenderX);
+      const py = Math.round(prop.y - prop.cfg.h - camRenderY);
+      if (
+        px + prop.cfg.w < 0 ||
+        px > viewMundoW ||
+        py + prop.cfg.h < 0 ||
+        py > viewMundoH
+      ) {
+        continue;
+      }
+      entidades.push({
+        y: prop.y,
+        desenhar: () => {
+          ctx.drawImage(
+            prop.img,
+            prop.cfg.x,
+            prop.cfg.y,
+            prop.cfg.w,
+            prop.cfg.h,
+            px,
+            py,
+            prop.cfg.w,
+            prop.cfg.h
+          );
+        },
+      });
+    }
 
     entidades.sort((a, b) => a.y - b.y);
     for (const ent of entidades) {

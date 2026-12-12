@@ -5,6 +5,7 @@ import {
   ARTE_MONSTROS,
   obterArteClasse,
   obterArteMonstro,
+  type PropMapaConfig,
 } from '../../game/data/arte';
 import type { DefinicaoMapa } from '../../game/data/maps';
 import { proximoRng, rngInteiro } from '../../game/rng';
@@ -203,6 +204,92 @@ export function desenharFxNinja(
   ctx.restore();
 }
 
+export interface PropMapaInstancia {
+  cfg: PropMapaConfig;
+  x: number;
+  y: number;
+  img: HTMLImageElement;
+}
+
+const cachePropsMapa = new Map<string, Array<{ cfg: PropMapaConfig; x: number; y: number }>>();
+
+function sortearPropPorPeso(
+  props: PropMapaConfig[],
+  seed: number
+): { prop: PropMapaConfig; proximaSeed: number } {
+  const pesoTotal = props.reduce((acc, p) => acc + Math.max(1, p.peso ?? 1), 0);
+  const r = proximoRng(seed);
+  let alvo = r.valor * pesoTotal;
+  for (const p of props) {
+    alvo -= Math.max(1, p.peso ?? 1);
+    if (alvo <= 0) {
+      return { prop: p, proximaSeed: r.proximaSeed };
+    }
+  }
+  return { prop: props[0], proximaSeed: r.proximaSeed };
+}
+
+function gerarLayoutPropsMapa(
+  mapa: DefinicaoMapa,
+  largura: number,
+  altura: number
+): Array<{ cfg: PropMapaConfig; x: number; y: number }> {
+  const chave = `${mapa.id}:${largura}x${altura}`;
+  const emCache = cachePropsMapa.get(chave);
+  if (emCache) return emCache;
+
+  const cfg = ARTE_MAPAS[mapa.id];
+  if (!cfg || cfg.props.length === 0) return [];
+
+  let seed = 1337;
+  for (let i = 0; i < mapa.id.length; i += 1) {
+    seed = (seed * 31 + mapa.id.charCodeAt(i)) >>> 0;
+  }
+
+  const margem = Math.min(40, Math.floor(Math.min(largura, altura) * 0.2));
+  const minDist = largura >= 300 ? 24 : 12;
+  const qtdAlvo = largura >= 300 ? 34 : 10;
+  const gerados: Array<{ cfg: PropMapaConfig; x: number; y: number }> = [];
+
+  for (let tent = 0; tent < qtdAlvo * 6 && gerados.length < qtdAlvo; tent += 1) {
+    const sort = sortearPropPorPeso(cfg.props, seed);
+    seed = sort.proximaSeed;
+    const rx = rngInteiro(seed, margem, Math.max(margem, largura - margem));
+    seed = rx.proximaSeed;
+    const ry = rngInteiro(seed, margem, Math.max(margem, altura - margem));
+    seed = ry.proximaSeed;
+
+    const pertoDeOutro = gerados.some(
+      (g) => Math.hypot(g.x - rx.valor, g.y - ry.valor) < minDist
+    );
+    if (!pertoDeOutro) {
+      gerados.push({ cfg: sort.prop, x: rx.valor, y: ry.valor });
+    }
+  }
+
+  cachePropsMapa.set(chave, gerados);
+  return gerados;
+}
+
+export function obterPropsAltosMapaNinja(
+  mapa: DefinicaoMapa,
+  largura: number,
+  altura: number
+): PropMapaInstancia[] {
+  const imgNature = carregarImagem(ARTE_FX.tilesetNature);
+  if (!imgNature) return [];
+  const layout = gerarLayoutPropsMapa(mapa, largura, altura);
+  const altos: PropMapaInstancia[] = [];
+  for (const item of layout) {
+    if (item.cfg.h < 32) continue;
+    const img = item.cfg.tileset
+      ? carregarImagem(item.cfg.tileset) ?? imgNature
+      : imgNature;
+    altos.push({ cfg: item.cfg, x: item.x, y: item.y, img });
+  }
+  return altos;
+}
+
 export function obterFundoMapaNinja(
   mapa: DefinicaoMapa,
   largura: number,
@@ -259,21 +346,11 @@ export function obterFundoMapaNinja(
     }
   }
 
-  // Decoração determinística com props do bioma
-  let seed = 1337;
-  for (let i = 0; i < mapa.id.length; i += 1) {
-    seed = (seed * 31 + mapa.id.charCodeAt(i)) >>> 0;
-  }
-  const qtd = rngInteiro(seed, 28, 42);
-  seed = qtd.proximaSeed;
-  for (let i = 0; i < qtd.valor; i += 1) {
-    const p = cfg.props[i % cfg.props.length];
-    const rx = rngInteiro(seed, 24, largura - 24);
-    seed = rx.proximaSeed;
-    const ry = rngInteiro(seed, 24, altura - 24);
-    seed = ry.proximaSeed;
-    const r = proximoRng(seed);
-    seed = r.proximaSeed;
+  // Props baixos (h < 32) ancorados pela base no fundo
+  const layout = gerarLayoutPropsMapa(mapa, largura, altura);
+  for (const item of layout) {
+    const p = item.cfg;
+    if (p.h >= 32) continue;
     const imgProp = p.tileset ? carregarImagem(p.tileset) ?? imgNature : imgNature;
     ctx.drawImage(
       imgProp,
@@ -281,8 +358,8 @@ export function obterFundoMapaNinja(
       p.y,
       p.w,
       p.h,
-      Math.round(rx.valor - p.w / 2),
-      Math.round(ry.valor - p.h / 2),
+      Math.round(item.x - p.w / 2),
+      Math.round(item.y - p.h),
       p.w,
       p.h
     );
@@ -324,6 +401,20 @@ export function desenharMiniaturaMapaNinja(
   } else {
     octx.fillStyle = '#0d0b12';
     octx.fillRect(0, 0, off.width, off.height);
+  }
+
+  for (const alt of obterPropsAltosMapaNinja(mapa, off.width, off.height)) {
+    octx.drawImage(
+      alt.img,
+      alt.cfg.x,
+      alt.cfg.y,
+      alt.cfg.w,
+      alt.cfg.h,
+      Math.round(alt.x - alt.cfg.w / 2),
+      Math.round(alt.y - alt.cfg.h),
+      alt.cfg.w,
+      alt.cfg.h
+    );
   }
 
   let todosProntos = Boolean(fundo);
