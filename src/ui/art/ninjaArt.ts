@@ -206,10 +206,11 @@ export function obterFundoMapaNinja(
   // Preenche o chão com o tileset 16x16
   for (let y = 0; y < altura; y += 16) {
     for (let x = 0; x < largura; x += 16) {
+      const hash = ((x / 16) * 73856093) ^ ((y / 16) * 19349663);
       const usarDetalhe =
         cfg.tileDetalheX !== undefined &&
         cfg.tileDetalheY !== undefined &&
-        ((x / 16 + y / 16) % 7 === 0);
+        Math.abs(hash) % 13 === 0;
       ctx.drawImage(
         imgChao,
         usarDetalhe ? cfg.tileDetalheX! : cfg.tileChaoX,

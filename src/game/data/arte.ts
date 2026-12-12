@@ -217,7 +217,7 @@ export const ICONES_HUD_NINJA = {
   mapas: `${BASE_NINJA}/Items/Equipment/Shoes/Boots.png`,
   mercado: `${BASE_NINJA}/Items/Resource/BarGold.png`,
   social: `${BASE_NINJA}/Items/Potion/Heart.png`,
-  mais: `${BASE_NINJA}/Items/Other/Scroll.png`,
+  mais: `${BASE_NINJA}/Items/Equipment/Book/BookLight.png`,
   pocaoHp: `${BASE_NINJA}/Items/Potion/LifePot.png`,
   pocaoSp: `${BASE_NINJA}/Items/Potion/WaterPot.png`,
 };
