@@ -59,6 +59,25 @@ export function renderizarHabilidades(
 
   if (!ui.rascunho) {
     ui.rascunho = criarRascunhoHabilidades(personagem);
+  } else {
+    let gastosNoRascunho = 0;
+    for (const [id, nv] of Object.entries(ui.rascunho.niveis)) {
+      const real = personagem.habilidadesAprendidas[id] ?? 0;
+      if (nv < real) {
+        ui.rascunho.niveis[id] = real;
+      } else {
+        gastosNoRascunho += nv - real;
+      }
+    }
+    for (const [id, real] of Object.entries(personagem.habilidadesAprendidas)) {
+      if ((ui.rascunho.niveis[id] ?? 0) < real) {
+        ui.rascunho.niveis[id] = real;
+      }
+    }
+    ui.rascunho.pontosRestantes = Math.max(
+      0,
+      personagem.pontosHabilidadeLivres - gastosNoRascunho
+    );
   }
   const rascunho = ui.rascunho;
   const classeAtual = CATALOGO_CLASSES[personagem.classe];
