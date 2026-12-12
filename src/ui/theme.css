@@ -40,8 +40,9 @@ h1,
 h2,
 .topbar h1,
 .name-input {
-  font-family: 'Nunito', 'Nunito Sans', system-ui, sans-serif;
+  font-family: 'Cinzel', 'Nunito', serif;
   font-weight: 800;
+  letter-spacing: 0.02em;
 }
 
 .topbar,
@@ -58,6 +59,8 @@ h2,
 .map-canvas {
   border-width: 2px;
   border-radius: 4px;
+  border-color: #5a5248;
+  box-shadow: inset 0 1px 0 rgba(184, 145, 58, 0.25), 0 2px 8px rgba(13, 11, 18, 0.55);
 }
 
 .btn {
@@ -187,7 +190,7 @@ h2,
 }
 
 .skill-col-title {
-  font-family: 'Nunito', 'Nunito Sans', system-ui, sans-serif;
+  font-family: 'Cinzel', 'Nunito', serif;
   font-weight: 800;
   font-size: 0.95rem;
   color: var(--destaque);

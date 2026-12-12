@@ -1,0 +1,292 @@
+{
+  "versao": 2,
+  "tamanho": 256,
+  "velocidadeRefPx": 96,
+  "ossos": [
+    {
+      "nome": "perna-esq",
+      "pai": "corpo",
+      "pivo": [
+        108,
+        178
+      ],
+      "ordem": 1,
+      "arquivo": "perna-esq.svg"
+    },
+    {
+      "nome": "perna-dir",
+      "pai": "corpo",
+      "pivo": [
+        148,
+        178
+      ],
+      "ordem": 2,
+      "arquivo": "perna-dir.svg"
+    },
+    {
+      "nome": "braco-esq",
+      "pai": "corpo",
+      "pivo": [
+        84,
+        114
+      ],
+      "ordem": 3,
+      "arquivo": "braco-esq.svg"
+    },
+    {
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        128,
+        152
+      ],
+      "ordem": 4,
+      "arquivo": "corpo.svg"
+    },
+    {
+      "nome": "cabeca",
+      "pai": "corpo",
+      "pivo": [
+        128,
+        96
+      ],
+      "ordem": 5,
+      "arquivo": "cabeca.svg"
+    },
+    {
+      "nome": "braco-dir",
+      "pai": "corpo",
+      "pivo": [
+        172,
+        114
+      ],
+      "ordem": 6,
+      "arquivo": "braco-dir.svg"
+    },
+    {
+      "nome": "nucleo",
+      "pai": "corpo",
+      "pivo": [
+        128,
+        136
+      ],
+      "ordem": 7,
+      "arquivo": "nucleo.svg",
+      "aditivo": true
+    }
+  ],
+  "clipes": {
+    "parado": {
+      "duracao": 1.8,
+      "loop": true,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.5,
+            "dy": 3
+          },
+          {
+            "t": 1,
+            "dy": 0
+          }
+        ],
+        "nucleo": [
+          {
+            "t": 0,
+            "sx": 0.9,
+            "sy": 0.9
+          },
+          {
+            "t": 0.5,
+            "sx": 1.15,
+            "sy": 1.15
+          },
+          {
+            "t": 1,
+            "sx": 0.9,
+            "sy": 0.9
+          }
+        ]
+      }
+    },
+    "andar": {
+      "duracao": 0.65,
+      "loop": true,
+      "passos": [
+        0.25,
+        0.75
+      ],
+      "ossos": {
+        "perna-esq": [
+          {
+            "t": 0,
+            "r": 18
+          },
+          {
+            "t": 0.5,
+            "r": -18
+          },
+          {
+            "t": 1,
+            "r": 18
+          }
+        ],
+        "perna-dir": [
+          {
+            "t": 0,
+            "r": -18
+          },
+          {
+            "t": 0.5,
+            "r": 18
+          },
+          {
+            "t": 1,
+            "r": -18
+          }
+        ],
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.5,
+            "dy": -5
+          },
+          {
+            "t": 1,
+            "dy": 0
+          }
+        ]
+      }
+    },
+    "atacar": {
+      "duracao": 0.58,
+      "loop": false,
+      "rastroArma": [
+        0.35,
+        0.78
+      ],
+      "ossos": {
+        "braco-dir": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.35,
+            "r": -120
+          },
+          {
+            "t": 0.65,
+            "r": 65
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ],
+        "corpo": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.35,
+            "r": -12
+          },
+          {
+            "t": 0.65,
+            "r": 16
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ]
+      }
+    },
+    "dano": {
+      "duracao": 0.25,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dx": 0
+          },
+          {
+            "t": 0.4,
+            "dx": -8
+          },
+          {
+            "t": 1,
+            "dx": 0
+          }
+        ]
+      }
+    },
+    "morrer": {
+      "duracao": 0.3,
+      "loop": false,
+      "ossos": {
+        "cabeca": [
+          {
+            "t": 0,
+            "dy": 0,
+            "r": 0
+          },
+          {
+            "t": 1,
+            "dy": 82,
+            "dx": 24,
+            "r": 65,
+            "easing": "easeIn"
+          }
+        ],
+        "braco-esq": [
+          {
+            "t": 0,
+            "dy": 0,
+            "r": 0
+          },
+          {
+            "t": 1,
+            "dy": 68,
+            "dx": -26,
+            "r": -70
+          }
+        ],
+        "braco-dir": [
+          {
+            "t": 0,
+            "dy": 0,
+            "r": 0
+          },
+          {
+            "t": 1,
+            "dy": 72,
+            "dx": 28,
+            "r": 75
+          }
+        ],
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 1,
+            "dy": 38,
+            "sy": 0.65
+          }
+        ]
+      }
+    }
+  }
+}

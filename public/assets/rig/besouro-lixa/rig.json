@@ -1,0 +1,172 @@
+{
+  "versao": 2,
+  "tamanho": 256,
+  "velocidadeRefPx": 96,
+  "ossos": [
+    {
+      "nome": "pernas",
+      "pai": "corpo",
+      "pivo": [
+        128,
+        198
+      ],
+      "ordem": 1,
+      "arquivo": "pernas.svg"
+    },
+    {
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        128,
+        192
+      ],
+      "ordem": 2,
+      "arquivo": "corpo.svg"
+    },
+    {
+      "nome": "cabeca",
+      "pai": "corpo",
+      "pivo": [
+        164,
+        180
+      ],
+      "ordem": 3,
+      "arquivo": "cabeca.svg"
+    }
+  ],
+  "clipes": {
+    "parado": {
+      "duracao": 1.5,
+      "loop": true,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.5,
+            "dy": 2
+          },
+          {
+            "t": 1,
+            "dy": 0
+          }
+        ]
+      }
+    },
+    "andar": {
+      "duracao": 0.36,
+      "loop": true,
+      "passos": [
+        0.25,
+        0.75
+      ],
+      "ossos": {
+        "pernas": [
+          {
+            "t": 0,
+            "r": -10
+          },
+          {
+            "t": 0.5,
+            "r": 10
+          },
+          {
+            "t": 1,
+            "r": -10
+          }
+        ],
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.5,
+            "dy": -3
+          },
+          {
+            "t": 1,
+            "dy": 0
+          }
+        ]
+      }
+    },
+    "atacar": {
+      "duracao": 0.42,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dx": 0
+          },
+          {
+            "t": 0.3,
+            "dx": -12
+          },
+          {
+            "t": 0.55,
+            "dx": 22
+          },
+          {
+            "t": 1,
+            "dx": 0
+          }
+        ],
+        "cabeca": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.55,
+            "r": -18
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ]
+      }
+    },
+    "dano": {
+      "duracao": 0.24,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dx": 0
+          },
+          {
+            "t": 0.4,
+            "dx": -12
+          },
+          {
+            "t": 1,
+            "dx": 0
+          }
+        ]
+      }
+    },
+    "morrer": {
+      "duracao": 0.3,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "sy": 1
+          },
+          {
+            "t": 1,
+            "sy": -0.9,
+            "dy": 18
+          }
+        ]
+      }
+    }
+  }
+}

@@ -53,6 +53,15 @@ interface ParticulaPoeira {
   inicioMs: number;
 }
 
+interface ParticulaClima {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  fase: number;
+  tam: number;
+}
+
 interface EntidadeOrdenavel {
   y: number;
   desenhar: () => void;
@@ -79,6 +88,17 @@ export class RenderizadorMapa60fps {
   >();
   private readonly lootsVoando: LootVoando[] = [];
   private readonly poeiras: ParticulaPoeira[] = [];
+  private readonly particulasClima: ParticulaClima[] = Array.from(
+    { length: 24 },
+    (_, i) => ({
+      x: (i * 43) % MUNDO_VIEW_W,
+      y: (i * 29) % MUNDO_VIEW_H,
+      vx: ((i % 5) - 2) * 0.08,
+      vy: -0.06 - (i % 4) * 0.04,
+      fase: i * 0.7,
+      tam: 1.4 + (i % 3) * 0.6,
+    })
+  );
   private readonly monstrosVivosAntes = new Set<number>();
   private readonly spawnFadeInicioMs = new Map<number, number>();
 
@@ -736,7 +756,104 @@ export class RenderizadorMapa60fps {
       ent.desenhar();
     }
 
+    // Clima do mapa: multiply + 2 camadas de névoa em parallax + luz radial + partículas + vinheta
+    this.desenharClimaMapa(
+      ctx,
+      estado.mapaAtualId,
+      camRenderX,
+      camRenderY,
+      jx,
+      jy - 14,
+      agoraMs
+    );
+
     this.poolDano.atualizarEDesenhar(ctx, camRenderX, camRenderY, agoraMs);
+    ctx.restore();
+  }
+
+  private desenharClimaMapa(
+    ctx: CanvasRenderingContext2D,
+    mapaId: string,
+    camX: number,
+    camY: number,
+    luzX: number,
+    luzY: number,
+    agoraMs: number
+  ): void {
+    // 1) Multiply para escurecer a atmosfera
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle =
+      mapaId === 'ruinas-de-solis'
+        ? 'rgba(32, 22, 28, 0.28)'
+        : mapaId === 'bosque-nebuloso'
+          ? 'rgba(20, 22, 36, 0.3)'
+          : 'rgba(24, 28, 26, 0.22)';
+    ctx.fillRect(0, 0, MUNDO_VIEW_W, MUNDO_VIEW_H);
+    ctx.restore();
+
+    // 2) Duas camadas de névoa em parallax
+    ctx.save();
+    for (let camada = 0; camada < 2; camada += 1) {
+      const fatorParallax = camada === 0 ? 0.3 : 0.6;
+      const deslX = (camX * fatorParallax + agoraMs * (0.008 + camada * 0.005)) % MUNDO_VIEW_W;
+      const deslY = (camY * fatorParallax * 0.5) % MUNDO_VIEW_H;
+      ctx.fillStyle =
+        camada === 0 ? 'rgba(107, 111, 138, 0.09)' : 'rgba(107, 111, 138, 0.12)';
+      for (let i = -1; i <= 2; i += 1) {
+        const nx = i * 240 - deslX;
+        const ny = (camada === 0 ? 70 : 175) - deslY * 0.2;
+        ctx.beginPath();
+        ctx.ellipse(nx + 120, ny, 160, 44, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 3) Luz radial suave em volta do personagem + partículas ambientais em modo lighter
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gradLuz = ctx.createRadialGradient(luzX, luzY, 6, luzX, luzY, 96);
+    gradLuz.addColorStop(0, 'rgba(255, 198, 120, 0.22)');
+    gradLuz.addColorStop(0.5, 'rgba(123, 92, 255, 0.08)');
+    gradLuz.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = gradLuz;
+    ctx.beginPath();
+    ctx.arc(luzX, luzY, 96, 0, Math.PI * 2);
+    ctx.fill();
+
+    const corParticula =
+      mapaId === 'ruinas-de-solis'
+        ? '#ff7a2e'
+        : mapaId === 'bosque-nebuloso'
+          ? '#7b5cff'
+          : '#a6e28a';
+    ctx.fillStyle = corParticula;
+    for (const p of this.particulasClima) {
+      p.x = (p.x + p.vx + MUNDO_VIEW_W) % MUNDO_VIEW_W;
+      p.y = (p.y + p.vy + MUNDO_VIEW_H) % MUNDO_VIEW_H;
+      const pulso = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(agoraMs * 0.004 + p.fase));
+      ctx.globalAlpha = pulso;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.tam, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 4) Vinheta nas bordas
+    ctx.save();
+    const vinheta = ctx.createRadialGradient(
+      MUNDO_VIEW_W / 2,
+      MUNDO_VIEW_H / 2,
+      MUNDO_VIEW_H * 0.35,
+      MUNDO_VIEW_W / 2,
+      MUNDO_VIEW_H / 2,
+      MUNDO_VIEW_W * 0.65
+    );
+    vinheta.addColorStop(0, 'rgba(13, 11, 18, 0)');
+    vinheta.addColorStop(1, 'rgba(13, 11, 18, 0.62)');
+    ctx.fillStyle = vinheta;
+    ctx.fillRect(0, 0, MUNDO_VIEW_W, MUNDO_VIEW_H);
     ctx.restore();
   }
 }

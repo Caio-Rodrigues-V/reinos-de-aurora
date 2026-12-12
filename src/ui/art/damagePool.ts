@@ -95,9 +95,13 @@ export class PoolNumerosDano {
       ctx.strokeStyle = '#1a1426';
       ctx.lineWidth = 3;
       ctx.lineJoin = 'round';
+      ctx.shadowBlur = 0;
       ctx.strokeText(item.texto, Math.round(px), Math.round(py));
+      ctx.shadowColor = item.cor;
+      ctx.shadowBlur = 8;
       ctx.fillStyle = item.cor;
       ctx.fillText(item.texto, Math.round(px), Math.round(py));
+      ctx.shadowBlur = 0;
     }
 
     ctx.restore();

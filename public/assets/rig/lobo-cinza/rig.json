@@ -1,0 +1,239 @@
+{
+  "versao": 2,
+  "tamanho": 256,
+  "velocidadeRefPx": 96,
+  "ossos": [
+    {
+      "nome": "cauda",
+      "pai": "corpo",
+      "pivo": [
+        84,
+        158
+      ],
+      "ordem": 1,
+      "arquivo": "cauda.svg"
+    },
+    {
+      "nome": "perna-esq",
+      "pai": "corpo",
+      "pivo": [
+        94,
+        180
+      ],
+      "ordem": 2,
+      "arquivo": "perna-esq.svg"
+    },
+    {
+      "nome": "perna-dir",
+      "pai": "corpo",
+      "pivo": [
+        152,
+        180
+      ],
+      "ordem": 3,
+      "arquivo": "perna-dir.svg"
+    },
+    {
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        124,
+        172
+      ],
+      "ordem": 4,
+      "arquivo": "corpo.svg"
+    },
+    {
+      "nome": "cabeca",
+      "pai": "corpo",
+      "pivo": [
+        164,
+        150
+      ],
+      "ordem": 5,
+      "arquivo": "cabeca.svg"
+    },
+    {
+      "nome": "olho",
+      "pai": "cabeca",
+      "pivo": [
+        178,
+        140
+      ],
+      "ordem": 6,
+      "arquivo": "olho.svg",
+      "aditivo": true
+    }
+  ],
+  "clipes": {
+    "parado": {
+      "duracao": 1.4,
+      "loop": true,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.5,
+            "dy": 2
+          },
+          {
+            "t": 1,
+            "dy": 0
+          }
+        ],
+        "cauda": [
+          {
+            "t": 0,
+            "r": -6
+          },
+          {
+            "t": 0.5,
+            "r": 8
+          },
+          {
+            "t": 1,
+            "r": -6
+          }
+        ]
+      }
+    },
+    "andar": {
+      "duracao": 0.4,
+      "loop": true,
+      "passos": [
+        0.25,
+        0.75
+      ],
+      "ossos": {
+        "perna-esq": [
+          {
+            "t": 0,
+            "r": 28
+          },
+          {
+            "t": 0.5,
+            "r": -28
+          },
+          {
+            "t": 1,
+            "r": 28
+          }
+        ],
+        "perna-dir": [
+          {
+            "t": 0,
+            "r": -28
+          },
+          {
+            "t": 0.5,
+            "r": 28
+          },
+          {
+            "t": 1,
+            "r": -28
+          }
+        ],
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.5,
+            "dy": -5
+          },
+          {
+            "t": 1,
+            "dy": 0
+          }
+        ]
+      }
+    },
+    "atacar": {
+      "duracao": 0.4,
+      "loop": false,
+      "rastroArma": [
+        0.3,
+        0.7
+      ],
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dx": 0
+          },
+          {
+            "t": 0.25,
+            "dx": -14,
+            "r": -10
+          },
+          {
+            "t": 0.55,
+            "dx": 24,
+            "r": 12
+          },
+          {
+            "t": 1,
+            "dx": 0,
+            "r": 0
+          }
+        ],
+        "cabeca": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.55,
+            "r": 18
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ]
+      }
+    },
+    "dano": {
+      "duracao": 0.24,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.4,
+            "r": -14
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ]
+      }
+    },
+    "morrer": {
+      "duracao": 0.3,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "r": 0,
+            "dy": 0
+          },
+          {
+            "t": 1,
+            "r": -75,
+            "dy": 30
+          }
+        ]
+      }
+    }
+  }
+}

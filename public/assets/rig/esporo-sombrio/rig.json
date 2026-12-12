@@ -1,0 +1,158 @@
+{
+  "versao": 2,
+  "tamanho": 256,
+  "velocidadeRefPx": 96,
+  "ossos": [
+    {
+      "nome": "corpo",
+      "pai": null,
+      "pivo": [
+        128,
+        198
+      ],
+      "ordem": 1,
+      "arquivo": "corpo.svg"
+    },
+    {
+      "nome": "esporos",
+      "pai": "corpo",
+      "pivo": [
+        128,
+        152
+      ],
+      "ordem": 2,
+      "arquivo": "esporos.svg",
+      "aditivo": true
+    }
+  ],
+  "clipes": {
+    "parado": {
+      "duracao": 1.2,
+      "loop": true,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "sx": 1,
+            "sy": 1
+          },
+          {
+            "t": 0.5,
+            "sx": 1.1,
+            "sy": 0.9
+          },
+          {
+            "t": 1,
+            "sx": 1,
+            "sy": 1
+          }
+        ],
+        "esporos": [
+          {
+            "t": 0,
+            "sx": 0.9,
+            "sy": 0.9
+          },
+          {
+            "t": 0.5,
+            "sx": 1.2,
+            "sy": 1.2
+          },
+          {
+            "t": 1,
+            "sx": 0.9,
+            "sy": 0.9
+          }
+        ]
+      }
+    },
+    "andar": {
+      "duracao": 0.5,
+      "loop": true,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.5,
+            "dy": -12
+          },
+          {
+            "t": 1,
+            "dy": 0
+          }
+        ]
+      }
+    },
+    "atacar": {
+      "duracao": 0.44,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "sx": 1
+          },
+          {
+            "t": 0.3,
+            "sx": 0.85,
+            "sy": 1.15
+          },
+          {
+            "t": 0.6,
+            "sx": 1.25,
+            "sy": 0.85
+          },
+          {
+            "t": 1,
+            "sx": 1,
+            "sy": 1
+          }
+        ]
+      }
+    },
+    "dano": {
+      "duracao": 0.24,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "sx": 1
+          },
+          {
+            "t": 0.4,
+            "sx": 1.2,
+            "sy": 0.78
+          },
+          {
+            "t": 1,
+            "sx": 1,
+            "sy": 1
+          }
+        ]
+      }
+    },
+    "morrer": {
+      "duracao": 0.3,
+      "loop": false,
+      "ossos": {
+        "corpo": [
+          {
+            "t": 0,
+            "sx": 1,
+            "sy": 1
+          },
+          {
+            "t": 1,
+            "sx": 1.6,
+            "sy": 0.15,
+            "dy": 24
+          }
+        ]
+      }
+    }
+  }
+}
