@@ -8,7 +8,7 @@
       "pai": "tronco",
       "pivo": [
         128,
-        110
+        108
       ],
       "ordem": 1,
       "arquivo": "capa.svg",
@@ -19,7 +19,7 @@
       "pai": "cabeca",
       "pivo": [
         128,
-        66
+        56
       ],
       "ordem": 2,
       "arquivo": "cabelo.svg",
@@ -29,7 +29,7 @@
       "nome": "coxa-esq",
       "pai": "quadril",
       "pivo": [
-        115,
+        116,
         162
       ],
       "ordem": 3,
@@ -39,7 +39,7 @@
       "nome": "canela-esq",
       "pai": "coxa-esq",
       "pivo": [
-        115,
+        116,
         194
       ],
       "ordem": 4,
@@ -69,7 +69,7 @@
       "nome": "coxa-dir",
       "pai": "quadril",
       "pivo": [
-        141,
+        140,
         162
       ],
       "ordem": 7,
@@ -79,7 +79,7 @@
       "nome": "canela-dir",
       "pai": "coxa-dir",
       "pivo": [
-        141,
+        140,
         194
       ],
       "ordem": 8,
@@ -110,7 +110,7 @@
       "pai": "tronco",
       "pivo": [
         128,
-        102
+        96
       ],
       "ordem": 11,
       "arquivo": "cabeca.svg"
@@ -144,6 +144,17 @@
       ],
       "ordem": 14,
       "arquivo": "mao-arma.svg"
+    },
+    {
+      "nome": "brilho",
+      "pai": "tronco",
+      "pivo": [
+        128,
+        110
+      ],
+      "ordem": 15,
+      "arquivo": "brilho.svg",
+      "aditivo": true
     }
   ],
   "clipes": {
@@ -161,9 +172,9 @@
           },
           {
             "t": 0.5,
-            "dy": 2.5,
+            "dy": 2,
             "sx": 1.02,
-            "sy": 0.97,
+            "sy": 0.98,
             "easing": "easeInOut"
           },
           {
@@ -183,8 +194,8 @@
           },
           {
             "t": 0.5,
-            "dy": 2,
-            "r": 1.5,
+            "dy": 1.8,
+            "r": 1.2,
             "easing": "easeInOut"
           },
           {
@@ -197,17 +208,17 @@
         "braco-esq": [
           {
             "t": 0,
-            "r": 3,
+            "r": 4,
             "easing": "easeInOut"
           },
           {
             "t": 0.5,
-            "r": -3,
+            "r": -2,
             "easing": "easeInOut"
           },
           {
             "t": 1,
-            "r": 3,
+            "r": 4,
             "easing": "easeInOut"
           }
         ],
@@ -219,7 +230,7 @@
           },
           {
             "t": 0.5,
-            "r": 2,
+            "r": 3,
             "easing": "easeInOut"
           },
           {
@@ -231,7 +242,7 @@
       }
     },
     "andar": {
-      "duracao": 0.52,
+      "duracao": 0.5,
       "loop": true,
       "passos": [
         0.25,
@@ -241,8 +252,7 @@
         "quadril": [
           {
             "t": 0,
-            "dy": 0,
-            "easing": "easeInOut"
+            "dy": 0
           },
           {
             "t": 0.25,
@@ -268,15 +278,15 @@
         "tronco": [
           {
             "t": 0,
-            "r": 4
+            "r": 5
           },
           {
             "t": 0.5,
-            "r": 7
+            "r": 8
           },
           {
             "t": 1,
-            "r": 4
+            "r": 5
           }
         ],
         "coxa-esq": [
@@ -303,15 +313,11 @@
           },
           {
             "t": 0.25,
-            "r": -36
+            "r": -34
           },
           {
             "t": 0.5,
             "r": -6
-          },
-          {
-            "t": 0.75,
-            "r": -18
           },
           {
             "t": 1,
@@ -341,16 +347,8 @@
             "r": -6
           },
           {
-            "t": 0.25,
-            "r": -18
-          },
-          {
-            "t": 0.5,
-            "r": -10
-          },
-          {
             "t": 0.75,
-            "r": -36
+            "r": -34
           },
           {
             "t": 1,
@@ -394,42 +392,35 @@
       }
     },
     "atacar": {
-      "duracao": 0.48,
+      "duracao": 0.54,
       "loop": false,
       "rastroArma": [
-        0.3,
-        0.72
+        0.35,
+        0.75
       ],
       "ossos": {
         "tronco": [
           {
             "t": 0,
             "r": 0,
-            "dx": 0
+            "dy": 0
           },
           {
-            "t": 0.28,
-            "r": -14,
-            "dx": -8,
+            "t": 0.35,
+            "r": -10,
+            "dy": -5,
             "easing": "easeOut"
           },
           {
-            "t": 0.52,
-            "r": 18,
-            "dx": 12,
+            "t": 0.65,
+            "r": 12,
+            "dy": 2,
             "easing": "easeIn"
-          },
-          {
-            "t": 0.78,
-            "r": 22,
-            "dx": 14,
-            "easing": "easeOut"
           },
           {
             "t": 1,
             "r": 0,
-            "dx": 0,
-            "easing": "easeInOut"
+            "dy": 0
           }
         ],
         "braco-dir": [
@@ -438,52 +429,14 @@
             "r": 0
           },
           {
-            "t": 0.28,
-            "r": -95,
+            "t": 0.35,
+            "r": -105,
             "easing": "easeOut"
           },
           {
-            "t": 0.52,
-            "r": 70,
+            "t": 0.65,
+            "r": -45,
             "easing": "easeIn"
-          },
-          {
-            "t": 0.78,
-            "r": 85,
-            "easing": "easeOut"
-          },
-          {
-            "t": 1,
-            "r": 0,
-            "easing": "easeInOut"
-          }
-        ],
-        "antebraco-dir": [
-          {
-            "t": 0,
-            "r": 0
-          },
-          {
-            "t": 0.28,
-            "r": -28
-          },
-          {
-            "t": 0.52,
-            "r": 22
-          },
-          {
-            "t": 1,
-            "r": 0
-          }
-        ],
-        "mao-arma": [
-          {
-            "t": 0,
-            "r": 0
-          },
-          {
-            "t": 0.52,
-            "r": 30
           },
           {
             "t": 1,
@@ -493,18 +446,19 @@
       }
     },
     "conjurar": {
-      "duracao": 0.65,
+      "duracao": 0.6,
       "loop": false,
       "ossos": {
         "tronco": [
           {
             "t": 0,
-            "dy": 0
+            "dy": 0,
+            "r": 0
           },
           {
             "t": 0.35,
-            "dy": -6,
-            "r": -6,
+            "dy": -5,
+            "r": -8,
             "easing": "easeOut"
           },
           {
@@ -526,7 +480,7 @@
           },
           {
             "t": 0.4,
-            "r": -115,
+            "r": -118,
             "easing": "easeOut"
           },
           {
@@ -542,7 +496,7 @@
           },
           {
             "t": 0.4,
-            "r": 75,
+            "r": 78,
             "easing": "easeOut"
           },
           {
@@ -604,8 +558,8 @@
           },
           {
             "t": 1,
-            "dy": 42,
-            "r": -78,
+            "dy": 44,
+            "r": -82,
             "easing": "easeIn"
           }
         ],
@@ -616,7 +570,7 @@
           },
           {
             "t": 1,
-            "r": -18
+            "r": -16
           }
         ]
       }
