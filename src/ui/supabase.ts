@@ -693,3 +693,51 @@ export async function entrarClaNuvem(
   if (error) return { sucesso: false, mensagem: error.message };
   return { sucesso: true, mensagem: `Entrou no clã ${guild.nome}!` };
 }
+
+export async function criarCheckoutVip(): Promise<{
+  sucesso: boolean;
+  checkoutUrl: string | null;
+  mensagem: string;
+}> {
+  const sb = obterSupabase();
+  if (!sb) {
+    return {
+      sucesso: false,
+      checkoutUrl: null,
+      mensagem: 'Configure o Supabase e faça login na aba Conta para assinar.',
+    };
+  }
+  const { data, error } = await sb.functions.invoke('mp-checkout', {
+    body: {},
+  });
+  if (error || !data) {
+    return {
+      sucesso: false,
+      checkoutUrl: null,
+      mensagem: error?.message ?? 'Erro ao iniciar pagamento no Mercado Pago.',
+    };
+  }
+  const res = data as {
+    sucesso?: boolean;
+    checkoutUrl?: string;
+    mensagem?: string;
+  };
+  return {
+    sucesso: Boolean(res.sucesso && res.checkoutUrl),
+    checkoutUrl: res.checkoutUrl ?? null,
+    mensagem: res.mensagem ?? 'Checkout criado!',
+  };
+}
+
+export async function consultarVipServidor(): Promise<number | null> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) return null;
+  const { data } = await sb
+    .from('vip_subscriptions')
+    .select('expires_at')
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (!data?.expires_at) return null;
+  return new Date(String(data.expires_at)).getTime();
+}

@@ -89,7 +89,8 @@ export function simularProgressoAte(save: SaveJogo, agoraMs: number): void {
       save.configBot,
       save.analise,
       inicio + i * DURACAO_TICK_MS,
-      save.diarioAbates
+      save.diarioAbates,
+      save.isVip
     );
   }
 

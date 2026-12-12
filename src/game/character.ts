@@ -60,6 +60,7 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
       { id: 1, atributos: null, salvoEm: null },
       { id: 2, atributos: null, salvoEm: null },
       { id: 3, atributos: null, salvoEm: null },
+      { id: 4, atributos: null, salvoEm: null },
     ],
     mochila: [],
     equipamentos: criarEquipamentosVazios(),
@@ -270,9 +271,17 @@ export function resetarAtributos(personagem: Personagem): ResultadoAcao {
 
 export function salvarSlotDistribuicao(
   personagem: Personagem,
-  slotId: 1 | 2 | 3
+  slotId: 1 | 2 | 3 | 4,
+  isVip = false
 ): ResultadoAcao {
-  const slot = personagem.slotsDistribuicao.find((s) => s.id === slotId);
+  if (slotId === 4 && !isVip) {
+    return { sucesso: false, mensagem: 'Slot 4 é exclusivo VIP.' };
+  }
+  let slot = personagem.slotsDistribuicao.find((s) => s.id === slotId);
+  if (!slot && slotId === 4) {
+    slot = { id: 4, atributos: null, salvoEm: null };
+    personagem.slotsDistribuicao.push(slot);
+  }
   if (!slot) {
     return { sucesso: false, mensagem: 'Slot inválido.' };
   }
@@ -291,8 +300,12 @@ export function salvarSlotDistribuicao(
 
 export function aplicarSlotDistribuicao(
   personagem: Personagem,
-  slotId: 1 | 2 | 3
+  slotId: 1 | 2 | 3 | 4,
+  isVip = false
 ): ResultadoAcao {
+  if (slotId === 4 && !isVip) {
+    return { sucesso: false, mensagem: 'Slot 4 é exclusivo VIP.' };
+  }
   const slot = personagem.slotsDistribuicao.find((s) => s.id === slotId);
   if (!slot || !slot.atributos) {
     return { sucesso: false, mensagem: `Slot ${slotId} está vazio.` };

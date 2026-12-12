@@ -8,14 +8,16 @@ import {
 import {
   calcularPesoAtual,
   calcularPesoMaximo,
+  depositarNoArmazem,
   desequiparSlot,
   equiparItem,
   filtrarEOrdenarItens,
+  retirarDoArmazem,
   usarConsumivel,
   venderItemMochila,
   type OrdenacaoMochila,
 } from '../game/inventory';
-import type { Personagem } from '../game/types';
+import type { ItemNaMochila, Personagem } from '../game/types';
 
 export interface EstadoMochilaUi {
   categoria: 'todos' | CategoriaItem;
@@ -50,7 +52,9 @@ export function renderizarMochila(
   container: HTMLElement,
   personagem: Personagem,
   ui: EstadoMochilaUi,
-  aoAtualizar: () => void
+  aoAtualizar: () => void,
+  armazem: ItemNaMochila[] = [],
+  isVip = false
 ): void {
   container.innerHTML = '';
 
@@ -260,6 +264,20 @@ export function renderizarMochila(
       });
       btns.appendChild(btnVender);
 
+      if (isVip) {
+        const btnGuardar = document.createElement('button');
+        btnGuardar.type = 'button';
+        btnGuardar.className = 'btn';
+        btnGuardar.textContent = 'Guardar';
+        btnGuardar.addEventListener('click', () => {
+          const res = depositarNoArmazem(personagem, armazem, item.uid, isVip);
+          ui.mensagem = res.mensagem;
+          ui.erro = !res.sucesso;
+          aoAtualizar();
+        });
+        btns.appendChild(btnGuardar);
+      }
+
       row.append(meta, btns);
       bagList.appendChild(row);
     }
@@ -271,6 +289,49 @@ export function renderizarMochila(
   feedback.className = ui.erro ? 'feedback error' : 'feedback';
   feedback.textContent = ui.mensagem;
   bagPanel.appendChild(feedback);
+
+  // Armazém Remoto (VIP)
+  const storageBox = document.createElement('div');
+  storageBox.className = 'panel';
+  storageBox.innerHTML = `<div class="panel-header"><h2>Armazém Remoto ${
+    isVip ? '(VIP Ativo)' : '(Exclusivo VIP)'
+  }</h2></div>`;
+
+  if (!isVip) {
+    const h = document.createElement('div');
+    h.className = 'bot-hint';
+    h.textContent = 'Assine o VIP na aba VIP para guardar e retirar itens de qualquer lugar.';
+    storageBox.appendChild(h);
+  } else if (armazem.length === 0) {
+    const h = document.createElement('div');
+    h.className = 'bot-hint';
+    h.textContent = 'Armazém vazio.';
+    storageBox.appendChild(h);
+  } else {
+    const stList = document.createElement('div');
+    stList.className = 'slots-list';
+    for (const st of armazem) {
+      const r = document.createElement('div');
+      r.className = 'slot-row';
+      r.innerHTML = `<div class="slot-meta"><strong>${st.nome}${
+        st.quantidade > 1 ? ` x${st.quantidade}` : ''
+      }</strong><span>${ROTULOS_RARIDADE[st.raridade]}</span></div>`;
+      const btnRet = document.createElement('button');
+      btnRet.type = 'button';
+      btnRet.className = 'btn';
+      btnRet.textContent = 'Retirar';
+      btnRet.addEventListener('click', () => {
+        const res = retirarDoArmazem(personagem, armazem, st.uid, isVip);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+      r.appendChild(btnRet);
+      stList.appendChild(r);
+    }
+    storageBox.appendChild(stList);
+  }
+  bagPanel.appendChild(storageBox);
 
   grid.appendChild(bagPanel);
   container.appendChild(grid);

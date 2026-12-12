@@ -601,7 +601,8 @@ export function processarTickCombate(
   configBot: ConfiguracaoBot,
   analise?: EstadoAnalise,
   agoraMs = Date.now(),
-  diarioAbates?: Record<string, number>
+  diarioAbates?: Record<string, number>,
+  isVip = false
 ): void {
   estado.tickAtual += 1;
   estado.eventosVisuais = (estado.eventosVisuais ?? [])
@@ -939,10 +940,12 @@ export function processarTickCombate(
 
     const mult = alvo.isElite ? 3 : 1;
     const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
+    const bonusVipXp = isVip ? 30 : 0;
     const multAlmas =
       1 +
       (bonusXpAlmasPercent(personagem.almasEstelares ?? 0) +
-        bonusDiario.bonusXpPercent) /
+        bonusDiario.bonusXpPercent +
+        bonusVipXp) /
         100;
     const xpBaseGanho = Math.floor(alvo.definicao.xpBase * mult * multAlmas);
     const xpClasseGanho = Math.floor(alvo.definicao.xpClasse * mult * multAlmas);
@@ -972,8 +975,9 @@ export function processarTickCombate(
       estado.monstrosComunsMortos += 1;
     }
 
+    const multDropVip = isVip ? 1.2 : 1;
     for (const drop of alvo.definicao.tabelaDrops) {
-      const chance = Math.min(100, drop.chancePercent * mult);
+      const chance = Math.min(100, drop.chancePercent * mult * multDropVip);
       const rDrop = proximoRng(estado.seed);
       estado.seed = rDrop.proximaSeed;
       if (rDrop.valor * 100 < chance) {

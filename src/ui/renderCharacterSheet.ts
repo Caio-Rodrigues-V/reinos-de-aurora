@@ -43,7 +43,8 @@ export function renderizarConteudoFicha(
   container: HTMLElement,
   personagem: Personagem,
   estado: EstadoFichaUi,
-  aoAtualizar: () => void
+  aoAtualizar: () => void,
+  isVip = false
 ): void {
   const stats = calcularEstatisticas(personagem);
   container.innerHTML = '';
@@ -221,23 +222,31 @@ export function renderizarConteudoFicha(
   slotsPanel.className = 'panel';
   slotsPanel.innerHTML = `
     <div class="panel-header">
-      <h2>Slots de Distribuição (3)</h2>
+      <h2>Slots de Distribuição (${isVip ? '4 — Bônus VIP' : '3 + 1 VIP'})</h2>
     </div>
   `;
 
   const slotsList = document.createElement('div');
   slotsList.className = 'slots-list';
 
-  for (const slot of personagem.slotsDistribuicao) {
+  const slotsLista = [...personagem.slotsDistribuicao];
+  if (!slotsLista.some((s) => s.id === 4)) {
+    slotsLista.push({ id: 4, atributos: null, salvoEm: null });
+  }
+
+  for (const slot of slotsLista) {
+    const bloqueadoVip = slot.id === 4 && !isVip;
     const row = document.createElement('div');
     row.className = 'slot-row';
 
     const meta = document.createElement('div');
     meta.className = 'slot-meta';
-    const resumo = slot.atributos
-      ? `FOR ${slot.atributos.forca} · AGI ${slot.atributos.agilidade} · VIT ${slot.atributos.vitalidade} · INT ${slot.atributos.inteligencia} · DES ${slot.atributos.destreza} · SOR ${slot.atributos.sorte}`
-      : 'Vazio';
-    meta.innerHTML = `<strong>Slot ${slot.id}${
+    const resumo = bloqueadoVip
+      ? 'Exclusivo VIP'
+      : slot.atributos
+        ? `FOR ${slot.atributos.forca} · AGI ${slot.atributos.agilidade} · VIT ${slot.atributos.vitalidade} · INT ${slot.atributos.inteligencia} · DES ${slot.atributos.destreza} · SOR ${slot.atributos.sorte}`
+        : 'Vazio';
+    meta.innerHTML = `<strong>Slot ${slot.id}${slot.id === 4 ? ' [VIP]' : ''}${
       slot.salvoEm ? ` (${slot.salvoEm})` : ''
     }</strong><span>${resumo}</span>`;
 
@@ -248,8 +257,9 @@ export function renderizarConteudoFicha(
     btnSalvar.type = 'button';
     btnSalvar.className = 'btn';
     btnSalvar.textContent = 'Salvar';
+    btnSalvar.disabled = bloqueadoVip;
     btnSalvar.addEventListener('click', () => {
-      const res = salvarSlotDistribuicao(personagem, slot.id);
+      const res = salvarSlotDistribuicao(personagem, slot.id, isVip);
       estado.mensagem = res.mensagem;
       estado.erro = !res.sucesso;
       aoAtualizar();
@@ -259,9 +269,9 @@ export function renderizarConteudoFicha(
     btnAplicar.type = 'button';
     btnAplicar.className = 'btn';
     btnAplicar.textContent = 'Aplicar';
-    btnAplicar.disabled = !slot.atributos;
+    btnAplicar.disabled = bloqueadoVip || !slot.atributos;
     btnAplicar.addEventListener('click', () => {
-      const res = aplicarSlotDistribuicao(personagem, slot.id);
+      const res = aplicarSlotDistribuicao(personagem, slot.id, isVip);
       estado.mensagem = res.mensagem;
       estado.erro = !res.sucesso;
       aoAtualizar();

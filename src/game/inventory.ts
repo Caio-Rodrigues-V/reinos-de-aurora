@@ -451,3 +451,82 @@ export function filtrarEOrdenarItens(
     return vb - va;
   });
 }
+
+export function depositarNoArmazem(
+  personagem: Personagem,
+  armazem: ItemNaMochila[],
+  uid: number,
+  isVip: boolean
+): { sucesso: boolean; mensagem: string } {
+  if (!isVip) {
+    return {
+      sucesso: false,
+      mensagem: 'Armazém remoto disponível apenas para VIP.',
+    };
+  }
+  const idx = personagem.mochila.findIndex((i) => i.uid === uid);
+  if (idx === -1) {
+    return { sucesso: false, mensagem: 'Item não encontrado na mochila.' };
+  }
+  const item = personagem.mochila[idx];
+  personagem.mochila.splice(idx, 1);
+
+  if (item.categoria !== 'equipamento') {
+    const existente = armazem.find((a) => a.itemId === item.itemId);
+    if (existente) {
+      existente.quantidade += item.quantidade;
+      return {
+        sucesso: true,
+        mensagem: `${item.nome} guardado no armazém remoto.`,
+      };
+    }
+  }
+  armazem.push(item);
+  return {
+    sucesso: true,
+    mensagem: `${item.nome} guardado no armazém remoto.`,
+  };
+}
+
+export function retirarDoArmazem(
+  personagem: Personagem,
+  armazem: ItemNaMochila[],
+  uid: number,
+  isVip: boolean
+): { sucesso: boolean; mensagem: string } {
+  if (!isVip) {
+    return {
+      sucesso: false,
+      mensagem: 'Armazém remoto disponível apenas para VIP.',
+    };
+  }
+  const idx = armazem.findIndex((i) => i.uid === uid);
+  if (idx === -1) {
+    return { sucesso: false, mensagem: 'Item não encontrado no armazém.' };
+  }
+  const item = armazem[idx];
+  const pesoAdicional = item.pesoUnitario * item.quantidade;
+  if (
+    calcularPesoAtual(personagem) + pesoAdicional >
+    calcularPesoMaximo(personagem)
+  ) {
+    return { sucesso: false, mensagem: 'Mochila sem capacidade de peso.' };
+  }
+
+  armazem.splice(idx, 1);
+  if (item.categoria !== 'equipamento') {
+    const existente = personagem.mochila.find((m) => m.itemId === item.itemId);
+    if (existente) {
+      existente.quantidade += item.quantidade;
+      return {
+        sucesso: true,
+        mensagem: `${item.nome} retirado do armazém.`,
+      };
+    }
+  }
+  personagem.mochila.push(item);
+  return {
+    sucesso: true,
+    mensagem: `${item.nome} retirado do armazém.`,
+  };
+}

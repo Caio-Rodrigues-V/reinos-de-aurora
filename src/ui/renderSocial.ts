@@ -161,6 +161,9 @@ export function renderizarSocial(
       for (const m of msgs) {
         const p = document.createElement('div');
         p.className = 'log-line';
+        if (m.sender_name.startsWith('[VIP]')) {
+          p.style.color = '#f5b942';
+        }
         p.textContent = `[${m.sender_name}]: ${m.mensagem}`;
         log.appendChild(p);
       }
@@ -201,10 +204,14 @@ export function renderizarSocial(
       ui.timestampsEnvio = lim.proximosTimestamps;
       ui.textoChat = '';
 
+      const nomeRemetente = save.isVip
+        ? `[VIP] ${personagem.nome}`
+        : personagem.nome;
+
       if (supabaseConfigurado()) {
         const res = await enviarMensagemChatNuvem(
           ui.canalChat,
-          personagem.nome,
+          nomeRemetente,
           limpo
         );
         ui.mensagem = res.mensagem;
@@ -216,7 +223,7 @@ export function renderizarSocial(
         ui.mensagensPorCanal[ui.canalChat].push({
           id: `local-${Date.now()}`,
           canal: ui.canalChat,
-          sender_name: personagem.nome,
+          sender_name: nomeRemetente,
           mensagem: limpo,
           created_at: new Date().toISOString(),
         });

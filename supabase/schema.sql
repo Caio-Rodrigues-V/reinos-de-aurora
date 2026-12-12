@@ -349,3 +349,34 @@ create policy "chat_messages_insert_own" on public.chat_messages for insert with
 
 -- Habilita Realtime na tabela chat_messages
 alter publication supabase_realtime add table public.chat_messages;
+
+-- =========================================================
+-- ETAPA 19: Assinatura VIP e Pagamentos Mercado Pago
+-- =========================================================
+
+create table if not exists public.vip_subscriptions (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  expires_at timestamptz not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.vip_subscriptions enable row level security;
+
+create policy "vip_subscriptions_select_own"
+  on public.vip_subscriptions for select
+  using (auth.uid() = user_id);
+
+create table if not exists public.vip_payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  mp_payment_id text unique,
+  amount_brl numeric(10, 2) not null default 10.00,
+  status text not null default 'pending',
+  created_at timestamptz not null default now()
+);
+
+alter table public.vip_payments enable row level security;
+
+create policy "vip_payments_select_own"
+  on public.vip_payments for select
+  using (auth.uid() = user_id);

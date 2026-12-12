@@ -8,7 +8,7 @@ import { criarPersonagem, ganharXpBase, ganharXpClasse } from './character';
 import { criarEstadoCaca, type EstadoCaca } from './combat';
 import { buscarMapaPorId } from './data/maps';
 import type { TrilhaMissao } from './missions';
-import type { Personagem } from './types';
+import type { ItemNaMochila, Personagem } from './types';
 
 export const SAVE_VERSION = 1;
 
@@ -35,6 +35,8 @@ export interface SaveJogo {
   version: number;
   salvoEmMs: number;
   isVip: boolean;
+  vipExpiresAtMs: number | null;
+  armazem: ItemNaMochila[];
   personagem: Personagem;
   estadoCaca: EstadoCaca;
   configBot: ConfiguracaoBot;
@@ -50,6 +52,8 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     version: SAVE_VERSION,
     salvoEmMs: agoraMs,
     isVip: false,
+    vipExpiresAtMs: null,
+    armazem: [],
     personagem: criarPersonagem('Viajante'),
     estadoCaca: criarEstadoCaca(),
     configBot: criarConfiguracaoBotPadrao(),
@@ -74,10 +78,17 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   personagem.almasEstelares = personagem.almasEstelares ?? 0;
   personagem.transcendido = Boolean(personagem.transcendido);
 
+  const vipExpiresAtMs =
+    typeof obj.vipExpiresAtMs === 'number' ? obj.vipExpiresAtMs : null;
+  const isVipAtivo =
+    vipExpiresAtMs !== null ? vipExpiresAtMs > Date.now() : Boolean(obj.isVip);
+
   return {
     version: SAVE_VERSION,
     salvoEmMs: typeof obj.salvoEmMs === 'number' ? obj.salvoEmMs : Date.now(),
-    isVip: Boolean(obj.isVip),
+    isVip: isVipAtivo,
+    vipExpiresAtMs,
+    armazem: Array.isArray(obj.armazem) ? obj.armazem : [],
     personagem,
     estadoCaca: obj.estadoCaca,
     configBot: obj.configBot,

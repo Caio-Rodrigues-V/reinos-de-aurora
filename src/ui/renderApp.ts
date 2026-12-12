@@ -82,6 +82,11 @@ import {
   type EstadoSocialUi,
 } from './renderSocial';
 import {
+  criarEstadoVipUi,
+  renderizarVip,
+  type EstadoVipUi,
+} from './renderVip';
+import {
   definirMudo,
   estaMudo,
   tocarSomAtaque,
@@ -114,6 +119,7 @@ type AbaAtiva =
   | 'mercado'
   | 'social'
   | 'analise'
+  | 'vip'
   | 'conta'
   | 'ficha'
   | 'debug';
@@ -151,6 +157,7 @@ export function montarAplicacao(
     criarEstadoMercadoRankingUi();
   const estadoSocialUi: EstadoSocialUi = criarEstadoSocialUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
+  const estadoVipUi: EstadoVipUi = criarEstadoVipUi();
   const estadoNuvemUi: EstadoNuvemUi = criarEstadoNuvemUi();
   const debugAtivo =
     typeof window !== 'undefined' &&
@@ -575,6 +582,16 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabVip = document.createElement('button');
+    btnTabVip.type = 'button';
+    btnTabVip.className =
+      abaAtiva === 'vip' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabVip.textContent = save.isVip ? 'VIP (Ativo)' : 'VIP';
+    btnTabVip.addEventListener('click', () => {
+      abaAtiva = 'vip';
+      render();
+    });
+
     const btnTabFicha = document.createElement('button');
     btnTabFicha.type = 'button';
     btnTabFicha.className = abaAtiva === 'ficha' ? 'btn btn-tab active' : 'btn btn-tab';
@@ -595,6 +612,7 @@ export function montarAplicacao(
       btnTabMercado,
       btnTabSocial,
       btnTabAnalise,
+      btnTabVip,
       btnTabConta,
       btnTabFicha
     );
@@ -768,9 +786,22 @@ export function montarAplicacao(
 
     const contentHost = document.createElement('main');
     if (abaAtiva === 'ficha') {
-      renderizarConteudoFicha(contentHost, personagem, estadoFicha, render);
+      renderizarConteudoFicha(
+        contentHost,
+        personagem,
+        estadoFicha,
+        render,
+        save.isVip
+      );
     } else if (abaAtiva === 'mochila') {
-      renderizarMochila(contentHost, personagem, estadoMochilaUi, render);
+      renderizarMochila(
+        contentHost,
+        personagem,
+        estadoMochilaUi,
+        render,
+        save.armazem,
+        save.isVip
+      );
     } else if (abaAtiva === 'cidade') {
       renderizarCidade(
         contentHost,
@@ -806,6 +837,8 @@ export function montarAplicacao(
       );
     } else if (abaAtiva === 'social') {
       renderizarSocial(contentHost, save, estadoSocialUi, render);
+    } else if (abaAtiva === 'vip') {
+      renderizarVip(contentHost, save, estadoNuvemUi, estadoVipUi, render);
     } else if (abaAtiva === 'analise') {
       renderizarAnalise(
         contentHost,
@@ -1104,7 +1137,8 @@ export function montarAplicacao(
         save.configBot,
         save.analise,
         agoraMs + i * DURACAO_TICK_MS,
-        save.diarioAbates
+        save.diarioAbates,
+        save.isVip
       );
     }
 

@@ -67,7 +67,7 @@ export interface EstatisticasDerivadas {
 }
 
 export interface SlotDistribuicao {
-  id: 1 | 2 | 3;
+  id: 1 | 2 | 3 | 4;
   atributos: Atributos | null;
   salvoEm: string | null;
 }
@@ -107,7 +107,7 @@ export interface Personagem {
   pontosHabilidadeLivres: number;
   habilidadesAprendidas: Record<string, number>;
   provaClasseAtiva: ProvaClasseAtiva | null;
-  slotsDistribuicao: [SlotDistribuicao, SlotDistribuicao, SlotDistribuicao];
+  slotsDistribuicao: SlotDistribuicao[];
   mochila: ItemNaMochila[];
   equipamentos: EquipamentosPersonagem;
   proximoItemUid: number;
