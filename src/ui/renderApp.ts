@@ -26,8 +26,18 @@ import {
   renderizarConteudoFicha,
   type EstadoFichaUi,
 } from './renderCharacterSheet';
+import {
+  criarEstadoCidadeUi,
+  renderizarCidade,
+  type EstadoCidadeUi,
+} from './renderCity';
+import {
+  criarEstadoMochilaUi,
+  renderizarMochila,
+  type EstadoMochilaUi,
+} from './renderInventory';
 
-type AbaAtiva = 'caca' | 'bot' | 'ficha';
+type AbaAtiva = 'caca' | 'bot' | 'mochila' | 'cidade' | 'ficha';
 
 export function montarAplicacao(
   container: HTMLElement,
@@ -45,6 +55,8 @@ export function montarAplicacao(
     configBot,
     estadoCaca.mapaAtualId
   );
+  const estadoMochilaUi: EstadoMochilaUi = criarEstadoMochilaUi();
+  const estadoCidadeUi: EstadoCidadeUi = criarEstadoCidadeUi();
 
   function desenharMapa2D(canvas: HTMLCanvasElement): void {
     const ctx = canvas.getContext('2d');
@@ -171,9 +183,14 @@ export function montarAplicacao(
       elementoFocado instanceof HTMLSelectElement;
     const idFocado = editandoInput ? elementoFocado.id : '';
 
-    // Evita destruir inputs dentro da aba Bot enquanto o usuário digita
-    if (abaAtiva === 'bot' && editandoInput) {
-      atualizarTelemetriaBotAoVivo();
+    // Evita destruir inputs enquanto o usuário digita
+    if (
+      (abaAtiva === 'bot' || abaAtiva === 'mochila') &&
+      editandoInput
+    ) {
+      if (abaAtiva === 'bot') {
+        atualizarTelemetriaBotAoVivo();
+      }
       return;
     }
 
@@ -249,6 +266,26 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabMochila = document.createElement('button');
+    btnTabMochila.type = 'button';
+    btnTabMochila.className =
+      abaAtiva === 'mochila' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabMochila.textContent = 'Mochila';
+    btnTabMochila.addEventListener('click', () => {
+      abaAtiva = 'mochila';
+      render();
+    });
+
+    const btnTabCidade = document.createElement('button');
+    btnTabCidade.type = 'button';
+    btnTabCidade.className =
+      abaAtiva === 'cidade' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabCidade.textContent = 'Cidade';
+    btnTabCidade.addEventListener('click', () => {
+      abaAtiva = 'cidade';
+      render();
+    });
+
     const btnTabFicha = document.createElement('button');
     btnTabFicha.type = 'button';
     btnTabFicha.className = abaAtiva === 'ficha' ? 'btn btn-tab active' : 'btn btn-tab';
@@ -258,7 +295,7 @@ export function montarAplicacao(
       render();
     });
 
-    navTabs.append(btnTabCaca, btnTabBot, btnTabFicha);
+    navTabs.append(btnTabCaca, btnTabBot, btnTabMochila, btnTabCidade, btnTabFicha);
     summary.appendChild(navTabs);
 
     topbar.appendChild(summary);
@@ -290,6 +327,16 @@ export function montarAplicacao(
     const contentHost = document.createElement('main');
     if (abaAtiva === 'ficha') {
       renderizarConteudoFicha(contentHost, personagem, estadoFicha, render);
+    } else if (abaAtiva === 'mochila') {
+      renderizarMochila(contentHost, personagem, estadoMochilaUi, render);
+    } else if (abaAtiva === 'cidade') {
+      renderizarCidade(
+        contentHost,
+        personagem,
+        estadoCaca,
+        estadoCidadeUi,
+        render
+      );
     } else if (abaAtiva === 'bot') {
       renderizarConfiguracaoBot(
         contentHost,

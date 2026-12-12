@@ -7,6 +7,15 @@ import {
   type DefinicaoMonstro,
 } from './data/maps';
 import { calcularEstatisticas } from './formulas';
+import {
+  adicionarItemMochila,
+  calcularPesoAtual,
+  calcularPesoMaximo,
+  comprarItemLoja,
+  contarItemPorId,
+  usarConsumivel,
+  venderTodosMateriais,
+} from './inventory';
 import { proximoRng, rngInteiro } from './rng';
 import type { Personagem } from './types';
 
@@ -371,33 +380,53 @@ function processarMortePersonagem(
   );
 }
 
+function contarPocoesHp(personagem: Personagem): number {
+  return (
+    contarItemPorId(personagem, 'pocao-hp-menor') +
+    contarItemPorId(personagem, 'pocao-hp-media') +
+    contarItemPorId(personagem, 'frasco-verde')
+  );
+}
+
+function contarPocoesSp(personagem: Personagem): number {
+  return contarItemPorId(personagem, 'pocao-sp-menor');
+}
+
 function executarReabastecimentoCidade(
   personagem: Personagem,
   estado: EstadoCaca,
   configBot: ConfiguracaoBot
 ): void {
-  const itens = Object.values(estado.itensColetados);
-  let totalVendido = 0;
-  let coroasGanhas = 0;
+  const venda = venderTodosMateriais(personagem);
 
-  for (const item of itens) {
-    totalVendido += item.quantidade;
-    coroasGanhas += item.quantidade * 3;
+  const faltaHp = Math.max(
+    0,
+    configBot.cidade.reabastecerPocoesHp - contarPocoesHp(personagem)
+  );
+  let compradasHp = 0;
+  for (let i = 0; i < faltaHp; i += 1) {
+    if (!comprarItemLoja(personagem, 'pocao-hp-menor', 1).sucesso) break;
+    compradasHp += 1;
   }
-  estado.itensColetados = {};
-  personagem.coroas += coroasGanhas;
 
-  const alvoHp = configBot.cidade.reabastecerPocoesHp;
-  const alvoSp = configBot.cidade.reabastecerPocoesSp;
-  const faltaHp = Math.max(0, alvoHp - estado.pocoesHp);
-  const faltaSp = Math.max(0, alvoSp - estado.pocoesSp);
-  estado.pocoesHp += faltaHp;
-  estado.pocoesSp += faltaSp;
-  estado.pesoAtual = Math.min(estado.pesoMaximo, 10 + estado.pocoesHp + estado.pocoesSp);
+  const faltaSp = Math.max(
+    0,
+    configBot.cidade.reabastecerPocoesSp - contarPocoesSp(personagem)
+  );
+  let compradasSp = 0;
+  for (let i = 0; i < faltaSp; i += 1) {
+    if (!comprarItemLoja(personagem, 'pocao-sp-menor', 1).sucesso) break;
+    compradasSp += 1;
+  }
+
+  estado.pocoesHp = contarPocoesHp(personagem);
+  estado.pocoesSp = contarPocoesSp(personagem);
+  estado.pesoAtual = calcularPesoAtual(personagem);
+  estado.pesoMaximo = calcularPesoMaximo(personagem);
 
   registrarLog(
     estado,
-    `Cidade: vendeu ${totalVendido} itens (+${coroasGanhas} Coroas) e reabasteceu poções.`
+    `Cidade: vendeu ${venda.quantidade} materiais (+${venda.coroas} Coroas) e comprou ${compradasHp} HP / ${compradasSp} SP.`
   );
 }
 
@@ -423,20 +452,27 @@ function aplicarSobrevivenciaESuporte(
   const hpPct = (personagem.hp / hpMax) * 100;
   const spPct = (personagem.sp / spMax) * 100;
 
-  if (hpPct <= configBot.sobrevivencia.pocaoHpPercent && estado.pocoesHp > 0) {
-    estado.pocoesHp -= 1;
-    estado.pesoAtual = Math.max(0, estado.pesoAtual - 1);
-    estado.contadoresSessao.pocoesHpUsadas += 1;
-    personagem.hp = Math.min(hpMax, personagem.hp + Math.max(30, Math.floor(hpMax * 0.35)));
-    registrarLog(estado, 'Bot usou Poção de HP.');
+  if (hpPct <= configBot.sobrevivencia.pocaoHpPercent) {
+    const pocaoHp = personagem.mochila.find(
+      (i) =>
+        i.itemId === 'pocao-hp-menor' ||
+        i.itemId === 'pocao-hp-media' ||
+        i.itemId === 'frasco-verde'
+    );
+    if (pocaoHp && usarConsumivel(personagem, pocaoHp.uid).sucesso) {
+      estado.contadoresSessao.pocoesHpUsadas += 1;
+      registrarLog(estado, `Bot usou ${pocaoHp.nome}.`);
+    }
   }
 
-  if (spPct <= configBot.sobrevivencia.pocaoSpPercent && estado.pocoesSp > 0) {
-    estado.pocoesSp -= 1;
-    estado.pesoAtual = Math.max(0, estado.pesoAtual - 1);
-    estado.contadoresSessao.pocoesSpUsadas += 1;
-    personagem.sp = Math.min(spMax, personagem.sp + Math.max(15, Math.floor(spMax * 0.35)));
-    registrarLog(estado, 'Bot usou Poção de SP.');
+  if (spPct <= configBot.sobrevivencia.pocaoSpPercent) {
+    const pocaoSp = personagem.mochila.find(
+      (i) => i.itemId === 'pocao-sp-menor'
+    );
+    if (pocaoSp && usarConsumivel(personagem, pocaoSp.uid).sucesso) {
+      estado.contadoresSessao.pocoesSpUsadas += 1;
+      registrarLog(estado, `Bot usou ${pocaoSp.nome}.`);
+    }
   }
 
   // Suporte: cura de primeiros socorros configurável na fila
@@ -451,22 +487,31 @@ function aplicarSobrevivenciaESuporte(
   }
 }
 
-function coletarLoot(estado: EstadoCaca, loot: LootNoChao): void {
-  const atual = estado.itensColetados[loot.itemId];
-  if (atual) {
-    atual.quantidade += 1;
+function coletarLoot(
+  personagem: Personagem,
+  estado: EstadoCaca,
+  loot: LootNoChao
+): void {
+  const add = adicionarItemMochila(personagem, loot.itemId, 1);
+  if (add.sucesso) {
+    const atual = estado.itensColetados[loot.itemId];
+    if (atual) {
+      atual.quantidade += 1;
+    } else {
+      estado.itensColetados[loot.itemId] = {
+        itemId: loot.itemId,
+        nome: loot.nome,
+        quantidade: 1,
+      };
+    }
+    estado.contadoresSessao.itensColetados += 1;
+    registrarLog(estado, `Coletou ${loot.nome} do chão.`);
   } else {
-    estado.itensColetados[loot.itemId] = {
-      itemId: loot.itemId,
-      nome: loot.nome,
-      quantidade: 1,
-    };
+    registrarLog(estado, `Não coube na mochila: ${loot.nome}.`);
   }
-  estado.pesoAtual = Math.min(estado.pesoMaximo, estado.pesoAtual + 4);
-  estado.contadoresSessao.itensColetados += 1;
+
   estado.lootsNoChao = estado.lootsNoChao.filter((l) => l.uid !== loot.uid);
   estado.alvoLootUid = null;
-  registrarLog(estado, `Coletou ${loot.nome} do chão.`);
 }
 
 export function processarTickCombate(
@@ -475,6 +520,10 @@ export function processarTickCombate(
   configBot: ConfiguracaoBot
 ): void {
   estado.tickAtual += 1;
+  estado.pocoesHp = contarPocoesHp(personagem);
+  estado.pocoesSp = contarPocoesSp(personagem);
+  estado.pesoAtual = calcularPesoAtual(personagem);
+  estado.pesoMaximo = calcularPesoMaximo(personagem);
   const stats = calcularEstatisticas(personagem);
   const mapa = buscarMapaPorId(estado.mapaAtualId);
 
@@ -613,7 +662,7 @@ export function processarTickCombate(
         distancia(estado.jogadorX, estado.jogadorY, lootAlvo.x, lootAlvo.y) <=
         ALCANCE_COLETA
       ) {
-        coletarLoot(estado, lootAlvo);
+        coletarLoot(personagem, estado, lootAlvo);
       }
       return;
     }

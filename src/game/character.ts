@@ -15,6 +15,10 @@ import {
   calcularHpMaximo,
   calcularSpMaximo,
 } from './formulas';
+import {
+  adicionarItemMochila,
+  criarEquipamentosVazios,
+} from './inventory';
 import type {
   AtributoId,
   Atributos,
@@ -55,7 +59,13 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
       { id: 2, atributos: null, salvoEm: null },
       { id: 3, atributos: null, salvoEm: null },
     ],
+    mochila: [],
+    equipamentos: criarEquipamentosVazios(),
+    proximoItemUid: 1,
   };
+
+  adicionarItemMochila(personagem, 'pocao-hp-menor', 15);
+  adicionarItemMochila(personagem, 'pocao-sp-menor', 5);
 
   personagem.hp = calcularHpMaximo(personagem);
   personagem.sp = calcularSpMaximo(personagem);

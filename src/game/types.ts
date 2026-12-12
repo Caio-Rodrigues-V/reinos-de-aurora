@@ -1,3 +1,9 @@
+import type {
+  CategoriaItem,
+  RaridadeItem,
+  SlotEquipamento,
+} from './data/items';
+
 export type AtributoId =
   | 'forca'
   | 'agilidade'
@@ -29,6 +35,24 @@ export interface SlotDistribuicao {
   salvoEm: string | null;
 }
 
+export interface ItemNaMochila {
+  uid: number;
+  itemId: string;
+  nome: string;
+  categoria: CategoriaItem;
+  raridade: RaridadeItem;
+  quantidade: number;
+  pesoUnitario: number;
+  nivelRefino: number;
+  slotsCarta: number;
+  cartasEncaixadas: string[];
+}
+
+export type EquipamentosPersonagem = Record<
+  SlotEquipamento,
+  ItemNaMochila | null
+>;
+
 export interface Personagem {
   nome: string;
   classe: ClasseId;
@@ -45,4 +69,7 @@ export interface Personagem {
   pontosAtributoLivres: number;
   pontosHabilidadeLivres: number;
   slotsDistribuicao: [SlotDistribuicao, SlotDistribuicao, SlotDistribuicao];
+  mochila: ItemNaMochila[];
+  equipamentos: EquipamentosPersonagem;
+  proximoItemUid: number;
 }

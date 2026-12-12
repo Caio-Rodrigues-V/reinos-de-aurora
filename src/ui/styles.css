@@ -681,3 +681,19 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.rarity-comum {
+  color: #e2e8f0;
+}
+
+.rarity-incomum {
+  color: #3ddc97;
+}
+
+.rarity-raro {
+  color: #60a5fa;
+}
+
+.rarity-lendario {
+  color: #f5b942;
+}
