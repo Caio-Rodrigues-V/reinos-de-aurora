@@ -28,6 +28,7 @@ import {
   usarConsumivel,
   venderTodosMateriais,
 } from './inventory';
+import { bonusXpAlmasPercent } from './rebirth';
 import { proximoRng, rngInteiro } from './rng';
 import { registrarAbateProvaClasse } from './skills';
 import type { Personagem } from './types';
@@ -398,7 +399,10 @@ function processarMortePersonagem(
   estado.acaoAtualBot = 'Recuperando na cidade após derrota';
   personagem.hp = 1;
 
-  if (personagem.classe === 'aprendiz') {
+  if (
+    personagem.classe === 'aprendiz' ||
+    personagem.classe === 'aprendiz-celeste'
+  ) {
     registrarLog(
       estado,
       'Você caiu em combate e voltou à cidade. Aprendiz não perde XP!'
@@ -865,8 +869,9 @@ export function processarTickCombate(
     estado.alvoMonstroUid = null;
 
     const mult = alvo.isElite ? 3 : 1;
-    const xpBaseGanho = alvo.definicao.xpBase * mult;
-    const xpClasseGanho = alvo.definicao.xpClasse * mult;
+    const multAlmas = 1 + bonusXpAlmasPercent(personagem.almasEstelares ?? 0) / 100;
+    const xpBaseGanho = Math.floor(alvo.definicao.xpBase * mult * multAlmas);
+    const xpClasseGanho = Math.floor(alvo.definicao.xpClasse * mult * multAlmas);
     const coroasGanhas = alvo.definicao.coroas * mult;
 
     const subiuBase = ganharXpBase(personagem, xpBaseGanho);

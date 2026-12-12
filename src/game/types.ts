@@ -14,6 +14,7 @@ export type AtributoId =
 
 export type ClasseId =
   | 'aprendiz'
+  | 'aprendiz-celeste'
   | 'espadachim'
   | 'arcanista'
   | 'batedor'
@@ -31,7 +32,19 @@ export type ClasseId =
   | 'sacerdote'
   | 'monge'
   | 'ferreiro'
-  | 'alquimista';
+  | 'alquimista'
+  | 'guardiao-celeste'
+  | 'furia-celeste'
+  | 'arcanjo-elemental'
+  | 'oraculo'
+  | 'atirador-celeste'
+  | 'trovador'
+  | 'espectro'
+  | 'corsario'
+  | 'arcebispo'
+  | 'punho-celeste'
+  | 'mestre-forja'
+  | 'alquimista-real';
 
 export interface ProvaClasseAtiva {
   classeAlvoId: ClasseId;
@@ -100,4 +113,7 @@ export interface Personagem {
   proximoItemUid: number;
   cartasLivres: Record<string, number>;
   albumCartas: Record<string, number>;
+  renascimentos: number;
+  almasEstelares: number;
+  transcendido: boolean;
 }

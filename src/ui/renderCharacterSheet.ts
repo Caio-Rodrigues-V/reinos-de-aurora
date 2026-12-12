@@ -170,14 +170,17 @@ export function renderizarConteudoFicha(
   const actionsRow = document.createElement('div');
   actionsRow.className = 'actions-row';
 
+  const ehAprendiz =
+    personagem.classe === 'aprendiz' ||
+    personagem.classe === 'aprendiz-celeste';
+
   const btnReset = document.createElement('button');
   btnReset.type = 'button';
   btnReset.className = 'btn';
-  btnReset.textContent =
-    personagem.classe === 'aprendiz'
-      ? 'Resetar atributos (Grátis)'
-      : 'Reset pago (Aprendiz é grátis)';
-  btnReset.disabled = personagem.classe !== 'aprendiz';
+  btnReset.textContent = ehAprendiz
+    ? 'Resetar atributos (Grátis)'
+    : 'Reset pago (Aprendiz é grátis)';
+  btnReset.disabled = !ehAprendiz;
   btnReset.addEventListener('click', () => {
     const res = resetarAtributos(personagem);
     estado.mensagem = res.mensagem;

@@ -1,12 +1,15 @@
 import type { ConfiguracaoBot } from '../game/bot';
 import {
   CATALOGO_CLASSES,
-  PRIMEIRAS_CLASSES,
-  SEGUNDAS_CLASSES_POR_PRIMEIRA,
   obterTodasHabilidadesClasse,
 } from '../game/data/classes';
 import { calcularEstatisticas } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
+import {
+  bonusXpAlmasPercent,
+  executarRenascer,
+  obterPreviaRenascer,
+} from '../game/rebirth';
 import {
   aplicarPerfilSugeridoClasse,
   aplicarRascunhoHabilidades,
@@ -15,6 +18,7 @@ import {
   decrementarRascunhoHabilidade,
   incrementarRascunhoHabilidade,
   iniciarProvaClasse,
+  obterOpcoesEvolucaoClasse,
   podeIniciarProvaClasse,
   type RascunhoHabilidades,
 } from '../game/skills';
@@ -22,6 +26,7 @@ import type { Personagem } from '../game/types';
 
 export interface EstadoSkillsUi {
   rascunho: RascunhoHabilidades | null;
+  confirmarRenascer: boolean;
   mensagem: string;
   erro: boolean;
 }
@@ -29,6 +34,7 @@ export interface EstadoSkillsUi {
 export function criarEstadoSkillsUi(): EstadoSkillsUi {
   return {
     rascunho: null,
+    confirmarRenascer: false,
     mensagem: 'Teste alterações no modo rascunho antes de aplicar.',
     erro: false,
   };
@@ -197,10 +203,7 @@ export function renderizarHabilidades(
     classPanel.appendChild(btnPreset);
   }
 
-  const opcoesEvolucao =
-    personagem.classe === 'aprendiz'
-      ? PRIMEIRAS_CLASSES
-      : (SEGUNDAS_CLASSES_POR_PRIMEIRA[personagem.classe] ?? []);
+  const opcoesEvolucao = obterOpcoesEvolucaoClasse(personagem);
 
   if (opcoesEvolucao.length > 0) {
     const checagem = podeIniciarProvaClasse(personagem);
@@ -290,6 +293,71 @@ export function renderizarHabilidades(
       classPanel.appendChild(listClasses);
     }
   }
+
+  // Seção Renascer (Transclasse)
+  const previaRenascer = obterPreviaRenascer(personagem);
+  const bonusAtualXp = bonusXpAlmasPercent(personagem.almasEstelares ?? 0);
+
+  const rebirthCard = document.createElement('div');
+  rebirthCard.className = 'tooltip-box';
+  rebirthCard.innerHTML = `
+    <div class="tooltip-title">Renascer (Transclasse) · Renascimentos: ${
+      personagem.renascimentos ?? 0
+    } · Almas Estelares: ${personagem.almasEstelares ?? 0} (+${bonusAtualXp}% XP)</div>
+    <div>Requer Nível Base 99 e Nível de Classe 50 na 2ª classe. Volta ao Nv. 1 como <strong>Aprendiz Celeste</strong>, mantendo itens, equipamentos e cartas.</div>
+    <div class="tooltip-deltas">
+      <span class="delta-chip">+${previaRenascer.almasGanhas} Almas Estelares</span>
+      <span class="delta-chip">XP Permanente: +${previaRenascer.bonusXpPercentDepois}%</span>
+      <span class="delta-chip">Pontos iniciais: ${previaRenascer.pontosAtributoIniciaisDepois}</span>
+      <span class="delta-chip">Libera Transcendidas</span>
+    </div>
+  `;
+
+  if (!previaRenascer.pode) {
+    const reqMsg = document.createElement('div');
+    reqMsg.className = 'bot-hint';
+    reqMsg.textContent = previaRenascer.motivo;
+    rebirthCard.appendChild(reqMsg);
+  } else if (!ui.confirmarRenascer) {
+    const btnRenascer = document.createElement('button');
+    btnRenascer.type = 'button';
+    btnRenascer.className = 'btn btn-tab active';
+    btnRenascer.textContent = 'Renascer como Aprendiz Celeste';
+    btnRenascer.addEventListener('click', () => {
+      ui.confirmarRenascer = true;
+      aoAtualizar();
+    });
+    rebirthCard.appendChild(btnRenascer);
+  } else {
+    const confirmBtns = document.createElement('div');
+    confirmBtns.className = 'slot-buttons';
+
+    const btnConf = document.createElement('button');
+    btnConf.type = 'button';
+    btnConf.className = 'btn btn-tab active';
+    btnConf.textContent = 'Confirmar Renascimento';
+    btnConf.addEventListener('click', () => {
+      const res = executarRenascer(personagem);
+      ui.confirmarRenascer = false;
+      ui.rascunho = criarRascunhoHabilidades(personagem);
+      ui.mensagem = res.mensagem;
+      ui.erro = !res.sucesso;
+      aoAtualizar();
+    });
+
+    const btnCanc = document.createElement('button');
+    btnCanc.type = 'button';
+    btnCanc.className = 'btn';
+    btnCanc.textContent = 'Cancelar';
+    btnCanc.addEventListener('click', () => {
+      ui.confirmarRenascer = false;
+      aoAtualizar();
+    });
+
+    confirmBtns.append(btnConf, btnCanc);
+    rebirthCard.appendChild(confirmBtns);
+  }
+  classPanel.appendChild(rebirthCard);
 
   const feedback = document.createElement('div');
   feedback.className = ui.erro ? 'feedback error' : 'feedback';

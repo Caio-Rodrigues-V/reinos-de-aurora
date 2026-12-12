@@ -66,6 +66,9 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
     proximoItemUid: 1,
     cartasLivres: {},
     albumCartas: {},
+    renascimentos: 0,
+    almasEstelares: 0,
+    transcendido: false,
   };
 
   adicionarItemMochila(personagem, 'pocao-hp-menor', 15);
@@ -243,7 +246,10 @@ export function calcularPontosTotaisGastos(atributos: Atributos): number {
 }
 
 export function resetarAtributos(personagem: Personagem): ResultadoAcao {
-  if (personagem.classe !== 'aprendiz') {
+  if (
+    personagem.classe !== 'aprendiz' &&
+    personagem.classe !== 'aprendiz-celeste'
+  ) {
     return {
       sucesso: false,
       mensagem: 'Reset gratuito disponível apenas enquanto for Aprendiz.',
@@ -298,7 +304,10 @@ export function aplicarSlotDistribuicao(
     calcularPontosTotaisGastos(personagem.atributos);
   const custoAlvo = calcularPontosTotaisGastos(alvo);
 
-  if (personagem.classe === 'aprendiz') {
+  if (
+    personagem.classe === 'aprendiz' ||
+    personagem.classe === 'aprendiz-celeste'
+  ) {
     if (custoAlvo > pontosTotaisDisponiveis) {
       return {
         sucesso: false,

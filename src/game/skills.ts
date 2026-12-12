@@ -4,6 +4,7 @@ import {
   CATALOGO_CLASSES,
   PRIMEIRAS_CLASSES,
   SEGUNDAS_CLASSES_POR_PRIMEIRA,
+  TRANSCENDIDAS_POR_SEGUNDA,
   buscarHabilidadeClasse,
 } from './data/classes';
 import { buscarDefinicaoItem } from './data/items';
@@ -67,11 +68,32 @@ export function aplicarRascunhoHabilidades(
   return { sucesso: true, mensagem: 'Habilidades aplicadas com sucesso.' };
 }
 
+export function obterOpcoesEvolucaoClasse(personagem: Personagem): ClasseId[] {
+  if (
+    personagem.classe === 'aprendiz' ||
+    personagem.classe === 'aprendiz-celeste'
+  ) {
+    return PRIMEIRAS_CLASSES;
+  }
+
+  const segundas = SEGUNDAS_CLASSES_POR_PRIMEIRA[personagem.classe] ?? [];
+  if (!personagem.transcendido) {
+    return segundas;
+  }
+
+  return segundas
+    .map((s) => TRANSCENDIDAS_POR_SEGUNDA[s])
+    .filter((id): id is ClasseId => Boolean(id));
+}
+
 export function podeIniciarProvaClasse(personagem: Personagem): {
   pode: boolean;
   motivo: string;
 } {
-  if (personagem.classe === 'aprendiz') {
+  if (
+    personagem.classe === 'aprendiz' ||
+    personagem.classe === 'aprendiz-celeste'
+  ) {
     if (personagem.nivelClasse < 10) {
       return {
         pode: false,
@@ -100,10 +122,15 @@ export function podeIniciarProvaClasse(personagem: Personagem): {
         motivo: `Gaste todos os pontos de habilidade antes da prova (${personagem.pontosHabilidadeLivres} sobrando).`,
       };
     }
-    return { pode: true, motivo: 'Pronto para iniciar a prova de 2ª classe!' };
+    return {
+      pode: true,
+      motivo: personagem.transcendido
+        ? 'Pronto para iniciar a prova da classe Transcendida!'
+        : 'Pronto para iniciar a prova de 2ª classe!',
+    };
   }
 
-  return { pode: false, motivo: 'Você já está na 2ª classe.' };
+  return { pode: false, motivo: 'Você já alcançou a evolução máxima da classe.' };
 }
 
 export function iniciarProvaClasse(
@@ -115,10 +142,7 @@ export function iniciarProvaClasse(
     return { sucesso: false, mensagem: checagem.motivo };
   }
 
-  const permitidas =
-    personagem.classe === 'aprendiz'
-      ? PRIMEIRAS_CLASSES
-      : (SEGUNDAS_CLASSES_POR_PRIMEIRA[personagem.classe] ?? []);
+  const permitidas = obterOpcoesEvolucaoClasse(personagem);
 
   if (!permitidas.includes(classeAlvoId)) {
     return { sucesso: false, mensagem: 'Classe inválida para evolução atual.' };
@@ -186,7 +210,9 @@ export function concluirProvaClasse(
     classeDef.prova.quantidadeItem
   );
 
-  const vindoDeAprendiz = personagem.classe === 'aprendiz';
+  const vindoDeAprendiz =
+    personagem.classe === 'aprendiz' ||
+    personagem.classe === 'aprendiz-celeste';
 
   personagem.classe = classeDef.id;
   personagem.nivelClasse = 1;
