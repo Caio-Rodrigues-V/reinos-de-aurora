@@ -3,87 +3,74 @@ import { CAMINHO } from '../../game/data/skills';
 import { proximoRng, rngInteiro } from '../../game/rng';
 import type { ClasseId } from '../../game/types';
 
-interface SpriteAtlasEntry {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  quadros: number;
-  tipo: 'classe' | 'monstro';
-}
-
-interface SpritesAtlasJson {
-  tamanho: number;
-  quadros: number;
-  sprites: Record<string, SpriteAtlasEntry>;
-}
-
-interface TileEntry {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-interface TilesAtlasJson {
-  tamanho: number;
-  tiles: Record<string, TileEntry>;
-  props: Record<string, TileEntry>;
-}
-
-let spritesImg: HTMLImageElement | null = null;
-let spritesData: SpritesAtlasJson | null = null;
-let tilesImg: HTMLImageElement | null = null;
-let tilesData: TilesAtlasJson | null = null;
-let iniciado = false;
-
+const imagensSvg = new Map<string, HTMLImageElement>();
+const statusSvg = new Map<string, 'carregando' | 'pronto' | 'erro'>();
+const cacheSpritesPorTamanho = new Map<string, HTMLCanvasElement>();
 const cacheFundosMapa = new Map<string, HTMLCanvasElement>();
 const cacheMiniaturasMapa = new Map<string, HTMLCanvasElement>();
 let flashCanvas: HTMLCanvasElement | null = null;
+let callbackAoCarregar: (() => void) | undefined;
 
-export function iniciarAtlas(aoCarregar?: () => void): void {
-  if (iniciado || typeof window === 'undefined') return;
-  iniciado = true;
+function obterImagemSvg(chave: string, url: string): HTMLImageElement | null {
+  if (typeof window === 'undefined') return null;
+  const st = statusSvg.get(chave);
+  if (st === 'pronto') {
+    return imagensSvg.get(chave) ?? null;
+  }
+  if (st === 'carregando' || st === 'erro') {
+    return null;
+  }
 
-  const imgS = new Image();
-  imgS.onload = () => {
-    spritesImg = imgS;
-    cacheMiniaturasMapa.clear();
-    aoCarregar?.();
-  };
-  imgS.src = '/assets/sprites.png';
-
-  const imgT = new Image();
-  imgT.onload = () => {
-    tilesImg = imgT;
+  statusSvg.set(chave, 'carregando');
+  const img = new Image();
+  img.onload = () => {
+    imagensSvg.set(chave, img);
+    statusSvg.set(chave, 'pronto');
     cacheFundosMapa.clear();
     cacheMiniaturasMapa.clear();
-    aoCarregar?.();
+    callbackAoCarregar?.();
   };
-  imgT.src = '/assets/tiles.png';
+  img.onerror = () => {
+    statusSvg.set(chave, 'erro');
+  };
+  img.src = url;
+  return null;
+}
 
-  void fetch('/assets/sprites.json')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((json: SpritesAtlasJson | null) => {
-      if (json) {
-        spritesData = json;
-        cacheMiniaturasMapa.clear();
-        aoCarregar?.();
-      }
-    })
-    .catch(() => {});
+function obterSvgRasterizado(
+  chave: string,
+  url: string,
+  larguraFisica: number,
+  alturaFisica: number
+): HTMLCanvasElement | null {
+  const img = obterImagemSvg(chave, url);
+  if (!img) return null;
 
-  void fetch('/assets/tiles.json')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((json: TilesAtlasJson | null) => {
-      if (json) {
-        tilesData = json;
-        cacheFundosMapa.clear();
-        cacheMiniaturasMapa.clear();
-        aoCarregar?.();
-      }
-    })
-    .catch(() => {});
+  const w = Math.max(1, Math.round(larguraFisica));
+  const h = Math.max(1, Math.round(alturaFisica));
+  const chaveCache = `${chave}:${w}x${h}`;
+  const emCache = cacheSpritesPorTamanho.get(chaveCache);
+  if (emCache) return emCache;
+
+  const off = document.createElement('canvas');
+  off.width = w;
+  off.height = h;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+  octx.drawImage(img, 0, 0, w, h);
+  cacheSpritesPorTamanho.set(chaveCache, off);
+  return off;
+}
+
+export function iniciarAtlas(aoCarregar?: () => void): void {
+  callbackAoCarregar = aoCarregar;
+}
+
+export function obterUrlSpriteVetor(id: string): string {
+  return `/assets/vetor/${id}.svg`;
 }
 
 export function resolverSpriteClasse(classe: ClasseId): string {
@@ -101,7 +88,6 @@ export function resolverSpriteClasse(classe: ClasseId): string {
       return primeira;
     }
   }
-  // Fallback para classes antigas caso existam em saves legados
   if (classe === 'guardiao-celeste' || classe === 'furia-celeste') return 'espadachim';
   if (classe === 'arcanjo-elemental' || classe === 'oraculo') return 'arcanista';
   if (classe === 'atirador-celeste' || classe === 'trovador') return 'batedor';
@@ -111,55 +97,57 @@ export function resolverSpriteClasse(classe: ClasseId): string {
   return 'aprendiz';
 }
 
-export function escalaInteiraSprite(): number {
-  if (typeof window === 'undefined') return 4;
-  return window.innerWidth < 768 ? 3 : 4;
-}
-
 export interface OpcoesDesenhoSprite {
-  escala?: number;
+  alturaMundo?: number;
+  escalaPixelDpr?: number;
   flipX?: boolean;
   flashBranco?: boolean;
   alpha?: number;
   sombra?: boolean;
-  agoraMs?: number;
+  escalaX?: number;
+  escalaY?: number;
+  rotacaoRad?: number;
 }
 
+/**
+ * Desenha um sprite vetorial ancorado pelos pés em (pesX, pesY) no espaço do mundo.
+ */
 export function desenharSprite(
   ctx: CanvasRenderingContext2D,
   id: string,
-  centroX: number,
-  centroY: number,
+  pesX: number,
+  pesY: number,
   opcoes: OpcoesDesenhoSprite = {}
 ): boolean {
-  if (!spritesImg || !spritesData) return false;
-  const entry = spritesData.sprites[id];
-  if (!entry) return false;
+  const alturaMundo = opcoes.alturaMundo ?? 36;
+  const larguraMundo = alturaMundo;
+  const escalaDpr = Math.max(1, opcoes.escalaPixelDpr ?? 2);
+  const raster = obterSvgRasterizado(
+    `entidade:${id}`,
+    obterUrlSpriteVetor(id),
+    larguraMundo * escalaDpr,
+    alturaMundo * escalaDpr
+  );
+  if (!raster) return false;
 
-  const escala = Math.max(1, Math.round(opcoes.escala ?? escalaInteiraSprite()));
-  const agoraMs = opcoes.agoraMs ?? Date.now();
-  const quadro =
-    entry.quadros > 1 ? Math.floor(agoraMs / 400) % entry.quadros : 0;
-  const sx = entry.x + quadro * entry.w;
-  const sy = entry.y;
-  const dw = entry.w * escala;
-  const dh = entry.h * escala;
+  const escalaX = (opcoes.flipX ? -1 : 1) * (opcoes.escalaX ?? 1);
+  const escalaY = opcoes.escalaY ?? 1;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   if (opcoes.alpha !== undefined) {
     ctx.globalAlpha = Math.max(0, Math.min(1, opcoes.alpha));
   }
 
-  // Sombra oval embaixo do sprite
+  // Sombra oval suave sob os pés
   if (opcoes.sombra !== false) {
-    ctx.fillStyle = 'rgba(26, 20, 38, 0.45)';
+    ctx.fillStyle = 'rgba(26, 20, 38, 0.38)';
     ctx.beginPath();
     ctx.ellipse(
-      Math.round(centroX),
-      Math.round(centroY + dh / 2 - 2),
-      Math.round(dw * 0.34),
-      Math.max(4, Math.round(escala * 1.6)),
+      pesX,
+      pesY - 1,
+      larguraMundo * 0.32 * Math.abs(escalaX),
+      Math.max(3, alturaMundo * 0.11),
       0,
       0,
       Math.PI * 2
@@ -167,112 +155,105 @@ export function desenharSprite(
     ctx.fill();
   }
 
-  ctx.translate(Math.round(centroX), Math.round(centroY));
-  if (opcoes.flipX) {
-    ctx.scale(-1, 1);
+  ctx.translate(pesX, pesY);
+  if (opcoes.rotacaoRad) {
+    ctx.rotate(opcoes.rotacaoRad);
   }
+  ctx.scale(escalaX, escalaY);
 
   if (opcoes.flashBranco) {
     if (!flashCanvas) {
       flashCanvas = document.createElement('canvas');
-      flashCanvas.width = 16;
-      flashCanvas.height = 16;
+    }
+    if (
+      flashCanvas.width !== raster.width ||
+      flashCanvas.height !== raster.height
+    ) {
+      flashCanvas.width = raster.width;
+      flashCanvas.height = raster.height;
     }
     const fctx = flashCanvas.getContext('2d');
     if (fctx) {
-      fctx.clearRect(0, 0, 16, 16);
+      fctx.clearRect(0, 0, flashCanvas.width, flashCanvas.height);
       fctx.globalCompositeOperation = 'source-over';
-      fctx.drawImage(spritesImg, sx, sy, entry.w, entry.h, 0, 0, 16, 16);
+      fctx.drawImage(raster, 0, 0);
       fctx.globalCompositeOperation = 'source-atop';
       fctx.fillStyle = '#fbf6ea';
-      fctx.fillRect(0, 0, 16, 16);
-      ctx.drawImage(flashCanvas, -dw / 2, -dh / 2, dw, dh);
+      fctx.fillRect(0, 0, flashCanvas.width, flashCanvas.height);
+      ctx.drawImage(
+        flashCanvas,
+        -larguraMundo / 2,
+        -alturaMundo,
+        larguraMundo,
+        alturaMundo
+      );
       ctx.restore();
       return true;
     }
   }
 
   ctx.drawImage(
-    spritesImg,
-    sx,
-    sy,
-    entry.w,
-    entry.h,
-    -dw / 2,
-    -dh / 2,
-    dw,
-    dh
+    raster,
+    -larguraMundo / 2,
+    -alturaMundo,
+    larguraMundo,
+    alturaMundo
   );
   ctx.restore();
   return true;
 }
 
-function hashTexto(texto: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < texto.length; i += 1) {
-    h ^= texto.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h | 0;
-}
-
 export function obterFundoMapaOffscreen(
   mapa: DefinicaoMapa,
-  largura: number,
-  altura: number
+  larguraMundo: number,
+  alturaMundo: number,
+  escalaDpr = 1
 ): HTMLCanvasElement | null {
-  if (!tilesImg || !tilesData) return null;
+  if (typeof document === 'undefined') return null;
+  const imgMapa = obterImagemSvg(
+    `mapa:${mapa.id}`,
+    `/assets/vetor/mapas/${mapa.id}.svg`
+  );
+  if (!imgMapa) return null;
 
-  const chave = `${mapa.id}:${largura}x${altura}`;
-  const existente = cacheFundosMapa.get(chave);
-  if (existente) return existente;
+  const escala = Math.max(1, escalaDpr);
+  const wFis = Math.max(1, Math.round(larguraMundo * escala));
+  const hFis = Math.max(1, Math.round(alturaMundo * escala));
+  const chave = `${mapa.id}:${wFis}x${hFis}`;
+  const emCache = cacheFundosMapa.get(chave);
+  if (emCache) return emCache;
 
-  const tileDef =
-    tilesData.tiles[mapa.tile] ?? tilesData.tiles['campos-de-aurora'];
-  if (!tileDef) return null;
+  // Verifica se todos os props do mapa já carregaram para não cachear incompleto
+  let propsProntos = true;
+  for (const p of mapa.props) {
+    const imgProp = obterImagemSvg(
+      `prop:${p.id}`,
+      `/assets/vetor/props/${p.id}.svg`
+    );
+    if (!imgProp) propsProntos = false;
+  }
 
   const off = document.createElement('canvas');
-  off.width = largura;
-  off.height = altura;
+  off.width = wFis;
+  off.height = hFis;
   const ctx = off.getContext('2d');
   if (!ctx) return null;
-  ctx.imageSmoothingEnabled = false;
 
-  let seed = hashTexto(mapa.id);
-  const escalaTile = 2; // 16x16 -> 32x32
-  const passo = tileDef.w * escalaTile;
-
-  for (let y = 0; y < altura; y += passo) {
-    for (let x = 0; x < largura; x += passo) {
-      const r1 = proximoRng(seed);
-      seed = r1.proximaSeed;
-      const r2 = proximoRng(seed);
-      seed = r2.proximaSeed;
-
-      ctx.save();
-      ctx.translate(x + passo / 2, y + passo / 2);
-      ctx.scale(r1.valor > 0.5 ? -1 : 1, r2.valor > 0.5 ? -1 : 1);
-      ctx.drawImage(
-        tilesImg,
-        tileDef.x,
-        tileDef.y,
-        tileDef.w,
-        tileDef.h,
-        -passo / 2,
-        -passo / 2,
-        passo,
-        passo
-      );
-      ctx.restore();
-    }
-  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.scale(escala, escala);
+  ctx.drawImage(imgMapa, 0, 0, larguraMundo, alturaMundo);
 
   if (mapa.filtroCor) {
     ctx.fillStyle = mapa.filtroCor;
-    ctx.fillRect(0, 0, largura, altura);
+    ctx.fillRect(0, 0, larguraMundo, alturaMundo);
   }
 
-  // Espalha 8 a 15 props com a mesma seed
+  // Espalha 8 a 15 props vetoriais com seed determinística do mapa
+  let seed = 1337;
+  for (let i = 0; i < mapa.id.length; i += 1) {
+    seed = (seed * 31 + mapa.id.charCodeAt(i)) >>> 0;
+  }
   if (mapa.props.length > 0) {
     const qtdRes = rngInteiro(seed, 8, 15);
     seed = qtdRes.proximaSeed;
@@ -291,31 +272,33 @@ export function obterFundoMapaOffscreen(
         }
       }
 
-      const propDef = tilesData.props[escolhido];
-      if (!propDef) continue;
-
-      const rx = rngInteiro(seed, 24, largura - 24);
+      const rx = rngInteiro(seed, 24, larguraMundo - 24);
       seed = rx.proximaSeed;
-      const ry = rngInteiro(seed, 24, altura - 24);
+      const ry = rngInteiro(seed, 24, alturaMundo - 24);
       seed = ry.proximaSeed;
 
-      const pw = propDef.w * 2;
-      const ph = propDef.h * 2;
-      ctx.drawImage(
-        tilesImg,
-        propDef.x,
-        propDef.y,
-        propDef.w,
-        propDef.h,
-        rx.valor - pw / 2,
-        ry.valor - ph / 2,
-        pw,
-        ph
+      const tamProp = 36;
+      const propRaster = obterSvgRasterizado(
+        `prop:${escolhido}`,
+        `/assets/vetor/props/${escolhido}.svg`,
+        tamProp * escala,
+        tamProp * escala
       );
+      if (propRaster) {
+        ctx.drawImage(
+          propRaster,
+          rx.valor - tamProp / 2,
+          ry.valor - tamProp / 2,
+          tamProp,
+          tamProp
+        );
+      }
     }
   }
 
-  cacheFundosMapa.set(chave, off);
+  if (propsProntos) {
+    cacheFundosMapa.set(chave, off);
+  }
   return off;
 }
 
@@ -329,7 +312,7 @@ export function desenharMiniaturaMapa(
   const chave = `${mapa.id}:${canvas.width}x${canvas.height}`;
   const emCache = cacheMiniaturasMapa.get(chave);
   if (emCache) {
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(emCache, 0, 0);
     return;
@@ -341,31 +324,37 @@ export function desenharMiniaturaMapa(
   const octx = off.getContext('2d');
   if (!octx) return;
 
-  octx.imageSmoothingEnabled = false;
+  octx.imageSmoothingEnabled = true;
   octx.clearRect(0, 0, off.width, off.height);
 
-  const fundo = obterFundoMapaOffscreen(mapa, off.width, off.height);
+  const fundo = obterFundoMapaOffscreen(mapa, off.width, off.height, 1);
   if (fundo) {
-    octx.drawImage(fundo, 0, 0);
+    octx.drawImage(fundo, 0, 0, off.width, off.height);
   } else {
     octx.fillStyle = '#11162a';
     octx.fillRect(0, 0, off.width, off.height);
   }
 
   const total = mapa.monstros.length;
+  let monstrosProntos = true;
   mapa.monstros.forEach((m, idx) => {
     const x = Math.round(((idx + 1) / (total + 1)) * off.width);
-    const y = Math.round(off.height * 0.56);
+    const y = Math.round(off.height * 0.78);
     if (m.sprite) {
-      desenharSprite(octx, m.sprite, x, y, { escala: 2, sombra: true });
+      const ok = desenharSprite(octx, m.sprite, x, y, {
+        alturaMundo: 32,
+        escalaPixelDpr: 2,
+        sombra: true,
+      });
+      if (!ok) monstrosProntos = false;
     }
   });
 
-  if (spritesImg && spritesData && tilesImg && tilesData) {
+  if (fundo && monstrosProntos) {
     cacheMiniaturasMapa.set(chave, off);
   }
 
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(off, 0, 0);
 }

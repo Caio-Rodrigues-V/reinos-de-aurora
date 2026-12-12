@@ -3,8 +3,6 @@ import {
   DURACAO_TICK_MS,
   TAMANHO_CELULA,
   TICKS_RECUPERACAO_MORTE,
-  VIEW_ALTURA,
-  VIEW_LARGURA,
   alternarCaca,
   calcularRiscoMapa,
   moverJogadorParaCelula,
@@ -98,11 +96,15 @@ import {
 } from './sound';
 import {
   desenharMiniaturaMapa,
-  desenharSprite,
   iniciarAtlas,
+  obterUrlSpriteVetor,
   resolverSpriteClasse,
 } from './art/atlas';
-import { RenderizadorMapa60fps } from './art/mapRenderer';
+import {
+  MUNDO_VIEW_H,
+  MUNDO_VIEW_W,
+  RenderizadorMapa60fps,
+} from './art/mapRenderer';
 import { corDaClasse } from './art/skillIcons';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 import {
@@ -173,31 +175,38 @@ export function montarAplicacao(
   let ultimasLinhasLog: string[] = [];
   const renderizadorMapa = new RenderizadorMapa60fps();
   const canvasMapa = document.createElement('canvas');
-  canvasMapa.width = VIEW_LARGURA;
-  canvasMapa.height = VIEW_ALTURA;
+  canvasMapa.width = MUNDO_VIEW_W;
+  canvasMapa.height = MUNDO_VIEW_H;
   canvasMapa.className = 'map-canvas';
 
-  function ajustarEscalaInteiraCanvas(): void {
+  function ajustarTamanhoCanvasMapa(): void {
     const pai = canvasMapa.parentElement;
     if (!pai) return;
     const estilo = window.getComputedStyle(pai);
     const padX =
       (parseFloat(estilo.paddingLeft) || 0) +
       (parseFloat(estilo.paddingRight) || 0);
-    const larguraDisponivel = Math.max(0, pai.clientWidth - padX);
-    const escala = Math.max(1, Math.floor(larguraDisponivel / VIEW_LARGURA));
-    canvasMapa.style.width = `${VIEW_LARGURA * escala}px`;
-    canvasMapa.style.height = `${VIEW_ALTURA * escala}px`;
+    const larguraCss = Math.max(320, Math.floor(pai.clientWidth - padX));
+    const alturaCss = Math.round((larguraCss * MUNDO_VIEW_H) / MUNDO_VIEW_W);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const wFis = Math.round(larguraCss * dpr);
+    const hFis = Math.round(alturaCss * dpr);
+    if (canvasMapa.width !== wFis || canvasMapa.height !== hFis) {
+      canvasMapa.width = wFis;
+      canvasMapa.height = hFis;
+    }
+    canvasMapa.style.width = `${larguraCss}px`;
+    canvasMapa.style.height = `${alturaCss}px`;
   }
 
-  window.addEventListener('resize', ajustarEscalaInteiraCanvas);
+  window.addEventListener('resize', ajustarTamanhoCanvasMapa);
 
   canvasMapa.addEventListener('click', (ev) => {
     if (save.estadoCaca.cacando || save.configBot.ligado) return;
     const rect = canvasMapa.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const scaleX = VIEW_LARGURA / rect.width;
-    const scaleY = VIEW_ALTURA / rect.height;
+    const scaleX = MUNDO_VIEW_W / rect.width;
+    const scaleY = MUNDO_VIEW_H / rect.height;
     const viewX = (ev.clientX - rect.left) * scaleX;
     const viewY = (ev.clientY - rect.top) * scaleY;
     const { camX, camY } = renderizadorMapa.obterCamera();
@@ -279,18 +288,11 @@ export function montarAplicacao(
 
     const portraitBox = document.createElement('div');
     portraitBox.className = 'portrait-box';
-    const portraitCanvas = document.createElement('canvas');
-    portraitCanvas.width = 64;
-    portraitCanvas.height = 64;
-    portraitCanvas.className = 'portrait-canvas';
-    const pCtx = portraitCanvas.getContext('2d');
-    if (pCtx) {
-      desenharSprite(pCtx, resolverSpriteClasse(personagem.classe), 32, 32, {
-        escala: 4,
-        sombra: false,
-      });
-    }
-    portraitBox.appendChild(portraitCanvas);
+    const portraitImg = document.createElement('img');
+    portraitImg.src = obterUrlSpriteVetor(resolverSpriteClasse(personagem.classe));
+    portraitImg.alt = classe.nome;
+    portraitImg.className = 'portrait-img';
+    portraitBox.appendChild(portraitImg);
     summary.appendChild(portraitBox);
 
     const nameInput = document.createElement('input');
@@ -770,9 +772,9 @@ export function montarAplicacao(
         <div class="panel-header"><h2>Créditos — Reinos de Aurora</h2></div>
         <div class="tooltip-box">
           <div class="tooltip-title">Arte, Sprites, Ícones e Tipografia</div>
-          <div>Sprites 16x16 de classes, monstros e tiles: arte original de Reinos de Aurora (paleta de 26 cores, contorno #1a1426).</div>
+          <div>Arte vetorial (SVGs de classes, monstros, mapas e props): arte original de Reinos de Aurora.</div>
           <div>Ícones de itens e habilidades: ícones vetoriais gerados para o projeto com colorização por raridade e elemento.</div>
-          <div>Fontes: Pixelify Sans e Nunito Sans (Google Fonts).</div>
+          <div>Fontes: Nunito e Nunito Sans (Google Fonts).</div>
         </div>
       `;
       contentHost.appendChild(credPanel);
@@ -851,16 +853,18 @@ export function montarAplicacao(
       </div>
     `;
 
-    // Mapa 2D visível (canvas único 640x360 com câmera suavizada e escala inteira)
-    renderizadorMapa.desenhar(
-      canvasMapa,
-      personagem,
-      estadoCaca,
-      1,
-      performance.now()
-    );
+    // Mapa 2D visível (canvas vetorial com DPR e zoom ~480x270)
     huntPanel.appendChild(canvasMapa);
-    window.requestAnimationFrame(ajustarEscalaInteiraCanvas);
+    window.requestAnimationFrame(() => {
+      ajustarTamanhoCanvasMapa();
+      renderizadorMapa.desenhar(
+        canvasMapa,
+        personagem,
+        estadoCaca,
+        1,
+        performance.now()
+      );
+    });
 
     // Recuperação ou Alvo atual
     if (estadoCaca.ticksRecuperacaoRestantes > 0) {

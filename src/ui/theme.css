@@ -40,7 +40,8 @@ h1,
 h2,
 .topbar h1,
 .name-input {
-  font-family: 'Pixelify Sans', system-ui, sans-serif;
+  font-family: 'Nunito', 'Nunito Sans', system-ui, sans-serif;
+  font-weight: 800;
 }
 
 .topbar,
@@ -122,10 +123,10 @@ h2,
   flex-shrink: 0;
 }
 
-.portrait-canvas {
-  width: 64px;
-  height: 64px;
-  image-rendering: pixelated;
+.portrait-img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
   display: block;
 }
 
@@ -157,7 +158,6 @@ h2,
   height: auto;
   border: 2px solid var(--borda);
   border-radius: 4px;
-  image-rendering: pixelated;
   display: block;
 }
 
@@ -187,7 +187,8 @@ h2,
 }
 
 .skill-col-title {
-  font-family: 'Pixelify Sans', system-ui, sans-serif;
+  font-family: 'Nunito', 'Nunito Sans', system-ui, sans-serif;
+  font-weight: 800;
   font-size: 0.95rem;
   color: var(--destaque);
   border-bottom: 2px solid var(--borda);

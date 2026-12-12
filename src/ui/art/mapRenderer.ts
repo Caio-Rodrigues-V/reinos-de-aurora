@@ -1,8 +1,6 @@
 import {
   MAPA_ALTURA,
   MAPA_LARGURA,
-  VIEW_ALTURA,
-  VIEW_LARGURA,
   type EstadoCaca,
   type EventoVisualCombate,
 } from '../../game/combat';
@@ -16,6 +14,11 @@ import {
 } from './atlas';
 import { PoolNumerosDano } from './damagePool';
 import { COR_RARIDADE_ICONE } from './icons';
+
+export const MUNDO_VIEW_W = 480;
+export const MUNDO_VIEW_H = 270;
+const ALTURA_SPRITE_MUNDO = 36;
+const GRAUS_4_RAD = (4 * Math.PI) / 180;
 
 interface GolpeAnimacao {
   inicioMs: number;
@@ -45,8 +48,6 @@ interface MorteAnimacao {
 interface LootVoando {
   x: number;
   y: number;
-  alvoX: number;
-  alvoY: number;
   cor: string;
   inicioMs: number;
 }
@@ -98,48 +99,31 @@ export class RenderizadorMapa60fps {
   consumirEventos(estado: EstadoCaca, agoraMs: number): void {
     const reduzido = this.prefereMovimentoReduzido();
 
-    // Detecta respawn de monstros para fade-in
     for (const m of estado.monstrosNoMapa) {
       if (m.vivo && !this.monstrosVivosAntes.has(m.uid)) {
-        this.spawnFadeInicioMs.set(m.uid, agoraMs);
         this.monstrosVivosAntes.add(m.uid);
-      } else if (!m.vivo) {
+        this.spawnFadeInicioMs.set(m.uid, agoraMs);
+      } else if (!m.vivo && this.monstrosVivosAntes.has(m.uid)) {
         this.monstrosVivosAntes.delete(m.uid);
       }
     }
 
-    for (const ev of estado.eventosVisuais) {
+    for (const ev of estado.eventosVisuais ?? []) {
       if (ev.id <= this.ultimoEventoId) continue;
       this.ultimoEventoId = ev.id;
-      this.processarEvento(ev, agoraMs, reduzido);
+      this.tratarEvento(ev, agoraMs, reduzido);
     }
   }
 
-  private processarEvento(
+  private tratarEvento(
     ev: EventoVisualCombate,
     agoraMs: number,
     reduzido: boolean
   ): void {
-    if (ev.habilidadeNome) {
-      this.skillTexto = ev.habilidadeNome;
-      this.skillAteMs = agoraMs + 850;
-    }
-
-    if (ev.tipo === 'nivel') {
-      this.levelUpAteMs = agoraMs + 1400;
-      this.poolDano.spawn(ev.x, ev.y, ev.texto, '#ffd75e', agoraMs, true);
-      return;
-    }
-
-    if (ev.tipo === 'cura') {
-      this.poolDano.spawn(ev.x, ev.y, ev.texto, '#8fdc5a', agoraMs, false);
-      return;
-    }
-
-    if (ev.tipo === 'morte_monstro' && ev.spriteId) {
+    if (ev.tipo === 'morte_monstro') {
       this.mortes.push({
-        uid: ev.alvoUid ?? 0,
-        spriteId: ev.spriteId,
+        uid: ev.alvoUid ?? ev.id,
+        spriteId: ev.spriteId ?? 'gelinho',
         x: ev.x,
         y: ev.y,
         inicioMs: agoraMs,
@@ -151,12 +135,26 @@ export class RenderizadorMapa60fps {
       this.lootsVoando.push({
         x: ev.x,
         y: ev.y,
-        alvoX: ev.alvoX ?? ev.x,
-        alvoY: ev.alvoY ?? ev.y,
-        cor: COR_RARIDADE_ICONE[ev.raridade ?? 'comum'],
+        cor: ev.cor ?? '#ffd75e',
         inicioMs: agoraMs,
       });
       return;
+    }
+
+    if (ev.tipo === 'nivel') {
+      this.levelUpAteMs = agoraMs + 1400;
+      this.poolDano.spawn(ev.x, ev.y - 24, ev.texto, '#ffd75e', agoraMs, true);
+      return;
+    }
+
+    if (ev.tipo === 'cura') {
+      this.poolDano.spawn(ev.x, ev.y - 16, ev.texto, '#8fdc5a', agoraMs, false);
+      return;
+    }
+
+    if (ev.tipo === 'skill') {
+      this.skillTexto = ev.habilidadeNome ?? ev.texto;
+      this.skillAteMs = agoraMs + 850;
     }
 
     const cor =
@@ -216,11 +214,9 @@ export class RenderizadorMapa60fps {
 
     this.consumirEventos(estado, agoraMs);
 
-    // Hit stop de 60 ms em crítico
     const emHitStop = agoraMs < this.hitStopAteMs;
     const tInterp = emHitStop ? 1 : Math.max(0, Math.min(1, alphaTick));
 
-    // Interpolação suave entre tick anterior e atual
     const jogXBase =
       estado.jogadorAnteriorX +
       (estado.jogadorX - estado.jogadorAnteriorX) * tInterp;
@@ -228,20 +224,21 @@ export class RenderizadorMapa60fps {
       estado.jogadorAnteriorY +
       (estado.jogadorY - estado.jogadorAnteriorY) * tInterp;
 
-    // Câmera segue personagem com suavização independente de FPS
+    // Câmera segue personagem com suavização independente de FPS (zoom ~480x270)
     const alvoCamX = Math.max(
       0,
-      Math.min(MAPA_LARGURA - VIEW_LARGURA, jogXBase - VIEW_LARGURA / 2)
+      Math.min(MAPA_LARGURA - MUNDO_VIEW_W, jogXBase - MUNDO_VIEW_W / 2)
     );
     const alvoCamY = Math.max(
       0,
-      Math.min(MAPA_ALTURA - VIEW_ALTURA, jogYBase - VIEW_ALTURA / 2)
+      Math.min(MAPA_ALTURA - MUNDO_VIEW_H, jogYBase - MUNDO_VIEW_H / 2)
     );
     const deltaMs =
       this.ultimoDesenhoMs > 0
         ? Math.max(0, Math.min(agoraMs - this.ultimoDesenhoMs, 100))
         : 16.67;
     this.ultimoDesenhoMs = agoraMs;
+
     if (!this.cameraInicializada) {
       this.camX = alvoCamX;
       this.camY = alvoCamY;
@@ -252,50 +249,57 @@ export class RenderizadorMapa60fps {
       this.camY += (alvoCamY - this.camY) * fator;
     }
 
-    // Tremor leve em crítico
     let shakeX = 0;
     let shakeY = 0;
     if (agoraMs < this.tremorAteMs && !this.prefereMovimentoReduzido()) {
-      shakeX = Math.round(Math.sin(agoraMs * 0.12) * 2.5);
-      shakeY = Math.round(Math.cos(agoraMs * 0.17) * 2);
+      shakeX = Math.sin(agoraMs * 0.12) * 2.2;
+      shakeY = Math.cos(agoraMs * 0.17) * 1.8;
     }
 
-    const camRenderX = Math.round(this.camX + shakeX);
-    const camRenderY = Math.round(this.camY + shakeY);
+    const camRenderX = this.camX + shakeX;
+    const camRenderY = this.camY + shakeY;
 
-    ctx.clearRect(0, 0, VIEW_LARGURA, VIEW_ALTURA);
-    ctx.imageSmoothingEnabled = false;
+    const zoom = Math.max(0.5, canvas.width / MUNDO_VIEW_W);
+    const escalaDpr = Math.max(1, Math.ceil(zoom));
+
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.scale(zoom, zoom);
 
     const mapaAtual = buscarMapaPorId(estado.mapaAtualId);
     const tema =
       TEMAS_MAPAS[estado.mapaAtualId] ?? TEMAS_MAPAS['campos-de-aurora'];
 
-    // Fundo com tiles offscreen
+    // Fundo SVG do mapa + props vetoriais rasterizados uma vez
     const fundoOff = obterFundoMapaOffscreen(
       mapaAtual,
       MAPA_LARGURA,
-      MAPA_ALTURA
+      MAPA_ALTURA,
+      escalaDpr
     );
     if (fundoOff) {
       ctx.drawImage(
         fundoOff,
-        camRenderX,
-        camRenderY,
-        VIEW_LARGURA,
-        VIEW_ALTURA,
+        camRenderX * escalaDpr,
+        camRenderY * escalaDpr,
+        MUNDO_VIEW_W * escalaDpr,
+        MUNDO_VIEW_H * escalaDpr,
         0,
         0,
-        VIEW_LARGURA,
-        VIEW_ALTURA
+        MUNDO_VIEW_W,
+        MUNDO_VIEW_H
       );
     } else {
       ctx.fillStyle = tema.fundoPrincipal;
-      ctx.fillRect(0, 0, VIEW_LARGURA, VIEW_ALTURA);
+      ctx.fillRect(0, 0, MUNDO_VIEW_W, MUNDO_VIEW_H);
     }
 
-    // Atualiza animações de golpes e aplica dano no meio (50%)
+    // Atualiza animações de golpes: avanço + achatamento rápido e dano no meio
     let avancoJogX = 0;
     let avancoJogY = 0;
+    let achatamentoJog = 0;
     for (let i = this.golpes.length - 1; i >= 0; i -= 1) {
       const g = this.golpes[i];
       const dec = agoraMs - g.inicioMs;
@@ -308,7 +312,7 @@ export class RenderizadorMapa60fps {
         g.danoAplicado = true;
         this.poolDano.spawn(
           g.alvoX,
-          g.alvoY,
+          g.alvoY - 24,
           g.texto,
           g.cor,
           agoraMs,
@@ -337,14 +341,16 @@ export class RenderizadorMapa60fps {
         const dx = g.alvoX - g.atacanteX;
         const dy = g.alvoY - g.atacanteY;
         const dist = Math.max(1, Math.hypot(dx, dy));
-        avancoJogX += (dx / dist) * 3 * fator;
-        avancoJogY += (dy / dist) * 3 * fator;
+        avancoJogX += (dx / dist) * 5 * fator;
+        avancoJogY += (dy / dist) * 5 * fator;
+        achatamentoJog = Math.max(achatamentoJog, fator);
       }
     }
 
     const entidades: EntidadeOrdenavel[] = [];
+    const respCiclo = 0.5 - 0.5 * Math.cos((agoraMs / 1600) * Math.PI * 2);
 
-    // 1) Loots no chão (arco + quique + brilho de raridade)
+    // 1) Loots no chão
     for (const loot of estado.lootsNoChao) {
       const ageTicks = Math.max(0, estado.tickAtual - (loot.criadoTick ?? 0));
       const ageMs = ageTicks * 50;
@@ -355,7 +361,9 @@ export class RenderizadorMapa60fps {
         lx = loot.origemX + (loot.x - loot.origemX) * t;
         const baseY = loot.origemY + (loot.y - loot.origemY) * t;
         const salto =
-          t < 0.7 ? Math.sin((t / 0.7) * Math.PI) * 16 : Math.sin(((t - 0.7) / 0.3) * Math.PI) * 5;
+          t < 0.7
+            ? Math.sin((t / 0.7) * Math.PI) * 16
+            : Math.sin(((t - 0.7) / 0.3) * Math.PI) * 5;
         ly = baseY - salto;
       }
 
@@ -371,17 +379,22 @@ export class RenderizadorMapa60fps {
           ctx.globalAlpha = pulso;
           ctx.fillStyle = corRar;
           ctx.beginPath();
-          ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+          ctx.arc(sx, sy, 7, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
-          ctx.fillRect(Math.round(sx) - 4, Math.round(sy) - 4, 8, 8);
+          ctx.beginPath();
+          ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+          ctx.fill();
           ctx.strokeStyle = '#1a1426';
           ctx.lineWidth = 1.5;
-          ctx.strokeRect(Math.round(sx) - 4, Math.round(sy) - 4, 8, 8);
+          ctx.stroke();
           ctx.fillStyle = '#fbf6ea';
-          ctx.font = '10px "Nunito Sans", system-ui, sans-serif';
+          ctx.font = '700 9px "Nunito", "Nunito Sans", system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(loot.nome, sx, sy - 9);
+          ctx.strokeStyle = '#1a1426';
+          ctx.lineWidth = 2.5;
+          ctx.strokeText(loot.nome, sx, sy - 8);
+          ctx.fillText(loot.nome, sx, sy - 8);
           ctx.restore();
         },
       });
@@ -397,39 +410,53 @@ export class RenderizadorMapa60fps {
       }
       const t = dec / 260;
       const lx = lv.x + (jogXBase - lv.x) * t - camRenderX;
-      const ly = lv.y + (jogYBase - lv.y) * t - camRenderY - Math.sin(t * Math.PI) * 12;
+      const ly =
+        lv.y + (jogYBase - lv.y) * t - camRenderY - Math.sin(t * Math.PI) * 12;
       entidades.push({
         y: jogYBase + 1,
         desenhar: () => {
           ctx.fillStyle = lv.cor;
-          ctx.fillRect(Math.round(lx) - 3, Math.round(ly) - 3, 6, 6);
+          ctx.beginPath();
+          ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+          ctx.fill();
         },
       });
     }
 
-    // 2) Monstros morrendo (pisca 3 vezes e some)
+    // 2) Monstros morrendo: encolhendo e sumindo em 300 ms
     for (let i = this.mortes.length - 1; i >= 0; i -= 1) {
       const dm = this.mortes[i];
       const dec = agoraMs - dm.inicioMs;
-      if (dec >= 450) {
+      if (dec >= 300) {
         this.mortes.splice(i, 1);
         continue;
       }
-      const piscarVisivel = Math.floor(dec / 75) % 2 === 0;
-      if (!piscarVisivel) continue;
+      const prog = dec / 300;
+      const escalaMorte = Math.max(0.05, 1 - prog);
+      const alphaMorte = Math.max(0, 1 - prog);
       entidades.push({
         y: dm.y,
         desenhar: () => {
-          desenharSprite(ctx, dm.spriteId, dm.x - camRenderX, dm.y - camRenderY, {
-            alpha: 1 - dec / 450,
-            flashBranco: true,
-            agoraMs,
-          });
+          desenharSprite(
+            ctx,
+            dm.spriteId,
+            dm.x - camRenderX,
+            dm.y + 4 - camRenderY,
+            {
+              alturaMundo: ALTURA_SPRITE_MUNDO,
+              escalaPixelDpr: escalaDpr,
+              escalaX: escalaMorte,
+              escalaY: escalaMorte,
+              alpha: alphaMorte,
+              flashBranco: true,
+              sombra: false,
+            }
+          );
         },
       });
     }
 
-    // 3) Monstros vivos (ordenados por y)
+    // 3) Monstros vivos (ordenados por Y, pés na célula)
     for (const m of estado.monstrosNoMapa) {
       if (!m.vivo) continue;
       const mxBase = m.anteriorX + (m.x - m.anteriorX) * tInterp;
@@ -439,9 +466,16 @@ export class RenderizadorMapa60fps {
       const recX = recuo && agoraMs < recuo.ateMs ? recuo.dx : 0;
       const recY = recuo && agoraMs < recuo.ateMs ? recuo.dy : 0;
 
-      const bobM = m.andando ? (Math.floor(agoraMs / 150) % 2 === 0 ? -1 : 0) : 0;
+      const faseAndarM = agoraMs * 0.014 + m.uid;
+      const bobM = m.andando ? -Math.abs(Math.sin(faseAndarM)) * 2 : 0;
+      const rotM = m.andando ? Math.sin(faseAndarM) * GRAUS_4_RAD : 0;
+      const respM = m.andando
+        ? 1
+        : 1 -
+          0.04 * (0.5 - 0.5 * Math.cos(((agoraMs + m.uid * 230) / 1600) * Math.PI * 2));
+
       const sx = mxBase + recX - camRenderX;
-      const sy = myBase + recY + bobM - camRenderY;
+      const sy = myBase + 4 + recY + bobM - camRenderY;
       const flashBranco = (this.flashMonstrosAteMs.get(m.uid) ?? 0) > agoraMs;
       const fadeIn = Math.min(
         1,
@@ -451,124 +485,131 @@ export class RenderizadorMapa60fps {
       entidades.push({
         y: myBase,
         desenhar: () => {
-          const tempoQuadro = m.andando ? agoraMs * (400 / 150) : agoraMs;
           if (m.uid === estado.alvoMonstroUid) {
             ctx.strokeStyle = '#5fd3f5';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1.8;
             ctx.beginPath();
-            ctx.arc(sx, sy, 26, 0, Math.PI * 2);
+            ctx.ellipse(sx, sy - 1, 16, 6, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
           const spriteId = m.definicao.sprite ?? m.definicao.id;
           const desenhou = desenharSprite(ctx, spriteId, sx, sy, {
-            flipX: mxBase < jogXBase,
+            alturaMundo: ALTURA_SPRITE_MUNDO,
+            escalaPixelDpr: escalaDpr,
+            flipX: jogXBase < mxBase,
             flashBranco,
             alpha: fadeIn,
-            agoraMs: tempoQuadro,
+            escalaY: respM,
+            rotacaoRad: rotM,
           });
           if (!desenhou) {
             ctx.fillStyle = flashBranco
               ? '#fbf6ea'
               : obterCorMonstro(m.definicao.id, m.isElite);
             ctx.beginPath();
-            ctx.arc(sx, sy, 11, 0, Math.PI * 2);
+            ctx.arc(sx, sy - 12, 11, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          const w = 36;
+          const w = 30;
           const pct = Math.max(0, m.hpAtual / m.hpMaximo);
           ctx.fillStyle = '#11162a';
-          ctx.fillRect(sx - w / 2 - 1, sy - 34, w + 2, 6);
+          ctx.fillRect(sx - w / 2 - 1, sy - 42, w + 2, 5);
           ctx.fillStyle = m.isElite ? '#ffd75e' : '#e8505b';
-          ctx.fillRect(sx - w / 2, sy - 33, w * pct, 4);
+          ctx.fillRect(sx - w / 2, sy - 41, w * pct, 3);
 
-          ctx.fillStyle = '#e8ecf8';
-          ctx.font = 'bold 11px "Nunito Sans", system-ui, sans-serif';
+          ctx.font = '800 9px "Nunito", "Nunito Sans", system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(m.definicao.nome, sx, sy + 36);
+          ctx.strokeStyle = '#1a1426';
+          ctx.lineWidth = 2.5;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(m.definicao.nome, sx, sy + 11);
+          ctx.fillStyle = '#e8ecf8';
+          ctx.fillText(m.definicao.nome, sx, sy + 11);
         },
       });
     }
 
-    // 4) Personagem (bob 1px ao andar, quadro a cada 150ms, abaixado se sentado)
-    const bobJog = estado.jogadorAndando
-      ? Math.floor(agoraMs / 150) % 2 === 0
-        ? -1
-        : 0
-      : 0;
-    const offsetSentado = estado.sentado ? 4 : 0;
+    // 4) Personagem: respiração (1 -> 0.96 em 1.6s), andando (bob 2px, ±4°), ataque (avanço + achatamento)
+    const faseJog = agoraMs * 0.014;
+    const bobJog = estado.jogadorAndando ? -Math.abs(Math.sin(faseJog)) * 2 : 0;
+    const rotJog = estado.jogadorAndando ? Math.sin(faseJog) * GRAUS_4_RAD : 0;
+    const escalaXJog = 1 + achatamentoJog * 0.12;
+    const escalaYJog =
+      (estado.sentado
+        ? 0.85
+        : estado.jogadorAndando
+          ? 1
+          : 1 - 0.04 * respCiclo) *
+      (1 - achatamentoJog * 0.14);
+
+    const offsetSentado = estado.sentado ? 3 : 0;
     const jx = jogXBase + avancoJogX - camRenderX;
-    const jy = jogYBase + avancoJogY + bobJog + offsetSentado - camRenderY;
+    const jy = jogYBase + 4 + avancoJogY + bobJog + offsetSentado - camRenderY;
 
     entidades.push({
       y: jogYBase,
       desenhar: () => {
-        // Coluna de luz dourada ao subir de nível
         if (agoraMs < this.levelUpAteMs) {
           const p = 1 - (this.levelUpAteMs - agoraMs) / 1400;
           ctx.save();
           ctx.globalAlpha = Math.max(0, 1 - p) * 0.55;
           ctx.fillStyle = '#ffd75e';
-          ctx.fillRect(Math.round(jx) - 18, 0, 36, jy + 20);
+          ctx.fillRect(jx - 16, 0, 32, jy + 10);
           ctx.restore();
         }
 
         const spriteClasse = resolverSpriteClasse(personagem.classe);
-        const tempoAnim = estado.jogadorAndando
-          ? agoraMs * (400 / 150)
-          : agoraMs;
-
-        ctx.save();
-        if (estado.sentado) {
-          ctx.translate(jx, jy);
-          ctx.scale(1, 0.85);
-          ctx.translate(-jx, -jy);
-        }
         const desenhou = desenharSprite(ctx, spriteClasse, jx, jy, {
+          alturaMundo: ALTURA_SPRITE_MUNDO,
+          escalaPixelDpr: escalaDpr,
           flipX: estado.ultimoAlvoX < jogXBase,
           alpha: estado.emCidade ? 0.7 : 1,
-          agoraMs: tempoAnim,
+          escalaX: escalaXJog,
+          escalaY: escalaYJog,
+          rotacaoRad: rotJog,
         });
-        ctx.restore();
 
         if (!desenhou) {
           const vc = obterVisualClasse(personagem.classe);
           ctx.fillStyle = vc.cor;
           ctx.beginPath();
-          ctx.arc(jx, jy, 11, 0, Math.PI * 2);
+          ctx.arc(jx, jy - 12, 11, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        ctx.fillStyle = '#fbf6ea';
-        ctx.font = 'bold 12px "Pixelify Sans", system-ui, sans-serif';
+        ctx.font = '800 10px "Nunito", "Nunito Sans", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(
-          estado.sentado ? `${personagem.nome} (Sentado)` : personagem.nome,
-          jx,
-          jy - 34
-        );
+        ctx.strokeStyle = '#1a1426';
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        const nomeExibido = estado.sentado
+          ? `${personagem.nome} (Sentado)`
+          : personagem.nome;
+        ctx.strokeText(nomeExibido, jx, jy - 40);
+        ctx.fillStyle = '#fbf6ea';
+        ctx.fillText(nomeExibido, jx, jy - 40);
 
-        // Nome da habilidade acima da cabeça + barra de conjuração
         if (agoraMs < this.skillAteMs && this.skillTexto) {
           const rest = (this.skillAteMs - agoraMs) / 850;
+          ctx.font = '800 10px "Nunito", "Nunito Sans", system-ui, sans-serif';
+          ctx.strokeText(this.skillTexto, jx, jy - 53);
           ctx.fillStyle = '#ffd75e';
-          ctx.font = 'bold 12px "Pixelify Sans", system-ui, sans-serif';
-          ctx.fillText(this.skillTexto, jx, jy - 48);
+          ctx.fillText(this.skillTexto, jx, jy - 53);
           ctx.fillStyle = '#11162a';
-          ctx.fillRect(jx - 22, jy - 44, 44, 4);
+          ctx.fillRect(jx - 20, jy - 49, 40, 4);
           ctx.fillStyle = '#5fd3f5';
-          ctx.fillRect(jx - 22, jy - 44, 44 * (1 - rest), 4);
+          ctx.fillRect(jx - 20, jy - 49, 40 * (1 - rest), 4);
         }
       },
     });
 
-    // Ordenação por Y em um único canvas
     entidades.sort((a, b) => a.y - b.y);
     for (const ent of entidades) {
       ent.desenhar();
     }
 
-    // Números de dano com object pool
-    this.poolDano.atualizarEDesenhar(ctx, agoraMs, camRenderX, camRenderY);
+    this.poolDano.atualizarEDesenhar(ctx, camRenderX, camRenderY, agoraMs);
+    ctx.restore();
   }
 }

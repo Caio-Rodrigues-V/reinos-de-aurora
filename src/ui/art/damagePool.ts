@@ -90,10 +90,12 @@ export class PoolNumerosDano {
       const fontSize = Math.max(11, Math.round(tamanhoBase * escala));
 
       ctx.globalAlpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
-      ctx.font = `bold ${fontSize}px "Pixelify Sans", system-ui, sans-serif`;
+      ctx.font = `800 ${fontSize}px "Nunito", "Nunito Sans", system-ui, sans-serif`;
 
-      ctx.fillStyle = '#1a1426';
-      ctx.fillText(item.texto, Math.round(px) + 1, Math.round(py) + 1);
+      ctx.strokeStyle = '#1a1426';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(item.texto, Math.round(px), Math.round(py));
       ctx.fillStyle = item.cor;
       ctx.fillText(item.texto, Math.round(px), Math.round(py));
     }
