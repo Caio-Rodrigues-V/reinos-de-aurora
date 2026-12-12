@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
 import { migrarSave, type SaveJogo } from '../game/save';
 
 export interface PersonagemNuvem {
@@ -247,4 +248,26 @@ export async function excluirPersonagemNuvem(
     return { sucesso: false, mensagem: error.message };
   }
   return { sucesso: true, mensagem: 'Personagem removido da nuvem.' };
+}
+
+export async function enviarAcaoServidor(
+  characterId: string,
+  acao: AcaoJogo
+): Promise<RespostaAcaoServidor | null> {
+  const sb = obterSupabase();
+  if (!sb) return null;
+
+  try {
+    const { data, error } = await sb.functions.invoke('game-action', {
+      body: { characterId, acao },
+    });
+    if (error || !data) return null;
+    const resp = data as RespostaAcaoServidor;
+    if (!resp.save) return null;
+    const migrado = migrarSave(resp.save);
+    if (!migrado) return null;
+    return { ...resp, save: migrado };
+  } catch {
+    return null;
+  }
 }

@@ -1,3 +1,4 @@
+import type { AcaoJogo } from '../game/actions';
 import {
   DURACAO_TICK_MS,
   MAPA_ALTURA,
@@ -82,7 +83,10 @@ import {
   tentarCarregarSpritesheet,
 } from './sprites';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
-import { sincronizarPersonagemNuvem } from './supabase';
+import {
+  enviarAcaoServidor,
+  sincronizarPersonagemNuvem,
+} from './supabase';
 
 type AbaAtiva =
   | 'caca'
@@ -136,6 +140,24 @@ export function montarAplicacao(
   let ultimoEventoSomId = 0;
   tentarCarregarSpritesheet('monsters');
   tentarCarregarSpritesheet('classes');
+
+  function despacharAcaoServidor(acao: AcaoJogo): void {
+    if (!estadoNuvemUi.usuario || !estadoNuvemUi.personagemAtivoId) return;
+    void enviarAcaoServidor(estadoNuvemUi.personagemAtivoId, acao).then(
+      (resp) => {
+        if (!resp) return;
+        save = resp.save;
+        if (resp.resumoDormir) {
+          resumoDormir = resp.resumoDormir;
+        }
+        estadoNuvemUi.ultimoSyncTexto = `Servidor: ${new Date().toLocaleTimeString(
+          'pt-BR'
+        )}`;
+        salvarJogoLocal(save);
+        render();
+      }
+    );
+  }
 
   function desenharFormaClasse(
     ctx: CanvasRenderingContext2D,
@@ -584,6 +606,10 @@ export function montarAplicacao(
     btnAtalhoCaca.textContent = estadoCaca.cacando ? 'Parar Caça' : 'Caçar';
     btnAtalhoCaca.addEventListener('click', () => {
       alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
+      despacharAcaoServidor({
+        tipo: 'alternar_caca',
+        ligar: estadoCaca.cacando,
+      });
       render();
     });
 
@@ -894,6 +920,10 @@ export function montarAplicacao(
       : 'Ligar Bot de Caça';
     btnHunt.addEventListener('click', () => {
       alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
+      despacharAcaoServidor({
+        tipo: 'alternar_caca',
+        ligar: estadoCaca.cacando,
+      });
       render();
     });
 
@@ -992,6 +1022,7 @@ export function montarAplicacao(
           : 'Ir para este mapa';
       btnSelect.addEventListener('click', () => {
         selecionarMapa(personagem, estadoCaca, mapa.id);
+        despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId: mapa.id });
         render();
       });
 
@@ -1043,18 +1074,27 @@ export function montarAplicacao(
     salvarJogoLocal(save);
   }, 10000);
 
-  // Sincronização na nuvem a cada 60 segundos
+  // Sincronização autoritativa no servidor a cada 60 segundos
   window.setInterval(() => {
     if (estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId) {
-      void sincronizarPersonagemNuvem(
-        estadoNuvemUi.personagemAtivoId,
-        save
-      ).then((res) => {
-        if (res.sucesso) {
-          estadoNuvemUi.ultimoSyncTexto = `Sync: ${new Date().toLocaleTimeString(
+      const charId = estadoNuvemUi.personagemAtivoId;
+      void enviarAcaoServidor(charId, { tipo: 'sincronizar' }).then((resp) => {
+        if (resp) {
+          save = resp.save;
+          estadoNuvemUi.ultimoSyncTexto = `Servidor: ${new Date().toLocaleTimeString(
             'pt-BR'
           )}`;
+          salvarJogoLocal(save);
+          render();
+          return;
         }
+        void sincronizarPersonagemNuvem(charId, save).then((res) => {
+          if (res.sucesso) {
+            estadoNuvemUi.ultimoSyncTexto = `Sync: ${new Date().toLocaleTimeString(
+              'pt-BR'
+            )}`;
+          }
+        });
       });
     }
   }, 60000);
