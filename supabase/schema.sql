@@ -269,3 +269,83 @@ begin
   );
 end;
 $$;
+
+-- =========================================================
+-- ETAPA 18: Grupos (até 6), Clãs e Chat Realtime
+-- =========================================================
+
+create table if not exists public.parties (
+  id uuid primary key default gen_random_uuid(),
+  leader_user_id uuid not null references auth.users(id) on delete cascade,
+  leader_name text not null,
+  min_level int not null default 1,
+  max_level int not null default 99,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.party_members (
+  party_id uuid not null references public.parties(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  character_name text not null,
+  nivel_base int not null default 1,
+  postura text not null default 'dano' check (postura in ('tanque', 'dano', 'suporte')),
+  seguir_lider boolean not null default true,
+  joined_at timestamptz not null default now(),
+  primary key (party_id, user_id)
+);
+
+alter table public.parties enable row level security;
+alter table public.party_members enable row level security;
+
+create policy "parties_select_all" on public.parties for select using (true);
+create policy "parties_insert_own" on public.parties for insert with check (auth.uid() = leader_user_id);
+create policy "parties_delete_own" on public.parties for delete using (auth.uid() = leader_user_id);
+
+create policy "party_members_select_all" on public.party_members for select using (true);
+create policy "party_members_insert_own" on public.party_members for insert with check (auth.uid() = user_id);
+create policy "party_members_delete_own" on public.party_members for delete using (auth.uid() = user_id);
+
+create table if not exists public.guilds (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null unique check (char_length(nome) between 2 and 24),
+  emblema text not null default '★',
+  leader_user_id uuid not null references auth.users(id) on delete cascade,
+  xp_cla int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.guild_members (
+  guild_id uuid not null references public.guilds(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  character_name text not null,
+  cargo text not null default 'Membro' check (cargo in ('Líder', 'Oficial', 'Membro')),
+  joined_at timestamptz not null default now(),
+  primary key (guild_id, user_id)
+);
+
+alter table public.guilds enable row level security;
+alter table public.guild_members enable row level security;
+
+create policy "guilds_select_all" on public.guilds for select using (true);
+create policy "guilds_insert_own" on public.guilds for insert with check (auth.uid() = leader_user_id);
+
+create policy "guild_members_select_all" on public.guild_members for select using (true);
+create policy "guild_members_insert_own" on public.guild_members for insert with check (auth.uid() = user_id);
+create policy "guild_members_delete_own" on public.guild_members for delete using (auth.uid() = user_id);
+
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  canal text not null check (canal in ('global', 'comercio', 'cla', 'grupo')),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  sender_name text not null,
+  mensagem text not null check (char_length(mensagem) between 1 and 240),
+  created_at timestamptz not null default now()
+);
+
+alter table public.chat_messages enable row level security;
+
+create policy "chat_messages_select_all" on public.chat_messages for select using (true);
+create policy "chat_messages_insert_own" on public.chat_messages for insert with check (auth.uid() = user_id);
+
+-- Habilita Realtime na tabela chat_messages
+alter publication supabase_realtime add table public.chat_messages;

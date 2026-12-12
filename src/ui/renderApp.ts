@@ -75,6 +75,13 @@ import {
   type EstadoSkillsUi,
 } from './renderSkills';
 import {
+  carregarDadosSocial,
+  criarEstadoSocialUi,
+  registrarAnuncioCartaLocal,
+  renderizarSocial,
+  type EstadoSocialUi,
+} from './renderSocial';
+import {
   definirMudo,
   estaMudo,
   tocarSomAtaque,
@@ -90,7 +97,9 @@ import {
 } from './sprites';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 import {
+  assinarChatRealtime,
   enviarAcaoServidor,
+  enviarMensagemChatNuvem,
   sincronizarPersonagemNuvem,
 } from './supabase';
 
@@ -103,6 +112,7 @@ type AbaAtiva =
   | 'cartas'
   | 'enciclopedia'
   | 'mercado'
+  | 'social'
   | 'analise'
   | 'conta'
   | 'ficha'
@@ -139,6 +149,7 @@ export function montarAplicacao(
     criarEstadoEnciclopediaUi();
   const estadoMercadoUi: EstadoMercadoRankingUi =
     criarEstadoMercadoRankingUi();
+  const estadoSocialUi: EstadoSocialUi = criarEstadoSocialUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
   const estadoNuvemUi: EstadoNuvemUi = criarEstadoNuvemUi();
   const debugAtivo =
@@ -380,6 +391,7 @@ export function montarAplicacao(
         abaAtiva === 'mochila' ||
         abaAtiva === 'enciclopedia' ||
         abaAtiva === 'mercado' ||
+        abaAtiva === 'social' ||
         abaAtiva === 'conta') &&
       editandoInput
     ) {
@@ -532,6 +544,17 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabSocial = document.createElement('button');
+    btnTabSocial.type = 'button';
+    btnTabSocial.className =
+      abaAtiva === 'social' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabSocial.textContent = 'Social';
+    btnTabSocial.addEventListener('click', () => {
+      abaAtiva = 'social';
+      void carregarDadosSocial(estadoSocialUi, render);
+      render();
+    });
+
     const btnTabAnalise = document.createElement('button');
     btnTabAnalise.type = 'button';
     btnTabAnalise.className =
@@ -570,6 +593,7 @@ export function montarAplicacao(
       btnTabCartas,
       btnTabEnciclopedia,
       btnTabMercado,
+      btnTabSocial,
       btnTabAnalise,
       btnTabConta,
       btnTabFicha
@@ -780,6 +804,8 @@ export function montarAplicacao(
         estadoMercadoUi,
         render
       );
+    } else if (abaAtiva === 'social') {
+      renderizarSocial(contentHost, save, estadoSocialUi, render);
     } else if (abaAtiva === 'analise') {
       renderizarAnalise(
         contentHost,
@@ -1094,6 +1120,18 @@ export function montarAplicacao(
       save.estadoCaca.destaqueCarta.cartaId !== cartaAntes
     ) {
       tocarSomLoot();
+      registrarAnuncioCartaLocal(
+        estadoSocialUi,
+        save.personagem.nome,
+        save.estadoCaca.destaqueCarta.nome
+      );
+      if (estadoNuvemUi.usuario) {
+        void enviarMensagemChatNuvem(
+          'global',
+          'Anúncio',
+          `${save.personagem.nome} encontrou ${save.estadoCaca.destaqueCarta.nome}!`
+        );
+      }
     }
 
     render();
@@ -1134,4 +1172,13 @@ export function montarAplicacao(
   });
 
   void atualizarEstadoNuvem(estadoNuvemUi, render);
+  assinarChatRealtime((msg) => {
+    estadoSocialUi.mensagensPorCanal[msg.canal].push(msg);
+    if (estadoSocialUi.mensagensPorCanal[msg.canal].length > 40) {
+      estadoSocialUi.mensagensPorCanal[msg.canal].shift();
+    }
+    if (abaAtiva === 'social') {
+      render();
+    }
+  });
 }

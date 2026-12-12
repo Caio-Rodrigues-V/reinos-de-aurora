@@ -5,6 +5,7 @@ import {
   type ConfiguracaoBot,
   type ConfiguracaoBotDados,
   type ModoAtaqueBot,
+  type PosturaGrupoBot,
 } from '../game/bot';
 import { definirBotLigado, type EstadoCaca } from '../game/combat';
 import { obterTodasHabilidadesClasse } from '../game/data/classes';
@@ -18,6 +19,7 @@ export type AbaBot =
   | 'sobrevivencia'
   | 'coleta'
   | 'cidade'
+  | 'grupo'
   | 'perfis'
   | 'avancado';
 
@@ -55,6 +57,7 @@ function aplicarRascunho(
   config.sobrevivencia = copia.sobrevivencia;
   config.coleta = copia.coleta;
   config.cidade = copia.cidade;
+  config.grupo = copia.grupo;
 }
 
 const ABAS_BOT: Array<{ id: AbaBot; rotulo: string }> = [
@@ -64,6 +67,7 @@ const ABAS_BOT: Array<{ id: AbaBot; rotulo: string }> = [
   { id: 'sobrevivencia', rotulo: 'Sobrevivência' },
   { id: 'coleta', rotulo: 'Coleta' },
   { id: 'cidade', rotulo: 'Cidade' },
+  { id: 'grupo', rotulo: 'Grupo' },
   { id: 'perfis', rotulo: 'Perfis' },
   { id: 'avancado', rotulo: 'Avançado' },
 ];
@@ -470,6 +474,50 @@ export function renderizarConfiguracaoBot(
         }
       )
     );
+  } else if (ui.aba === 'grupo') {
+    const grupoAtual = ui.rascunho.grupo ?? {
+      postura: 'dano' as PosturaGrupoBot,
+      seguirLider: true,
+    };
+    ui.rascunho.grupo = grupoAtual;
+
+    const selWrap = document.createElement('div');
+    selWrap.className = 'bot-field';
+    selWrap.innerHTML = `<label for="bot-postura-grupo">Postura do bot em grupo</label>`;
+    const sel = document.createElement('select');
+    sel.id = 'bot-postura-grupo';
+    sel.className = 'name-input';
+    sel.style.width = '100%';
+    const posturas: Array<{ id: PosturaGrupoBot; label: string }> = [
+      { id: 'tanque', label: 'Tanque (segurar monstros)' },
+      { id: 'dano', label: 'Dano (focar eliminação)' },
+      { id: 'suporte', label: 'Suporte (priorizar curas e buffs)' },
+    ];
+    for (const p of posturas) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.label;
+      opt.selected = grupoAtual.postura === p.id;
+      sel.appendChild(opt);
+    }
+    sel.addEventListener('change', () => {
+      grupoAtual.postura = sel.value as PosturaGrupoBot;
+    });
+    selWrap.appendChild(sel);
+    content.appendChild(selWrap);
+
+    const checkSeguir = document.createElement('label');
+    checkSeguir.className = 'check-row';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = grupoAtual.seguirLider;
+    cb.addEventListener('change', () => {
+      grupoAtual.seguirLider = cb.checked;
+    });
+    const sp = document.createElement('span');
+    sp.textContent = 'Seguir o líder do grupo automaticamente';
+    checkSeguir.append(cb, sp);
+    content.appendChild(checkSeguir);
   } else if (ui.aba === 'perfis') {
     const saveRow = document.createElement('div');
     saveRow.className = 'actions-row';

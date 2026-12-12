@@ -5,6 +5,8 @@ export type ModoAtaqueBot =
   | 'habilidades_e_basico'
   | 'so_habilidades';
 
+export type PosturaGrupoBot = 'tanque' | 'dano' | 'suporte';
+
 export interface RegraSuporteBot {
   id: string;
   nome: string;
@@ -41,6 +43,10 @@ export interface ConfiguracaoBotDados {
     reabastecerPocoesHp: number;
     reabastecerPocoesSp: number;
   };
+  grupo?: {
+    postura: PosturaGrupoBot;
+    seguirLider: boolean;
+  };
 }
 
 export interface PerfilBot {
@@ -75,6 +81,10 @@ export function clonarDadosBot(
       itensIgnorados: [...dados.coleta.itensIgnorados],
     },
     cidade: { ...dados.cidade },
+    grupo: {
+      postura: dados.grupo?.postura ?? 'dano',
+      seguirLider: dados.grupo?.seguirLider ?? true,
+    },
   };
 }
 
@@ -120,6 +130,10 @@ export function criarConfiguracaoBotPadrao(): ConfiguracaoBot {
       voltarSemPocoes: true,
       reabastecerPocoesHp: 20,
       reabastecerPocoesSp: 10,
+    },
+    grupo: {
+      postura: 'dano',
+      seguirLider: true,
     },
     perfis: [],
   };

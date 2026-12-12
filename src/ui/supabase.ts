@@ -1,5 +1,11 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
+import {
+  DIFERENCA_MAX_NIVEL_GRUPO,
+  MAX_MEMBROS_GRUPO,
+  podeDividirXpGrupo,
+  type CanalChat,
+} from '../game/chatFilter';
 import { migrarSave, type SaveJogo } from '../game/save';
 import type { EquipamentosPersonagem, ItemNaMochila } from '../game/types';
 
@@ -39,6 +45,29 @@ export interface OfertaCompraMercado {
 export interface RegistroHistoricoPreco {
   price_coroas: number;
   sold_at: string;
+}
+
+export interface MensagemChatNuvem {
+  id: string;
+  canal: CanalChat;
+  sender_name: string;
+  mensagem: string;
+  created_at: string;
+}
+
+export interface GrupoNuvem {
+  id: string;
+  leader_name: string;
+  min_level: number;
+  max_level: number;
+  membros_count: number;
+}
+
+export interface ClaNuvem {
+  id: string;
+  nome: string;
+  emblema: string;
+  xp_cla: number;
 }
 
 export interface PersonagemNuvem {
@@ -451,4 +480,216 @@ export async function buscarHistoricoPreco(
     .order('sold_at', { ascending: false })
     .limit(50);
   return (data ?? []) as RegistroHistoricoPreco[];
+}
+
+export async function listarMensagensChat(
+  canal: CanalChat
+): Promise<MensagemChatNuvem[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const { data } = await sb
+    .from('chat_messages')
+    .select('id, canal, sender_name, mensagem, created_at')
+    .eq('canal', canal)
+    .order('created_at', { ascending: false })
+    .limit(30);
+  return ((data ?? []) as MensagemChatNuvem[]).reverse();
+}
+
+export async function enviarMensagemChatNuvem(
+  canal: CanalChat,
+  senderName: string,
+  mensagem: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) {
+    return { sucesso: false, mensagem: 'Entre na aba Conta para enviar no chat online.' };
+  }
+  const { error } = await sb.from('chat_messages').insert({
+    canal,
+    user_id: user.id,
+    sender_name: senderName,
+    mensagem,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: 'Enviado.' };
+}
+
+export function assinarChatRealtime(
+  aoReceber: (msg: MensagemChatNuvem) => void
+): () => void {
+  const sb = obterSupabase();
+  if (!sb) return () => {};
+  const channel = sb
+    .channel('chat_messages_realtime')
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'chat_messages' },
+      (payload) => {
+        if (payload.new) {
+          aoReceber(payload.new as MensagemChatNuvem);
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void sb.removeChannel(channel);
+  };
+}
+
+export async function listarGruposNuvem(): Promise<GrupoNuvem[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const { data: parties } = await sb
+    .from('parties')
+    .select('id, leader_name, min_level, max_level')
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  const { data: members } = await sb.from('party_members').select('party_id');
+  const contagem: Record<string, number> = {};
+  for (const m of members ?? []) {
+    const pid = String((m as { party_id: string }).party_id);
+    contagem[pid] = (contagem[pid] ?? 0) + 1;
+  }
+
+  return (parties ?? []).map((p) => ({
+    id: String(p.id),
+    leader_name: String(p.leader_name),
+    min_level: Number(p.min_level),
+    max_level: Number(p.max_level),
+    membros_count: contagem[String(p.id)] ?? 1,
+  }));
+}
+
+export async function criarGrupoNuvem(
+  characterName: string,
+  nivelBase: number
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) return { sucesso: false, mensagem: 'Faça login na aba Conta.' };
+
+  const minLv = Math.max(1, nivelBase - DIFERENCA_MAX_NIVEL_GRUPO);
+  const maxLv = Math.min(99, nivelBase + DIFERENCA_MAX_NIVEL_GRUPO);
+
+  const { data, error } = await sb
+    .from('parties')
+    .insert({
+      leader_user_id: user.id,
+      leader_name: characterName,
+      min_level: minLv,
+      max_level: maxLv,
+    })
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    return { sucesso: false, mensagem: error?.message ?? 'Erro ao criar grupo.' };
+  }
+
+  await sb.from('party_members').insert({
+    party_id: data.id,
+    user_id: user.id,
+    character_name: characterName,
+    nivel_base: nivelBase,
+  });
+
+  return { sucesso: true, mensagem: `Grupo criado (Nv. ${minLv}–${maxLv}).` };
+}
+
+export async function entrarGrupoNuvem(
+  party: GrupoNuvem,
+  characterName: string,
+  nivelBase: number
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) return { sucesso: false, mensagem: 'Faça login na aba Conta.' };
+
+  if (party.membros_count >= MAX_MEMBROS_GRUPO) {
+    return { sucesso: false, mensagem: 'Grupo lotado (máximo 6 jogadores).' };
+  }
+  const nivelRef = Math.round((party.min_level + party.max_level) / 2);
+  if (!podeDividirXpGrupo(nivelRef, nivelBase)) {
+    return {
+      sucesso: false,
+      mensagem: `Diferença máxima de ${DIFERENCA_MAX_NIVEL_GRUPO} níveis para dividir XP.`,
+    };
+  }
+
+  const { error } = await sb.from('party_members').insert({
+    party_id: party.id,
+    user_id: user.id,
+    character_name: characterName,
+    nivel_base: nivelBase,
+  });
+
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `Entrou no grupo de ${party.leader_name}!` };
+}
+
+export async function listarClasNuvem(): Promise<ClaNuvem[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const { data } = await sb
+    .from('guilds')
+    .select('id, nome, emblema, xp_cla')
+    .order('xp_cla', { ascending: false })
+    .limit(20);
+  return (data ?? []) as ClaNuvem[];
+}
+
+export async function criarClaNuvem(
+  nome: string,
+  emblema: string,
+  characterName: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) return { sucesso: false, mensagem: 'Faça login na aba Conta.' };
+
+  const { data, error } = await sb
+    .from('guilds')
+    .insert({
+      nome: nome.trim(),
+      emblema,
+      leader_user_id: user.id,
+    })
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    return { sucesso: false, mensagem: error?.message ?? 'Erro ao criar clã.' };
+  }
+
+  await sb.from('guild_members').insert({
+    guild_id: data.id,
+    user_id: user.id,
+    character_name: characterName,
+    cargo: 'Líder',
+  });
+
+  return { sucesso: true, mensagem: `Clã "${nome.trim()}" fundado!` };
+}
+
+export async function entrarClaNuvem(
+  guild: ClaNuvem,
+  characterName: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  const user = await obterUsuarioAtual();
+  if (!sb || !user) return { sucesso: false, mensagem: 'Faça login na aba Conta.' };
+
+  const { error } = await sb.from('guild_members').insert({
+    guild_id: guild.id,
+    user_id: user.id,
+    character_name: characterName,
+    cargo: 'Membro',
+  });
+
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `Entrou no clã ${guild.nome}!` };
 }
