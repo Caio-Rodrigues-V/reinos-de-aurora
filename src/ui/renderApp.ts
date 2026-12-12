@@ -769,6 +769,33 @@ export function montarAplicacao(
       viewport.appendChild(modal);
     }
 
+    // Aviso e barra de HP do chefe no topo
+    const chefeVivo = estadoCaca.monstrosNoMapa.find((m) => m.vivo && m.isChefe);
+    const bossWrap = document.createElement('div');
+    bossWrap.id = 'hud-boss-wrap';
+    bossWrap.className = 'hud-box hud-alert-banner';
+    bossWrap.style.display = chefeVivo ? 'block' : 'none';
+    bossWrap.style.borderColor = '#e8505b';
+    const bossPct = chefeVivo
+      ? Math.max(0, Math.min(100, Math.round((chefeVivo.hpAtual / chefeVivo.hpMaximo) * 100)))
+      : 0;
+    bossWrap.innerHTML = `
+      <div class="panel-header" style="margin-bottom:4px">
+        <strong id="hud-boss-nome" style="color:#ff8f8f">${
+          chefeVivo
+            ? `O chefe ${chefeVivo.definicao.nome} apareceu!`
+            : ''
+        }</strong>
+        <span id="hud-boss-hp-text" style="font-size:12px">${
+          chefeVivo ? `${chefeVivo.hpAtual}/${chefeVivo.hpMaximo}` : ''
+        }</span>
+      </div>
+      <div class="bar-track" style="height:10px">
+        <div class="bar-fill" id="hud-boss-hp-bar" style="width:${bossPct}%;background:#d63948"></div>
+      </div>
+    `;
+    viewport.appendChild(bossWrap);
+
     // Destaque de carta / resumo dormir
     if (estadoCaca.destaqueCarta) {
       const banner = document.createElement('div');
@@ -977,6 +1004,25 @@ export function montarAplicacao(
 
     const acaoBotEl = document.getElementById('hud-acao-bot');
     if (acaoBotEl) acaoBotEl.textContent = estadoCaca.acaoAtualBot;
+
+    const chefeVivo = estadoCaca.monstrosNoMapa.find((m) => m.vivo && m.isChefe);
+    const bossWrap = document.getElementById('hud-boss-wrap');
+    if (bossWrap) {
+      if (chefeVivo) {
+        bossWrap.style.display = 'block';
+        const bossNome = document.getElementById('hud-boss-nome');
+        if (bossNome) bossNome.textContent = `O chefe ${chefeVivo.definicao.nome} apareceu!`;
+        const bossText = document.getElementById('hud-boss-hp-text');
+        if (bossText) bossText.textContent = `${chefeVivo.hpAtual}/${chefeVivo.hpMaximo}`;
+        const bossBar = document.getElementById('hud-boss-hp-bar');
+        if (bossBar) {
+          const pct = Math.max(0, Math.min(100, Math.round((chefeVivo.hpAtual / chefeVivo.hpMaximo) * 100)));
+          bossBar.style.width = `${pct}%`;
+        }
+      } else {
+        bossWrap.style.display = 'none';
+      }
+    }
 
     const logBox = document.getElementById('hud-combat-log');
     if (logBox) {

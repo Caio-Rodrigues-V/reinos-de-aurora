@@ -188,6 +188,20 @@ export function renderizarConfiguracaoBot(
       label.append(cb, txt);
       list.appendChild(label);
     }
+
+    const labelChefe = document.createElement('label');
+    labelChefe.className = 'check-row';
+    const cbChefe = document.createElement('input');
+    cbChefe.type = 'checkbox';
+    cbChefe.checked = ui.rascunho.cacarChefe !== false;
+    cbChefe.addEventListener('change', () => {
+      ui.rascunho.cacarChefe = cbChefe.checked;
+    });
+    const txtChefe = document.createElement('span');
+    txtChefe.textContent = `Caçar chefe (${mapaAlvo.chefe.nome} — Nv. ${mapaAlvo.chefe.nivel})`;
+    labelChefe.append(cbChefe, txtChefe);
+    list.appendChild(labelChefe);
+
     content.appendChild(list);
   } else if (ui.aba === 'ataque') {
     const modos: Array<{ id: ModoAtaqueBot; label: string }> = [

@@ -54,6 +54,8 @@ export interface MonstroNoMapa {
   hpAtual: number;
   hpMaximo: number;
   isElite: boolean;
+  isChefe?: boolean;
+  ticksRestantesDespawn?: number;
   vivo: boolean;
   ticksRespawnRestantes: number;
   acumuladorAtaque: number;
@@ -158,6 +160,9 @@ export interface EstadoCaca {
   contadoresSessao: ContadoresSessaoBot;
   logCombate: string[];
   itensColetados: Record<string, ItemColetadoResumo>;
+  abatesPorMapa?: Record<string, number>;
+  avisoChefe?: string | null;
+  chefesDerrotados?: Record<string, number>;
 }
 
 export const TAMANHO_CELULA = 16;
@@ -234,6 +239,9 @@ export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
       itensColetados: 0,
       idasCidade: 0,
     },
+    abatesPorMapa: {},
+    avisoChefe: null,
+    chefesDerrotados: {},
     logCombate: ['Você está descansando na cidade inicial.'],
     itensColetados: {},
   };
@@ -551,6 +559,7 @@ export function selecionarMapa(
 
   estado.mapaAtualId = mapa.id;
   estado.acumuladorAtaqueJogador = 0;
+  estado.avisoChefe = null;
   popularMapa(estado, mapa);
 
   if (estado.cacando && !estado.emCidade) {
@@ -722,8 +731,26 @@ function executarReabastecimentoCidade(
 }
 
 function atualizarRespawnsMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
-  for (let i = 0; i < estado.monstrosNoMapa.length; i += 1) {
+  for (let i = estado.monstrosNoMapa.length - 1; i >= 0; i -= 1) {
     const m = estado.monstrosNoMapa[i];
+    if (m.isChefe) {
+      if (!m.vivo) {
+        estado.monstrosNoMapa.splice(i, 1);
+        continue;
+      }
+      if (m.ticksRestantesDespawn !== undefined) {
+        m.ticksRestantesDespawn -= 1;
+        if (m.ticksRestantesDespawn <= 0) {
+          estado.monstrosNoMapa.splice(i, 1);
+          estado.avisoChefe = null;
+          if (estado.alvoMonstroUid === m.uid) {
+            estado.alvoMonstroUid = null;
+          }
+          registrarLog(estado, `${m.definicao.nome} desapareceu após 5 minutos.`);
+        }
+      }
+      continue;
+    }
     if (!m.vivo) {
       m.ticksRespawnRestantes -= 1;
       if (m.ticksRespawnRestantes <= 0) {
@@ -1022,13 +1049,19 @@ export function processarTickCombate(
   const idsPermitidos = new Set(
     configBot.alvosPorMapa[mapa.id] ?? mapa.monstros.map((m) => m.id)
   );
+  const priorizarChefe = configBot.cacarChefe !== false;
+  const chefeVivo = priorizarChefe
+    ? estado.monstrosNoMapa.find((m) => m.vivo && m.isChefe)
+    : undefined;
 
-  let alvo = estado.monstrosNoMapa.find(
-    (m) =>
-      m.uid === estado.alvoMonstroUid &&
-      m.vivo &&
-      idsPermitidos.has(m.definicao.id)
-  );
+  let alvo = chefeVivo
+    ? chefeVivo
+    : estado.monstrosNoMapa.find(
+        (m) =>
+          m.uid === estado.alvoMonstroUid &&
+          m.vivo &&
+          (idsPermitidos.has(m.definicao.id) || m.isChefe)
+      );
 
   if (!alvo) {
     const candidatos = estado.monstrosNoMapa
@@ -1039,8 +1072,8 @@ export function processarTickCombate(
           distancia(estado.jogadorX, estado.jogadorY, b.x, b.y)
       );
     alvo = candidatos[0];
-    estado.alvoMonstroUid = alvo ? alvo.uid : null;
   }
+  estado.alvoMonstroUid = alvo ? alvo.uid : null;
 
   if (!alvo) {
     estado.acaoAtualBot = 'Procurando próximo monstro...';
@@ -1297,8 +1330,43 @@ export function processarTickCombate(
       );
     }
 
-    if (!alvo.isElite) {
-      estado.monstrosComunsMortos += 1;
+    if (alvo.isChefe) {
+      estado.avisoChefe = null;
+      estado.chefesDerrotados = estado.chefesDerrotados ?? {};
+      estado.chefesDerrotados[mapa.id] = (estado.chefesDerrotados[mapa.id] ?? 0) + 1;
+    } else {
+      if (!alvo.isElite) {
+        estado.monstrosComunsMortos += 1;
+      }
+      estado.abatesPorMapa = estado.abatesPorMapa ?? {};
+      const abatesMapa = (estado.abatesPorMapa[mapa.id] ?? 0) + 1;
+      estado.abatesPorMapa[mapa.id] = abatesMapa;
+      const jaTemChefeVivo = estado.monstrosNoMapa.some((m) => m.vivo && m.isChefe);
+      if (abatesMapa % 300 === 0 && !jaTemChefeVivo) {
+        const posChefe = sortearPosicaoMapa(estado);
+        estado.monstrosNoMapa.push({
+          uid: estado.proximoUid++,
+          definicao: mapa.chefe,
+          x: posChefe.x,
+          y: posChefe.y,
+          anteriorX: posChefe.x,
+          anteriorY: posChefe.y,
+          andando: false,
+          caminho: [],
+          acumuladorMovMs: 0,
+          ticksAteVagar: 50,
+          hpAtual: mapa.chefe.hpMaximo,
+          hpMaximo: mapa.chefe.hpMaximo,
+          isElite: false,
+          isChefe: true,
+          ticksRestantesDespawn: 6000,
+          vivo: true,
+          ticksRespawnRestantes: 0,
+          acumuladorAtaque: 0,
+        });
+        estado.avisoChefe = `O chefe ${mapa.chefe.nome} apareceu!`;
+        registrarLog(estado, `[CHEFE] ${estado.avisoChefe}`);
+      }
     }
 
     const multDropVip = isVip ? 1.2 : 1;
@@ -1364,7 +1432,7 @@ export function processarTickCombate(
       }
     }
 
-    const prefixo = alvo.isElite ? '[ELITE] ' : '';
+    const prefixo = alvo.isChefe ? '[CHEFE] ' : alvo.isElite ? '[ELITE] ' : '';
     registrarLog(
       estado,
       `${prefixo}${alvo.definicao.nome} derrotado (+${xpBaseGanho} XP, +${coroasGanhas} Coroas).`

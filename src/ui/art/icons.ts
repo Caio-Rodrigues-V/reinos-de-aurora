@@ -22,6 +22,7 @@ export const COR_RARIDADE_ICONE: Record<RaridadeItem, string> = {
   comum: '#d3d8e2',
   incomum: '#8fdc5a',
   raro: '#6fd8f7',
+  epico: '#b57cf0',
   lendario: '#ffd75e',
 };
 

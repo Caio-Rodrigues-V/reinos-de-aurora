@@ -99,6 +99,8 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
     vipExpiresAtMs !== null ? vipExpiresAtMs > Date.now() : Boolean(obj.isVip);
 
   const estadoCaca = obj.estadoCaca;
+  estadoCaca.abatesPorMapa = estadoCaca.abatesPorMapa ?? {};
+  estadoCaca.avisoChefe = estadoCaca.avisoChefe ?? null;
   estadoCaca.jogadorAnteriorX =
     estadoCaca.jogadorAnteriorX ?? estadoCaca.jogadorX ?? 512;
   estadoCaca.jogadorAnteriorY =

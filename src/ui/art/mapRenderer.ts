@@ -562,6 +562,7 @@ export class RenderizadorMapa60fps {
             tempoSeg: (agoraMs + m.uid * 170) / 1000,
             flashBranco: flash,
             alpha: fadeIn,
+            escala: m.isChefe ? 1.5 : 1,
           });
           if (!ok) {
             ctx.fillStyle = flash

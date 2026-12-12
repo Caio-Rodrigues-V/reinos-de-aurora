@@ -76,6 +76,7 @@ export interface OpcoesDesenhoNinja {
   tempoSeg: number;
   flashBranco?: boolean;
   alpha?: number;
+  escala?: number;
 }
 
 /**
@@ -107,8 +108,17 @@ export function desenharAtorNinja(
     row = 0;
   }
 
-  const sx = (op.anim === 'morrer' && arte.temAtaque ? 0 : col) * 16;
-  const sy = row * 16;
+  const esc = op.escala ?? 1;
+  const ehBossStrip = op.id.startsWith('chefe-');
+  const fw = ehBossStrip ? Math.min(50, img.naturalWidth) : 16;
+  const fh = ehBossStrip ? img.naturalHeight : 16;
+  const numQuadrosBoss = ehBossStrip
+    ? Math.max(1, Math.floor(img.naturalWidth / Math.max(1, fw)))
+    : 1;
+  const sx = ehBossStrip
+    ? (Math.floor(op.tempoSeg / 0.16) % numQuadrosBoss) * fw
+    : (op.anim === 'morrer' && arte.temAtaque ? 0 : col) * 16;
+  const sy = ehBossStrip ? 0 : row * 16;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -116,36 +126,41 @@ export function desenharAtorNinja(
     ctx.globalAlpha = Math.max(0, Math.min(1, op.alpha));
   }
 
+  const dw = Math.round((ehBossStrip ? 18 : 16) * esc);
+  const dh = Math.round((ehBossStrip ? 18 : 16) * esc);
+
   // Sombra suave no chão
   ctx.fillStyle = 'rgba(13, 11, 18, 0.42)';
   ctx.beginPath();
-  ctx.ellipse(op.x, op.y + 5, 6, 2.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(op.x, op.y + 5 * esc, 6 * esc, 2.5 * esc, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const dx = Math.round(op.x - 8);
-  const dy = Math.round(op.y - 10);
+  const dx = Math.round(op.x - dw / 2);
+  const dy = Math.round(op.y - dh * 0.65);
 
   if (op.flashBranco) {
     if (!flashCanvas) {
       flashCanvas = document.createElement('canvas');
-      flashCanvas.width = 16;
-      flashCanvas.height = 16;
+    }
+    if (flashCanvas.width !== fw || flashCanvas.height !== fh) {
+      flashCanvas.width = fw;
+      flashCanvas.height = fh;
     }
     const fctx = flashCanvas.getContext('2d');
     if (fctx) {
-      fctx.clearRect(0, 0, 16, 16);
+      fctx.clearRect(0, 0, fw, fh);
       fctx.globalCompositeOperation = 'source-over';
-      fctx.drawImage(img, sx, sy, 16, 16, 0, 0, 16, 16);
+      fctx.drawImage(img, sx, sy, fw, fh, 0, 0, fw, fh);
       fctx.globalCompositeOperation = 'source-atop';
       fctx.fillStyle = '#ffffff';
-      fctx.fillRect(0, 0, 16, 16);
-      ctx.drawImage(flashCanvas, dx, dy, 16, 16);
+      fctx.fillRect(0, 0, fw, fh);
+      ctx.drawImage(flashCanvas, dx, dy, dw, dh);
       ctx.restore();
       return true;
     }
   }
 
-  ctx.drawImage(img, sx, sy, 16, 16, dx, dy, 16, 16);
+  ctx.drawImage(img, sx, sy, fw, fh, dx, dy, dw, dh);
   ctx.restore();
   return true;
 }

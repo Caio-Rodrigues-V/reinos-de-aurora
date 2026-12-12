@@ -17,6 +17,7 @@ export interface RegraSuporteBot {
 
 export interface ConfiguracaoBotDados {
   alvosPorMapa: Record<string, string[]>;
+  cacarChefe?: boolean;
   ataque: {
     modo: ModoAtaqueBot;
     rotacaoHabilidades: string[];
@@ -68,6 +69,7 @@ export function clonarDadosBot(
     alvosPorMapa: Object.fromEntries(
       Object.entries(dados.alvosPorMapa).map(([k, v]) => [k, [...v]])
     ),
+    cacarChefe: dados.cacarChefe ?? true,
     ataque: {
       ...dados.ataque,
       rotacaoHabilidades: [...dados.ataque.rotacaoHabilidades],
@@ -97,6 +99,7 @@ export function criarConfiguracaoBotPadrao(): ConfiguracaoBot {
   return {
     ligado: false,
     alvosPorMapa,
+    cacarChefe: true,
     ataque: {
       modo: 'habilidades_e_basico',
       rotacaoHabilidades: [],

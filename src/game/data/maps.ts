@@ -35,6 +35,7 @@ export interface DefinicaoMapa {
   filtroCor?: string;
   props: PropMapa[];
   monstros: DefinicaoMonstro[];
+  chefe: DefinicaoMonstro;
 }
 
 export const MAPAS: DefinicaoMapa[] = [
@@ -104,6 +105,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-besouro-rei',
+      nome: 'Rei Carapaça',
+      nivel: 8,
+      hpMaximo: 1425,
+      ataque: 32,
+      defesa: 8,
+      esquiva: 18,
+      xpBase: 1680,
+      xpClasse: 1120,
+      coroas: 390,
+      velocidadeMsPorCelula: 180,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'nucleo-carapaca', nome: 'Carapaça Real', chancePercent: 100 },
+        { itemId: 'elmo-carapaca', nome: 'Elmo do Rei Carapaça', chancePercent: 10 },
+      ],
+    },
   },
   {
     id: 'bosque-nebuloso',
@@ -171,6 +190,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-anciao-nevoa',
+      nome: 'Ancião da Névoa',
+      nivel: 16,
+      hpMaximo: 3450,
+      ataque: 72,
+      defesa: 15,
+      esquiva: 32,
+      xpBase: 4800,
+      xpClasse: 3200,
+      coroas: 1020,
+      velocidadeMsPorCelula: 190,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'essencia-nevoa-boss', nome: 'Semente da Névoa', chancePercent: 100 },
+        { itemId: 'manto-anciao', nome: 'Manto do Ancião', chancePercent: 10 },
+      ],
+    },
   },
   {
     id: 'ruinas-de-solis',
@@ -239,6 +276,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-guardiao-solis',
+      nome: 'Colosso de Solis',
+      nivel: 28,
+      hpMaximo: 9600,
+      ataque: 152,
+      defesa: 42,
+      esquiva: 42,
+      xpBase: 13600,
+      xpClasse: 8800,
+      coroas: 2760,
+      velocidadeMsPorCelula: 200,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'coracao-solis', nome: 'Coração de Solis', chancePercent: 100 },
+        { itemId: 'espada-solis-epica', nome: 'Lâmina Solar Épica', chancePercent: 10 },
+      ],
+    },
   },
   {
     id: 'desfiladeiro-da-bruma',
@@ -301,6 +356,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-dragao-bruma',
+      nome: 'Serpe Glacial',
+      nivel: 41,
+      hpMaximo: 21750,
+      ataque: 296,
+      defesa: 72,
+      esquiva: 75,
+      xpBase: 35200,
+      xpClasse: 23200,
+      coroas: 7200,
+      velocidadeMsPorCelula: 180,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'cristal-bruma', nome: 'Cristal da Bruma', chancePercent: 100 },
+        { itemId: 'botas-bruma-epica', nome: 'Botas da Bruma', chancePercent: 10 },
+      ],
+    },
   },
   {
     id: 'pantano-de-cinza',
@@ -348,6 +421,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-sapo-abissal',
+      nome: 'Senhor do Brejo',
+      nivel: 51,
+      hpMaximo: 35250,
+      ataque: 410,
+      defesa: 93,
+      esquiva: 88,
+      xpBase: 63200,
+      xpClasse: 40800,
+      coroas: 12000,
+      velocidadeMsPorCelula: 185,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'coroa-brejo', nome: 'Coroa do Brejo', chancePercent: 100 },
+        { itemId: 'anel-brejo-epico', nome: 'Anel do Brejo', chancePercent: 10 },
+      ],
+    },
   },
   {
     id: 'cidadela-de-vidro',
@@ -394,6 +485,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-samurai-vidro',
+      nome: 'General Espelhado',
+      nivel: 66,
+      hpMaximo: 61500,
+      ataque: 620,
+      defesa: 143,
+      esquiva: 110,
+      xpBase: 122000,
+      xpClasse: 78000,
+      coroas: 21600,
+      velocidadeMsPorCelula: 170,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'lamina-espelho-boss', nome: 'Estilhaço Real', chancePercent: 100 },
+        { itemId: 'armadura-vidro-epica', nome: 'Couraça de Cristal', chancePercent: 10 },
+      ],
+    },
   },
   {
     id: 'forja-vulcanica',
@@ -440,6 +549,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-senhor-forja',
+      nome: 'Titã da Forja',
+      nivel: 81,
+      hpMaximo: 103500,
+      ataque: 900,
+      defesa: 210,
+      esquiva: 125,
+      xpBase: 220000,
+      xpClasse: 140000,
+      coroas: 37500,
+      velocidadeMsPorCelula: 185,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'alma-forja', nome: 'Alma da Forja', chancePercent: 100 },
+        { itemId: 'machado-vulcao-epico', nome: 'Malho Vulcânico', chancePercent: 10 },
+      ],
+    },
   },
   {
     id: 'pico-estelar',
@@ -487,6 +614,24 @@ export const MAPAS: DefinicaoMapa[] = [
         ],
       },
     ],
+    chefe: {
+      id: 'chefe-dragao-estelar',
+      nome: 'Dragão Estelar',
+      nivel: 102,
+      hpMaximo: 187500,
+      ataque: 1360,
+      defesa: 300,
+      esquiva: 165,
+      xpBase: 448000,
+      xpClasse: 288000,
+      coroas: 72000,
+      velocidadeMsPorCelula: 165,
+      agressivo: true,
+      tabelaDrops: [
+        { itemId: 'essencia-estelar-boss', nome: 'Essência Estelar', chancePercent: 100 },
+        { itemId: 'coroa-estelar-epica', nome: 'Coroa Estelar', chancePercent: 10 },
+      ],
+    },
   },
 ];
 
