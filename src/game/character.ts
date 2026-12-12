@@ -44,6 +44,7 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
     nivelClasse: 1,
     xpClasse: 0,
     xpClasseProximo: xpNecessariaClasse(1),
+    coroas: 0,
     hp: 0,
     sp: 0,
     atributos: { ...ATRIBUTOS_INICIAIS },

@@ -38,6 +38,7 @@ export interface Personagem {
   nivelClasse: number;
   xpClasse: number;
   xpClasseProximo: number;
+  coroas: number;
   hp: number;
   sp: number;
   atributos: Atributos;
