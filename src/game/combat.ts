@@ -70,6 +70,15 @@ export interface ContadoresSessaoBot {
   idasCidade: number;
 }
 
+export interface EventoVisualCombate {
+  id: number;
+  tipo: 'dano' | 'critico' | 'skill' | 'cura' | 'nivel' | 'loot';
+  x: number;
+  y: number;
+  texto: string;
+  ticksRestantes: number;
+}
+
 export interface EstadoCaca {
   seed: number;
   proximoUid: number;
@@ -96,6 +105,10 @@ export interface EstadoCaca {
   recargaHabilidades: Record<string, number>;
   acaoAtualBot: string;
   destaqueCarta: { cartaId: string; nome: string; efeitoDescricao: string } | null;
+  eventosVisuais: EventoVisualCombate[];
+  ultimoAtaqueTick: number;
+  ultimoAlvoX: number;
+  ultimoAlvoY: number;
   contadoresSessao: ContadoresSessaoBot;
   logCombate: string[];
   itensColetados: Record<string, ItemColetadoResumo>;
@@ -142,6 +155,10 @@ export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
     recargaHabilidades: {},
     acaoAtualBot: 'Descansando na cidade',
     destaqueCarta: null,
+    eventosVisuais: [],
+    ultimoAtaqueTick: -10,
+    ultimoAlvoX: MAPA_LARGURA / 2,
+    ultimoAlvoY: MAPA_ALTURA / 2,
     contadoresSessao: {
       abates: 0,
       pocoesHpUsadas: 0,
@@ -161,6 +178,26 @@ function registrarLog(estado: EstadoCaca, mensagem: string): void {
   estado.logCombate.unshift(mensagem);
   if (estado.logCombate.length > MAX_LINHAS_LOG) {
     estado.logCombate.length = MAX_LINHAS_LOG;
+  }
+}
+
+function emitirEventoVisual(
+  estado: EstadoCaca,
+  tipo: EventoVisualCombate['tipo'],
+  x: number,
+  y: number,
+  texto: string
+): void {
+  estado.eventosVisuais.push({
+    id: estado.proximoUid++,
+    tipo,
+    x,
+    y,
+    texto,
+    ticksRestantes: 5,
+  });
+  if (estado.eventosVisuais.length > 18) {
+    estado.eventosVisuais.shift();
   }
 }
 
@@ -565,6 +602,9 @@ export function processarTickCombate(
   agoraMs = Date.now()
 ): void {
   estado.tickAtual += 1;
+  estado.eventosVisuais = (estado.eventosVisuais ?? [])
+    .map((ev) => ({ ...ev, ticksRestantes: ev.ticksRestantes - 1 }))
+    .filter((ev) => ev.ticksRestantes > 0);
   for (const habId of Object.keys(estado.recargaHabilidades)) {
     if (estado.recargaHabilidades[habId] > 0) {
       estado.recargaHabilidades[habId] -= 1;
@@ -794,6 +834,13 @@ export function processarTickCombate(
         if (defHab.curaHpBase) {
           const cura = defHab.curaHpBase + (nivel - 1) * 20;
           personagem.hp = Math.min(stats.hpMaximo, personagem.hp + cura);
+          emitirEventoVisual(
+            estado,
+            'cura',
+            estado.jogadorX,
+            estado.jogadorY - 18,
+            `+${cura}`
+          );
           registrarLog(estado, `${defHab.nome} recuperou ${cura} HP.`);
         } else {
           const baseAtk = defHab.usaAtaqueMagico
@@ -805,6 +852,16 @@ export function processarTickCombate(
             Math.floor((baseAtk * mult - alvo.definicao.defesa * 0.5) * multCarta)
           );
           alvo.hpAtual = Math.max(0, alvo.hpAtual - danoSkill);
+          estado.ultimoAtaqueTick = estado.tickAtual;
+          estado.ultimoAlvoX = alvo.x;
+          estado.ultimoAlvoY = alvo.y;
+          emitirEventoVisual(
+            estado,
+            'skill',
+            alvo.x,
+            alvo.y - 16,
+            `${danoSkill}`
+          );
           if (modCartas.rouboHpPercent > 0) {
             const roubo = Math.max(
               1,
@@ -854,6 +911,16 @@ export function processarTickCombate(
       Math.floor((danoBruto - reducao) * (isCrit ? 1.5 : 1) * multCarta)
     );
     alvo.hpAtual = Math.max(0, alvo.hpAtual - danoFinal);
+    estado.ultimoAtaqueTick = estado.tickAtual;
+    estado.ultimoAlvoX = alvo.x;
+    estado.ultimoAlvoY = alvo.y;
+    emitirEventoVisual(
+      estado,
+      isCrit ? 'critico' : 'dano',
+      alvo.x,
+      alvo.y - 16,
+      isCrit ? `${danoFinal}!` : `${danoFinal}`
+    );
     if (modCartas.rouboHpPercent > 0) {
       const roubo = Math.max(
         1,
@@ -942,6 +1009,13 @@ export function processarTickCombate(
       `${prefixo}${alvo.definicao.nome} derrotado (+${xpBaseGanho} XP, +${coroasGanhas} Coroas).`
     );
     if (subiuBase > 0) {
+      emitirEventoVisual(
+        estado,
+        'nivel',
+        estado.jogadorX,
+        estado.jogadorY - 24,
+        `Nv. ${personagem.nivelBase}!`
+      );
       registrarLog(estado, `Subiu para Nível Base ${personagem.nivelBase}!`);
     }
     if (subiuClasse > 0) {

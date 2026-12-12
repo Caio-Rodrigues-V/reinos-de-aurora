@@ -697,3 +697,20 @@ body {
 .rarity-lendario {
   color: #f5b942;
 }
+
+.hotbar {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hotbar-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-right: 4px;
+}

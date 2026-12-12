@@ -51,6 +51,20 @@ import {
   renderizarHabilidades,
   type EstadoSkillsUi,
 } from './renderSkills';
+import {
+  definirMudo,
+  estaMudo,
+  tocarSomAtaque,
+  tocarSomCritico,
+  tocarSomLoot,
+  tocarSomNivel,
+} from './sound';
+import {
+  TEMAS_MAPAS,
+  obterCorMonstro,
+  obterVisualClasse,
+  tentarCarregarSpritesheet,
+} from './sprites';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 
 type AbaAtiva =
@@ -92,19 +106,68 @@ export function montarAplicacao(
   const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
   const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
 
+  let ultimoEventoSomId = 0;
+  tentarCarregarSpritesheet('monsters');
+  tentarCarregarSpritesheet('classes');
+
+  function desenharFormaClasse(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    forma: 'circulo' | 'losango' | 'estrela' | 'escudo'
+  ): void {
+    ctx.beginPath();
+    if (forma === 'circulo') {
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+    } else if (forma === 'losango') {
+      ctx.moveTo(x, y - 13);
+      ctx.lineTo(x + 11, y);
+      ctx.lineTo(x, y + 13);
+      ctx.lineTo(x - 11, y);
+      ctx.closePath();
+    } else if (forma === 'escudo') {
+      ctx.moveTo(x - 10, y - 10);
+      ctx.lineTo(x + 10, y - 10);
+      ctx.lineTo(x + 10, y + 2);
+      ctx.lineTo(x, y + 13);
+      ctx.lineTo(x - 10, y + 2);
+      ctx.closePath();
+    } else {
+      for (let i = 0; i < 8; i += 1) {
+        const ang = (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? 13 : 6;
+        const px = x + Math.cos(ang) * r;
+        const py = y + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
   function desenharMapa2D(canvas: HTMLCanvasElement): void {
     const { personagem, estadoCaca, configBot } = save;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const tema =
+      TEMAS_MAPAS[estadoCaca.mapaAtualId] ?? TEMAS_MAPAS['campos-de-aurora'];
+
     ctx.clearRect(0, 0, MAPA_LARGURA, MAPA_ALTURA);
 
-    // Fundo
-    ctx.fillStyle = '#0c1324';
+    // Fundo temático por mapa
+    const grad = ctx.createLinearGradient(0, 0, 0, MAPA_ALTURA);
+    grad.addColorStop(0, tema.fundoPrincipal);
+    grad.addColorStop(1, tema.fundoSecundario);
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, MAPA_LARGURA, MAPA_ALTURA);
 
     // Grade sutil
-    ctx.strokeStyle = 'rgba(77, 208, 225, 0.07)';
+    ctx.strokeStyle = tema.grade;
     ctx.lineWidth = 1;
     for (let x = 40; x < MAPA_LARGURA; x += 40) {
       ctx.beginPath();
@@ -148,7 +211,7 @@ export function montarAplicacao(
       ctx.fillText(loot.nome, loot.x, loot.y - 8);
     }
 
-    // Monstros vivos
+    // Monstros vivos (placeholders coloridos por monstro)
     for (const m of estadoCaca.monstrosNoMapa) {
       if (!m.vivo) continue;
       const ehAlvo = m.uid === estadoCaca.alvoMonstroUid;
@@ -169,7 +232,7 @@ export function montarAplicacao(
         ctx.stroke();
       }
 
-      ctx.fillStyle = m.isElite ? '#f59e0b' : '#e55353';
+      ctx.fillStyle = obterCorMonstro(m.definicao.id, m.isElite);
       ctx.beginPath();
       ctx.arc(m.x, m.y, 10, 0, Math.PI * 2);
       ctx.fill();
@@ -188,18 +251,29 @@ export function montarAplicacao(
       ctx.fillText(m.definicao.nome, m.x, m.y + 21);
     }
 
-    // Personagem
+    // Animação curta de ataque
+    if (estadoCaca.tickAtual - (estadoCaca.ultimoAtaqueTick ?? -10) <= 1) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(estadoCaca.jogadorX, estadoCaca.jogadorY);
+      ctx.lineTo(estadoCaca.ultimoAlvoX, estadoCaca.ultimoAlvoY);
+      ctx.stroke();
+    }
+
+    // Personagem por classe
+    const visualClasse = obterVisualClasse(personagem.classe);
     ctx.fillStyle = estadoCaca.emCidade
       ? '#94a3b8'
       : estadoCaca.sentado
         ? '#f5b942'
-        : '#3ddc97';
-    ctx.beginPath();
-    ctx.arc(estadoCaca.jogadorX, estadoCaca.jogadorY, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+        : visualClasse.cor;
+    desenharFormaClasse(
+      ctx,
+      estadoCaca.jogadorX,
+      estadoCaca.jogadorY,
+      visualClasse.forma
+    );
 
     ctx.fillStyle = '#eef2ff';
     ctx.font = 'bold 11px system-ui, sans-serif';
@@ -207,8 +281,31 @@ export function montarAplicacao(
     ctx.fillText(
       estadoCaca.sentado ? `${personagem.nome} (Sentado)` : personagem.nome,
       estadoCaca.jogadorX,
-      estadoCaca.jogadorY - 15
+      estadoCaca.jogadorY - 17
     );
+
+    // Números de dano flutuando
+    for (const ev of estadoCaca.eventosVisuais ?? []) {
+      const deslocamentoY = (5 - ev.ticksRestantes) * 5;
+      ctx.globalAlpha = Math.max(0.25, ev.ticksRestantes / 5);
+      ctx.font =
+        ev.tipo === 'critico' || ev.tipo === 'nivel'
+          ? 'bold 14px system-ui, sans-serif'
+          : 'bold 12px system-ui, sans-serif';
+      ctx.fillStyle =
+        ev.tipo === 'critico'
+          ? '#fde047'
+          : ev.tipo === 'skill'
+            ? '#38bdf8'
+            : ev.tipo === 'cura'
+              ? '#3ddc97'
+              : ev.tipo === 'nivel'
+                ? '#c084fc'
+                : '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(ev.texto, ev.x, ev.y - deslocamentoY);
+      ctx.globalAlpha = 1;
+    }
   }
 
   function render(): void {
@@ -280,6 +377,16 @@ export function montarAplicacao(
     badgeCoroas.className = 'badge';
     badgeCoroas.innerHTML = `Coroas: <strong>${personagem.coroas}</strong>`;
     summary.appendChild(badgeCoroas);
+
+    const btnSom = document.createElement('button');
+    btnSom.type = 'button';
+    btnSom.className = 'btn';
+    btnSom.textContent = estaMudo() ? 'Mudo' : 'Som: ON';
+    btnSom.addEventListener('click', () => {
+      definirMudo(!estaMudo());
+      render();
+    });
+    summary.appendChild(btnSom);
 
     const navTabs = document.createElement('nav');
     navTabs.className = 'nav-tabs';
@@ -398,6 +505,55 @@ export function montarAplicacao(
       </div>
     `;
     shell.appendChild(vitals);
+
+    // Barra de atalhos fixa (sem sobrepor janelas)
+    const hotbar = document.createElement('section');
+    hotbar.className = 'hotbar';
+    hotbar.innerHTML = `<span class="hotbar-label">Atalhos:</span>`;
+
+    const btnAtalhoCaca = document.createElement('button');
+    btnAtalhoCaca.type = 'button';
+    btnAtalhoCaca.className = estadoCaca.cacando ? 'btn btn-tab active' : 'btn';
+    btnAtalhoCaca.textContent = estadoCaca.cacando ? 'Parar Caça' : 'Caçar';
+    btnAtalhoCaca.addEventListener('click', () => {
+      alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
+      render();
+    });
+
+    const btnAtalhoBot = document.createElement('button');
+    btnAtalhoBot.type = 'button';
+    btnAtalhoBot.className = 'btn';
+    btnAtalhoBot.textContent = 'Config. Bot';
+    btnAtalhoBot.addEventListener('click', () => {
+      abaAtiva = 'bot';
+      render();
+    });
+
+    const btnAtalhoMochila = document.createElement('button');
+    btnAtalhoMochila.type = 'button';
+    btnAtalhoMochila.className = 'btn';
+    btnAtalhoMochila.textContent = `Poções (${estadoCaca.pocoesHp} HP · ${estadoCaca.pocoesSp} SP)`;
+    btnAtalhoMochila.addEventListener('click', () => {
+      abaAtiva = 'mochila';
+      render();
+    });
+
+    const btnAtalhoCidade = document.createElement('button');
+    btnAtalhoCidade.type = 'button';
+    btnAtalhoCidade.className = 'btn';
+    btnAtalhoCidade.textContent = 'Loja / Refino';
+    btnAtalhoCidade.addEventListener('click', () => {
+      abaAtiva = 'cidade';
+      render();
+    });
+
+    hotbar.append(
+      btnAtalhoCaca,
+      btnAtalhoBot,
+      btnAtalhoMochila,
+      btnAtalhoCidade
+    );
+    shell.appendChild(hotbar);
 
     if (estadoCaca.destaqueCarta) {
       const cardBanner = document.createElement('section');
@@ -717,6 +873,7 @@ export function montarAplicacao(
   render();
 
   window.setInterval(() => {
+    const cartaAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
     processarTickCombate(
       save.personagem,
       save.estadoCaca,
@@ -724,6 +881,21 @@ export function montarAplicacao(
       save.analise,
       Date.now()
     );
+
+    for (const ev of save.estadoCaca.eventosVisuais ?? []) {
+      if (ev.id <= ultimoEventoSomId) continue;
+      ultimoEventoSomId = ev.id;
+      if (ev.tipo === 'critico') tocarSomCritico();
+      else if (ev.tipo === 'nivel') tocarSomNivel();
+      else if (ev.tipo === 'dano' || ev.tipo === 'skill') tocarSomAtaque();
+    }
+    if (
+      save.estadoCaca.destaqueCarta &&
+      save.estadoCaca.destaqueCarta.cartaId !== cartaAntes
+    ) {
+      tocarSomLoot();
+    }
+
     render();
   }, DURACAO_TICK_MS);
 
