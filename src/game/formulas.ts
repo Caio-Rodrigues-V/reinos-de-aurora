@@ -412,3 +412,15 @@ export function simularDanoContraMonstro(
     danoMonstroMedio,
   };
 }
+
+export function multiplicadorDiferencaNivel(
+  nivelMonstro: number,
+  nivelJogador: number
+): number {
+  const dif = nivelMonstro - nivelJogador;
+  if (dif >= 11) return 0.7;
+  if (dif >= -5) return 1;
+  if (dif >= -10) return 0.8;
+  if (dif >= -20) return 0.5;
+  return 0.2;
+}

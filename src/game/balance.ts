@@ -144,7 +144,7 @@ export function gerarTabelaBalanceamento(): LinhaTabelaBalanceamento[] {
   // 1ª Classe (Classe Nv. 10 como Aprendiz)
   let xpClasse1 = 0;
   for (let c = 1; c < 10; c += 1) {
-    xpClasse1 += xpNecessariaClasse(c);
+    xpClasse1 += xpNecessariaClasse(c, 'aprendiz');
   }
   const est1 = xpBaseMediaMapaHora(1);
   linhas.push({
@@ -160,7 +160,7 @@ export function gerarTabelaBalanceamento(): LinhaTabelaBalanceamento[] {
   let xpClasse2 = 0;
   let horasClasse2 = 0;
   for (let c = 1; c < 40; c += 1) {
-    const xpN = xpNecessariaClasse(c);
+    const xpN = xpNecessariaClasse(c, 'espadachim');
     const est = xpBaseMediaMapaHora(Math.min(60, 10 + c));
     xpClasse2 += xpN;
     horasClasse2 += xpN / Math.max(1, est.xpClasseHora);
@@ -177,7 +177,7 @@ export function gerarTabelaBalanceamento(): LinhaTabelaBalanceamento[] {
   let xpClasse50 = 0;
   let horasClasse50 = 0;
   for (let c = 1; c < 50; c += 1) {
-    const xpN = xpNecessariaClasse(c);
+    const xpN = xpNecessariaClasse(c, 'paladino');
     const est = xpBaseMediaMapaHora(Math.min(95, 45 + c));
     xpClasse50 += xpN;
     horasClasse50 += xpN / Math.max(1, est.xpClasseHora);

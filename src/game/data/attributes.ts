@@ -79,11 +79,29 @@ export const DEFINICOES_CLASSES: Record<ClasseId, DefinicaoClasse> =
   CATALOGO_CLASSES;
 
 export function xpNecessariaBase(nivelBase: number): number {
-  return Math.floor(60 * Math.pow(nivelBase, 1.55) + 40 * nivelBase);
+  return Math.max(30, Math.floor(15 * nivelBase ** 1.88 * 1.035 ** nivelBase));
 }
 
-export function xpNecessariaClasse(nivelClasse: number): number {
-  return Math.floor(45 * Math.pow(nivelClasse, 1.45) + 30 * nivelClasse);
+const PRIMEIRAS_IDS: ReadonlySet<ClasseId> = new Set([
+  'espadachim',
+  'arcanista',
+  'batedor',
+  'trapaceiro',
+  'clerigo',
+  'mercador',
+]);
+
+export function xpNecessariaClasse(
+  nivelClasse: number,
+  classe: ClasseId = 'aprendiz'
+): number {
+  const desloc =
+    classe === 'aprendiz' || classe === 'aprendiz-celeste'
+      ? 0
+      : PRIMEIRAS_IDS.has(classe)
+        ? 10
+        : 45;
+  return Math.floor(xpNecessariaBase(nivelClasse + desloc) * 0.66);
 }
 
 export function pontosAtributoPorNivelBase(nivelBase: number): number {

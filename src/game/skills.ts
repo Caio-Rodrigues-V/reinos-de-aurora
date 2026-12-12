@@ -239,7 +239,7 @@ export function concluirProvaClasse(
   personagem.classe = classeDef.id;
   personagem.nivelClasse = 1;
   personagem.xpClasse = 0;
-  personagem.xpClasseProximo = xpNecessariaClasse(1);
+  personagem.xpClasseProximo = xpNecessariaClasse(1, personagem.classe);
   personagem.pontosHabilidadeLivres = 0;
   if (vindoDeAprendiz) {
     personagem.habilidadesAprendidas = {};

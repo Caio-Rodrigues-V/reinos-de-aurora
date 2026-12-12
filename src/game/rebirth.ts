@@ -91,7 +91,7 @@ export function executarRenascer(
   personagem.xpBaseProximo = xpNecessariaBase(1);
   personagem.nivelClasse = 1;
   personagem.xpClasse = 0;
-  personagem.xpClasseProximo = xpNecessariaClasse(1);
+  personagem.xpClasseProximo = xpNecessariaClasse(1, 'aprendiz-celeste');
 
   personagem.atributos = { ...ATRIBUTOS_INICIAIS };
   personagem.pontosAtributoLivres = previa.pontosAtributoIniciaisDepois;

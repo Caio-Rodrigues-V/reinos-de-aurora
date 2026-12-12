@@ -1,7 +1,10 @@
 import { obterTodasHabilidadesClasse } from '../game/data/classes';
 import { CATALOGO_ITENS, ROTULOS_RARIDADE } from '../game/data/items';
 import { MAPAS, type DefinicaoMonstro } from '../game/data/maps';
-import { simularDanoContraMonstro } from '../game/formulas';
+import {
+  multiplicadorDiferencaNivel,
+  simularDanoContraMonstro,
+} from '../game/formulas';
 import { METAS_DIARIO, calcularBonusDiario } from '../game/journal';
 import {
   CATALOGO_MISSOES,
@@ -302,11 +305,23 @@ export function renderizarEnciclopedia(
           const drops = m.tabelaDrops
             .map((d) => `${d.nome} (${d.chancePercent}%)`)
             .join(', ');
+          const multNv = multiplicadorDiferencaNivel(
+            m.nivel,
+            save.personagem.nivelBase
+          );
+          const pctNv = Math.round(multNv * 100);
+          const classeNv =
+            pctNv >= 100
+              ? 'risk-safe'
+              : pctNv >= 50
+                ? 'risk-warn'
+                : 'risk-danger';
           const row = document.createElement('div');
           row.className = 'map-card';
           row.innerHTML = `
             <div class="map-head">
               <strong>${m.nome} (Nv. ${m.nivel})</strong>
+              <span class="risk-badge ${classeNv}">${pctNv}% XP/Drop</span>
               <span class="map-req">${mapa.nome}</span>
             </div>
             <p class="map-desc">HP ${m.hpMaximo} · ATQ ${m.ataque} · DEF ${m.defesa} · Esquiva ${m.esquiva} · ${m.xpBase} XP · ${m.coroas} Coroas</p>

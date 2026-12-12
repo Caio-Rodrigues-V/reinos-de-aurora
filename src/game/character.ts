@@ -47,7 +47,7 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
     xpBaseProximo: xpNecessariaBase(1),
     nivelClasse: 1,
     xpClasse: 0,
-    xpClasseProximo: xpNecessariaClasse(1),
+    xpClasseProximo: xpNecessariaClasse(1, 'aprendiz'),
     coroas: 0,
     hp: 0,
     sp: 0,
@@ -132,7 +132,10 @@ export function ganharXpClasse(
     personagem.xpClasse -= personagem.xpClasseProximo;
     personagem.nivelClasse += 1;
     personagem.pontosHabilidadeLivres += 1;
-    personagem.xpClasseProximo = xpNecessariaClasse(personagem.nivelClasse);
+    personagem.xpClasseProximo = xpNecessariaClasse(
+      personagem.nivelClasse,
+      personagem.classe
+    );
     niveisGanhos += 1;
   }
 

@@ -6,6 +6,7 @@ import {
 import { criarConfiguracaoBotPadrao, type ConfiguracaoBot } from './bot';
 import { criarPersonagem, ganharXpBase, ganharXpClasse } from './character';
 import { criarEstadoCaca, type EstadoCaca } from './combat';
+import { xpNecessariaBase, xpNecessariaClasse } from './data/attributes';
 import { buscarMapaPorId } from './data/maps';
 import type { TrilhaMissao } from './missions';
 import type { ItemNaMochila, Personagem } from './types';
@@ -77,6 +78,19 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   personagem.renascimentos = personagem.renascimentos ?? 0;
   personagem.almasEstelares = personagem.almasEstelares ?? 0;
   personagem.transcendido = Boolean(personagem.transcendido);
+  personagem.xpBaseProximo = xpNecessariaBase(personagem.nivelBase);
+  personagem.xpClasseProximo = xpNecessariaClasse(
+    personagem.nivelClasse,
+    personagem.classe
+  );
+  personagem.xpBase = Math.min(
+    personagem.xpBase ?? 0,
+    Math.max(0, personagem.xpBaseProximo - 1)
+  );
+  personagem.xpClasse = Math.min(
+    personagem.xpClasse ?? 0,
+    Math.max(0, personagem.xpClasseProximo - 1)
+  );
 
   const vipExpiresAtMs =
     typeof obj.vipExpiresAtMs === 'number' ? obj.vipExpiresAtMs : null;

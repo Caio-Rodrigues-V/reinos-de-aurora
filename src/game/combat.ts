@@ -20,6 +20,7 @@ import { COR_ELEMENTO } from './data/skills';
 import {
   calcularEstatisticas,
   calcularModificadoresCartasCombate,
+  multiplicadorDiferencaNivel,
 } from './formulas';
 import {
   adicionarItemMochila,
@@ -1255,6 +1256,10 @@ export function processarTickCombate(
     });
 
     const mult = alvo.isElite ? 3 : 1;
+    const multNivel = multiplicadorDiferencaNivel(
+      alvo.definicao.nivel,
+      personagem.nivelBase
+    );
     const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
     const bonusVipXp = isVip ? 30 : 0;
     const multAlmas =
@@ -1263,8 +1268,12 @@ export function processarTickCombate(
         bonusDiario.bonusXpPercent +
         bonusVipXp) /
         100;
-    const xpBaseGanho = Math.floor(alvo.definicao.xpBase * mult * multAlmas);
-    const xpClasseGanho = Math.floor(alvo.definicao.xpClasse * mult * multAlmas);
+    const xpBaseGanho = Math.floor(
+      alvo.definicao.xpBase * mult * multAlmas * multNivel
+    );
+    const xpClasseGanho = Math.floor(
+      alvo.definicao.xpClasse * mult * multAlmas * multNivel
+    );
     const coroasGanhas = alvo.definicao.coroas * mult;
 
     const subiuBase = ganharXpBase(personagem, xpBaseGanho);
@@ -1294,7 +1303,10 @@ export function processarTickCombate(
 
     const multDropVip = isVip ? 1.2 : 1;
     for (const drop of alvo.definicao.tabelaDrops) {
-      const chance = Math.min(100, drop.chancePercent * mult * multDropVip);
+      const chance = Math.min(
+        100,
+        drop.chancePercent * mult * multDropVip * multNivel
+      );
       const rDrop = proximoRng(estado.seed);
       estado.seed = rDrop.proximaSeed;
       if (rDrop.valor * 100 < chance) {
@@ -1324,7 +1336,7 @@ export function processarTickCombate(
 
     const cartaMonstro = buscarCartaPorMonstroId(alvo.definicao.id);
     if (cartaMonstro) {
-      const chanceCarta = cartaMonstro.chanceDropPercent * mult;
+      const chanceCarta = cartaMonstro.chanceDropPercent * mult * multNivel;
       const rCarta = proximoRng(estado.seed);
       estado.seed = rCarta.proximaSeed;
       if (rCarta.valor * 100 < chanceCarta) {
