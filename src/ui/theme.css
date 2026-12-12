@@ -33,14 +33,14 @@
 body {
   background: var(--fundo);
   color: var(--texto);
-  font-family: 'Nunito Sans', system-ui, -apple-system, sans-serif;
+  font-family: 'NinjaPixel', 'Nunito Sans', system-ui, -apple-system, sans-serif;
 }
 
 h1,
 h2,
 .topbar h1,
 .name-input {
-  font-family: 'Cinzel', 'Nunito', serif;
+  font-family: 'NinjaPixel', 'Cinzel', serif;
   font-weight: 800;
   letter-spacing: 0.02em;
 }
@@ -161,6 +161,7 @@ h2,
   height: auto;
   border: 2px solid var(--borda);
   border-radius: 4px;
+  image-rendering: pixelated;
   display: block;
 }
 

@@ -1,0 +1,314 @@
+import {
+  ARTE_CLASSES,
+  ARTE_FX,
+  ARTE_MAPAS,
+  ARTE_MONSTROS,
+  obterArteClasse,
+  obterArteMonstro,
+} from '../../game/data/arte';
+import type { DefinicaoMapa } from '../../game/data/maps';
+import { proximoRng, rngInteiro } from '../../game/rng';
+import type { ClasseId } from '../../game/types';
+
+export type Direcao4 = 0 | 1 | 2 | 3; // 0=Baixo, 1=Cima, 2=Esquerda, 3=Direita
+export type AnimNinja = 'parado' | 'andar' | 'atacar' | 'dano' | 'morrer';
+
+const imagens = new Map<string, HTMLImageElement>();
+const cacheFundos = new Map<string, HTMLCanvasElement>();
+const cacheMiniaturas = new Map<string, HTMLCanvasElement>();
+let flashCanvas: HTMLCanvasElement | null = null;
+let callbackAoCarregar: (() => void) | undefined;
+let iniciado = false;
+
+function carregarImagem(url: string): HTMLImageElement | null {
+  if (typeof window === 'undefined') return null;
+  let img = imagens.get(url);
+  if (!img) {
+    img = new Image();
+    img.onload = () => {
+      cacheFundos.clear();
+      cacheMiniaturas.clear();
+      callbackAoCarregar?.();
+    };
+    img.src = url;
+    imagens.set(url, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+export function iniciarArteNinja(aoCarregar?: () => void): void {
+  callbackAoCarregar = aoCarregar;
+  if (iniciado || typeof window === 'undefined') return;
+  iniciado = true;
+
+  for (const c of Object.values(ARTE_CLASSES)) {
+    carregarImagem(c.sheet);
+    carregarImagem(c.faceset);
+  }
+  for (const m of Object.values(ARTE_MONSTROS)) {
+    carregarImagem(m.sheet);
+    carregarImagem(m.faceset);
+  }
+  for (const mp of Object.values(ARTE_MAPAS)) {
+    carregarImagem(mp.tilesetChao);
+  }
+  carregarImagem(ARTE_FX.tilesetNature);
+  carregarImagem(ARTE_FX.slash);
+  carregarImagem(ARTE_FX.magic);
+  carregarImagem(ARTE_FX.smoke);
+}
+
+export function calcularDirecao4(dx: number, dy: number): Direcao4 {
+  if (Math.hypot(dx, dy) < 0.05) return 0;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    return dx < 0 ? 2 : 3;
+  }
+  return dy < 0 ? 1 : 0;
+}
+
+export interface OpcoesDesenhoNinja {
+  tipo: 'classe' | 'monstro';
+  id: string;
+  x: number;
+  y: number;
+  direcao: Direcao4;
+  anim: AnimNinja;
+  tempoSeg: number;
+  flashBranco?: boolean;
+  alpha?: number;
+}
+
+/**
+ * Desenha um ator do Ninja Adventure em 16x16 do mundo (com zoom 3x = 48px na tela).
+ */
+export function desenharAtorNinja(
+  ctx: CanvasRenderingContext2D,
+  op: OpcoesDesenhoNinja
+): boolean {
+  const arte =
+    op.tipo === 'classe'
+      ? obterArteClasse(op.id as ClasseId)
+      : obterArteMonstro(op.id);
+  const img = carregarImagem(arte.sheet);
+  if (!img) return false;
+
+  const col = op.direcao;
+  let row = 0;
+
+  if (op.anim === 'parado') {
+    row = 0;
+  } else if (op.anim === 'andar') {
+    row = Math.floor(op.tempoSeg / 0.14) % arte.linhasWalk;
+  } else if (op.anim === 'atacar') {
+    row = arte.temAtaque ? 4 : Math.floor(op.tempoSeg / 0.1) % arte.linhasWalk;
+  } else if (op.anim === 'morrer') {
+    row = arte.temAtaque ? 6 : 0;
+  } else {
+    row = 0;
+  }
+
+  const sx = (op.anim === 'morrer' && arte.temAtaque ? 0 : col) * 16;
+  const sy = row * 16;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (op.alpha !== undefined) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, op.alpha));
+  }
+
+  // Sombra suave no chão
+  ctx.fillStyle = 'rgba(13, 11, 18, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(op.x, op.y + 5, 6, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const dx = Math.round(op.x - 8);
+  const dy = Math.round(op.y - 10);
+
+  if (op.flashBranco) {
+    if (!flashCanvas) {
+      flashCanvas = document.createElement('canvas');
+      flashCanvas.width = 16;
+      flashCanvas.height = 16;
+    }
+    const fctx = flashCanvas.getContext('2d');
+    if (fctx) {
+      fctx.clearRect(0, 0, 16, 16);
+      fctx.globalCompositeOperation = 'source-over';
+      fctx.drawImage(img, sx, sy, 16, 16, 0, 0, 16, 16);
+      fctx.globalCompositeOperation = 'source-atop';
+      fctx.fillStyle = '#ffffff';
+      fctx.fillRect(0, 0, 16, 16);
+      ctx.drawImage(flashCanvas, dx, dy, 16, 16);
+      ctx.restore();
+      return true;
+    }
+  }
+
+  ctx.drawImage(img, sx, sy, 16, 16, dx, dy, 16, 16);
+  ctx.restore();
+  return true;
+}
+
+export function desenharFxNinja(
+  ctx: CanvasRenderingContext2D,
+  tipo: 'slash' | 'magic' | 'smoke',
+  x: number,
+  y: number,
+  progresso0a1: number
+): void {
+  const url = ARTE_FX[tipo];
+  const img = carregarImagem(url);
+  if (!img) return;
+  const quadros = tipo === 'slash' ? 4 : 6;
+  const fw = Math.floor(img.naturalWidth / quadros);
+  const fh = img.naturalHeight;
+  const q = Math.min(quadros - 1, Math.max(0, Math.floor(progresso0a1 * quadros)));
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    img,
+    q * fw,
+    0,
+    fw,
+    fh,
+    Math.round(x - fw / 2),
+    Math.round(y - fh / 2),
+    fw,
+    fh
+  );
+  ctx.restore();
+}
+
+export function obterFundoMapaNinja(
+  mapa: DefinicaoMapa,
+  largura: number,
+  altura: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const cfg = ARTE_MAPAS[mapa.id] ?? ARTE_MAPAS['campos-de-aurora'];
+  const imgChao = carregarImagem(cfg.tilesetChao);
+  const imgNature = carregarImagem(ARTE_FX.tilesetNature);
+  if (!imgChao || !imgNature) return null;
+
+  const chave = `${mapa.id}:${largura}x${altura}`;
+  const emCache = cacheFundos.get(chave);
+  if (emCache) return emCache;
+
+  const off = document.createElement('canvas');
+  off.width = largura;
+  off.height = altura;
+  const ctx = off.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.imageSmoothingEnabled = false;
+
+  // Preenche o chão com o tileset 16x16
+  for (let y = 0; y < altura; y += 16) {
+    for (let x = 0; x < largura; x += 16) {
+      const usarDetalhe =
+        cfg.tileDetalheX !== undefined &&
+        cfg.tileDetalheY !== undefined &&
+        ((x / 16 + y / 16) % 7 === 0);
+      ctx.drawImage(
+        imgChao,
+        usarDetalhe ? cfg.tileDetalheX! : cfg.tileChaoX,
+        usarDetalhe ? cfg.tileDetalheY! : cfg.tileChaoY,
+        16,
+        16,
+        x,
+        y,
+        16,
+        16
+      );
+    }
+  }
+
+  // Decoração determinística com TilesetNature
+  let seed = 1337;
+  for (let i = 0; i < mapa.id.length; i += 1) {
+    seed = (seed * 31 + mapa.id.charCodeAt(i)) >>> 0;
+  }
+  const qtd = rngInteiro(seed, 28, 42);
+  seed = qtd.proximaSeed;
+  for (let i = 0; i < qtd.valor; i += 1) {
+    const p = cfg.props[i % cfg.props.length];
+    const rx = rngInteiro(seed, 24, largura - 24);
+    seed = rx.proximaSeed;
+    const ry = rngInteiro(seed, 24, altura - 24);
+    seed = ry.proximaSeed;
+    const r = proximoRng(seed);
+    seed = r.proximaSeed;
+    ctx.drawImage(
+      imgNature,
+      p.x,
+      p.y,
+      p.w,
+      p.h,
+      Math.round(rx.valor - p.w / 2),
+      Math.round(ry.valor - p.h / 2),
+      p.w,
+      p.h
+    );
+  }
+
+  // Filtro leve escuro para manter o clima
+  ctx.fillStyle = cfg.filtroEscuro;
+  ctx.fillRect(0, 0, largura, altura);
+
+  cacheFundos.set(chave, off);
+  return off;
+}
+
+export function desenharMiniaturaMapaNinja(
+  canvas: HTMLCanvasElement,
+  mapa: DefinicaoMapa
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const chave = `${mapa.id}:${canvas.width}x${canvas.height}`;
+  const emCache = cacheMiniaturas.get(chave);
+  if (emCache) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(emCache, 0, 0);
+    return;
+  }
+
+  const off = document.createElement('canvas');
+  off.width = canvas.width;
+  off.height = canvas.height;
+  const octx = off.getContext('2d');
+  if (!octx) return;
+  octx.imageSmoothingEnabled = false;
+
+  const fundo = obterFundoMapaNinja(mapa, off.width, off.height);
+  if (fundo) {
+    octx.drawImage(fundo, 0, 0);
+  } else {
+    octx.fillStyle = '#0d0b12';
+    octx.fillRect(0, 0, off.width, off.height);
+  }
+
+  let todosProntos = Boolean(fundo);
+  const total = mapa.monstros.length;
+  mapa.monstros.forEach((m, idx) => {
+    const arte = obterArteMonstro(m.id);
+    const img = carregarImagem(arte.sheet);
+    if (!img) {
+      todosProntos = false;
+      return;
+    }
+    const x = Math.round(((idx + 1) / (total + 1)) * off.width);
+    const y = Math.round(off.height * 0.55);
+    octx.drawImage(img, 0, 0, 16, 16, x - 16, y - 16, 32, 32);
+  });
+
+  if (todosProntos) {
+    cacheMiniaturas.set(chave, off);
+  }
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(off, 0, 0);
+}

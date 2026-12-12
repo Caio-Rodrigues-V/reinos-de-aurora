@@ -86,22 +86,18 @@ export class PoolNumerosDano {
       // Cresce rápido no início e encolhe suavemente
       const escala =
         t < 0.2 ? 0.8 + (t / 0.2) * 0.45 : 1.25 - ((t - 0.2) / 0.8) * 0.35;
-      const tamanhoBase = item.grande ? 18 : 14;
-      const fontSize = Math.max(11, Math.round(tamanhoBase * escala));
+      const tamanhoBase = item.grande ? 11 : 8;
+      const fontSize = Math.max(7, Math.round(tamanhoBase * escala));
 
       ctx.globalAlpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
-      ctx.font = `800 ${fontSize}px "Nunito", "Nunito Sans", system-ui, sans-serif`;
+      ctx.font = `bold ${fontSize}px "NinjaPixel", "Nunito Sans", sans-serif`;
 
-      ctx.strokeStyle = '#1a1426';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0d0b12';
+      ctx.lineWidth = 2;
       ctx.lineJoin = 'round';
-      ctx.shadowBlur = 0;
       ctx.strokeText(item.texto, Math.round(px), Math.round(py));
-      ctx.shadowColor = item.cor;
-      ctx.shadowBlur = 8;
       ctx.fillStyle = item.cor;
       ctx.fillText(item.texto, Math.round(px), Math.round(py));
-      ctx.shadowBlur = 0;
     }
 
     ctx.restore();

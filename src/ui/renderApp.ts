@@ -1,23 +1,35 @@
 import type { AcaoJogo } from '../game/actions';
 import {
   DURACAO_TICK_MS,
+  MAPA_ALTURA,
+  MAPA_LARGURA,
   TAMANHO_CELULA,
-  TICKS_RECUPERACAO_MORTE,
   alternarCaca,
   calcularRiscoMapa,
   moverJogadorParaCelula,
   processarTickCombate,
   selecionarMapa,
 } from '../game/combat';
+import { ICONES_HUD_NINJA, obterArteClasse } from '../game/data/arte';
 import { DEFINICOES_CLASSES } from '../game/data/attributes';
-import { MAPAS, buscarMapaPorId } from '../game/data/maps';
+import { buscarHabilidadeClasse } from '../game/data/classes';
+import { MAPAS } from '../game/data/maps';
 import { calcularEstatisticas } from '../game/formulas';
+import { usarConsumivel } from '../game/inventory';
 import {
   criarSavePadrao,
   finalizarModoDormirSeAtivo,
   type ResumoModoDormir,
   type SaveJogo,
 } from '../game/save';
+import {
+  RenderizadorMapa60fps,
+  ZOOM_MAPA_NINJA,
+} from './art/mapRenderer';
+import {
+  desenharMiniaturaMapaNinja,
+  iniciarArteNinja,
+} from './art/ninjaArt';
 import {
   criarEstadoAnaliseUi,
   renderizarAnalise,
@@ -94,24 +106,6 @@ import {
   tocarSomLoot,
   tocarSomNivel,
 } from './sound';
-import {
-  desenharMiniaturaMapa,
-  iniciarAtlas,
-  obterUrlSpriteVetor,
-  resolverSpriteClasse,
-} from './art/atlas';
-import {
-  MUNDO_VIEW_H,
-  MUNDO_VIEW_W,
-  RenderizadorMapa60fps,
-} from './art/mapRenderer';
-import { carregarRigs } from './art/rig';
-import { carregarSpritesheets8Dir } from './art/spritesheet8Dir';
-import {
-  criarEstadoRigStudioUi,
-  renderizarEstudioRig,
-} from './renderRigStudio';
-import { corDaClasse } from './art/skillIcons';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 import {
   assinarChatRealtime,
@@ -120,22 +114,38 @@ import {
   sincronizarPersonagemNuvem,
 } from './supabase';
 
-type AbaAtiva =
-  | 'caca'
-  | 'bot'
+type JanelaAtiva =
   | 'mochila'
-  | 'cidade'
-  | 'skills'
+  | 'habilidades'
+  | 'ficha'
   | 'cartas'
-  | 'enciclopedia'
+  | 'bot'
+  | 'cidade'
+  | 'mapas'
   | 'mercado'
   | 'social'
-  | 'analise'
+  | 'mais';
+
+type SubAbaMais =
   | 'vip'
   | 'conta'
-  | 'ficha'
+  | 'analise'
+  | 'enciclopedia'
   | 'creditos'
   | 'debug';
+
+const TITULOS_JANELAS: Record<JanelaAtiva, string> = {
+  mochila: 'Mochila & Equipamentos',
+  habilidades: 'Habilidades',
+  ficha: 'Ficha do Personagem',
+  cartas: 'Álbum de Cartas',
+  bot: 'Configuração do Bot',
+  cidade: 'Cidade — Loja & Refino',
+  mapas: 'Mapas de Caça',
+  mercado: 'Mercado & Ranking',
+  social: 'Grupo, Clã & Chat',
+  mais: 'Mais Opções',
+};
 
 export function montarAplicacao(
   container: HTMLElement,
@@ -150,10 +160,13 @@ export function montarAplicacao(
     salvarJogoLocal(save);
   }
 
-  let abaAtiva: AbaAtiva = 'caca';
+  let janelaAtiva: JanelaAtiva | null = null;
+  let subAbaMais: SubAbaMais = 'analise';
+  let janelaPos: { x: number; y: number } | null = null;
+
   const estadoFicha: EstadoFichaUi = {
     atributoFocado: 'forca',
-    mensagem: 'Passe o mouse ou toque em "?" para ver o impacto de +1 ponto.',
+    mensagem: '',
     erro: false,
   };
   let estadoBotUi: EstadoBotUi = criarEstadoBotUi(
@@ -175,59 +188,39 @@ export function montarAplicacao(
   const debugAtivo =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).has('debug');
-  const rigStudioAtivo =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).has('rig');
   const estadoDebugUi: EstadoDebugUi = criarEstadoDebugUi();
-  let mostrandoRigStudio = rigStudioAtivo;
-  const estadoRigStudioUi = criarEstadoRigStudioUi();
 
   let ultimoEventoSomId = 0;
   let ultimasLinhasLog: string[] = [];
   const renderizadorMapa = new RenderizadorMapa60fps();
+
   const canvasMapa = document.createElement('canvas');
-  canvasMapa.width = MUNDO_VIEW_W;
-  canvasMapa.height = MUNDO_VIEW_H;
   canvasMapa.className = 'map-canvas';
 
   function ajustarTamanhoCanvasMapa(): void {
-    const pai = canvasMapa.parentElement;
-    if (!pai) return;
-    const estilo = window.getComputedStyle(pai);
-    const padX =
-      (parseFloat(estilo.paddingLeft) || 0) +
-      (parseFloat(estilo.paddingRight) || 0);
-    const larguraCss = Math.max(320, Math.floor(pai.clientWidth - padX));
-    const alturaCss = Math.round((larguraCss * MUNDO_VIEW_H) / MUNDO_VIEW_W);
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const wFis = Math.round(larguraCss * dpr);
-    const hFis = Math.round(alturaCss * dpr);
-    if (canvasMapa.width !== wFis || canvasMapa.height !== hFis) {
-      canvasMapa.width = wFis;
-      canvasMapa.height = hFis;
+    const w = Math.max(320, window.innerWidth);
+    const h = Math.max(240, window.innerHeight);
+    if (canvasMapa.width !== w || canvasMapa.height !== h) {
+      canvasMapa.width = w;
+      canvasMapa.height = h;
     }
-    canvasMapa.style.width = `${larguraCss}px`;
-    canvasMapa.style.height = `${alturaCss}px`;
   }
 
+  ajustarTamanhoCanvasMapa();
   window.addEventListener('resize', ajustarTamanhoCanvasMapa);
-  void carregarRigs(import.meta.env.BASE_URL + 'assets/rig/');
-  void carregarSpritesheets8Dir(import.meta.env.BASE_URL + 'assets/personagens/');
+  iniciarArteNinja(() => render());
 
   canvasMapa.addEventListener('click', (ev) => {
     if (save.estadoCaca.cacando || save.configBot.ligado) return;
     const rect = canvasMapa.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const scaleX = MUNDO_VIEW_W / rect.width;
-    const scaleY = MUNDO_VIEW_H / rect.height;
-    const viewX = (ev.clientX - rect.left) * scaleX;
-    const viewY = (ev.clientY - rect.top) * scaleY;
     const { camX, camY } = renderizadorMapa.obterCamera();
-    const celX = Math.floor((viewX + camX) / TAMANHO_CELULA);
-    const celY = Math.floor((viewY + camY) / TAMANHO_CELULA);
+    const mundoX = (ev.clientX - rect.left) / ZOOM_MAPA_NINJA + camX;
+    const mundoY = (ev.clientY - rect.top) / ZOOM_MAPA_NINJA + camY;
+    const celX = Math.floor(mundoX / TAMANHO_CELULA);
+    const celY = Math.floor(mundoY / TAMANHO_CELULA);
     moverJogadorParaCelula(save.estadoCaca, celX, celY);
   });
-  iniciarAtlas(() => render());
 
   function despacharAcaoServidor(acao: AcaoJogo): void {
     if (!estadoNuvemUi.usuario || !estadoNuvemUi.personagemAtivoId) return;
@@ -247,14 +240,290 @@ export function montarAplicacao(
     );
   }
 
-  function render(): void {
-    if (mostrandoRigStudio) {
-      renderizarEstudioRig(container, estadoRigStudioUi, () => {
-        mostrandoRigStudio = false;
-        render();
-      });
+  function alternarJanela(alvo: JanelaAtiva): void {
+    janelaAtiva = janelaAtiva === alvo ? null : alvo;
+    if (janelaAtiva === 'mercado') {
+      void carregarDadosMercadoRanking(estadoMercadoUi, render);
+    } else if (janelaAtiva === 'social') {
+      void carregarDadosSocial(estadoSocialUi, render);
+    }
+    render();
+  }
+
+  function usarAtalhoTecla(slotIdx: number): void {
+    const { personagem, estadoCaca, configBot } = save;
+    if (slotIdx === 6) {
+      // Tecla 7: Poção HP
+      const idxHp = personagem.mochila.findIndex(
+        (it) => it.itemId === 'pocao-hp-pequena'
+      );
+      const consumiu = idxHp >= 0 ? usarConsumivel(personagem, idxHp) : false;
+      if (!consumiu && estadoCaca.pocoesHp > 0) {
+        const stats = calcularEstatisticas(personagem);
+        estadoCaca.pocoesHp -= 1;
+        personagem.hp = Math.min(stats.hpMaximo, personagem.hp + 80);
+      }
+      atualizarHud();
       return;
     }
+    if (slotIdx === 7) {
+      // Tecla 8: Poção SP
+      const idxSp = personagem.mochila.findIndex(
+        (it) => it.itemId === 'pocao-sp-pequena'
+      );
+      const consumiu = idxSp >= 0 ? usarConsumivel(personagem, idxSp) : false;
+      if (!consumiu && estadoCaca.pocoesSp > 0) {
+        const stats = calcularEstatisticas(personagem);
+        estadoCaca.pocoesSp -= 1;
+        personagem.sp = Math.min(stats.spMaximo, personagem.sp + 40);
+      }
+      atualizarHud();
+      return;
+    }
+
+    const habId = configBot.ataque.rotacaoHabilidades[slotIdx];
+    if (!habId) {
+      janelaAtiva = 'habilidades';
+      render();
+      return;
+    }
+    if (!estadoCaca.cacando) {
+      alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
+      render();
+    }
+  }
+
+  window.addEventListener('keydown', (ev) => {
+    if (
+      ev.target instanceof HTMLInputElement ||
+      ev.target instanceof HTMLSelectElement ||
+      ev.target instanceof HTMLTextAreaElement
+    ) {
+      return;
+    }
+    if (ev.key === 'Escape' && janelaAtiva !== null) {
+      janelaAtiva = null;
+      render();
+      return;
+    }
+    const num = Number(ev.key);
+    if (num >= 1 && num <= 8) {
+      usarAtalhoTecla(num - 1);
+    }
+  });
+
+  function renderizarConteudoJanela(body: HTMLElement): void {
+    const { personagem, estadoCaca, configBot } = save;
+    if (janelaAtiva === 'mochila') {
+      renderizarMochila(
+        body,
+        personagem,
+        estadoMochilaUi,
+        render,
+        save.armazem,
+        save.isVip
+      );
+    } else if (janelaAtiva === 'habilidades') {
+      renderizarHabilidades(
+        body,
+        personagem,
+        configBot,
+        estadoSkillsUi,
+        render
+      );
+    } else if (janelaAtiva === 'ficha') {
+      renderizarConteudoFicha(
+        body,
+        personagem,
+        estadoFicha,
+        render,
+        save.isVip
+      );
+    } else if (janelaAtiva === 'cartas') {
+      renderizarCartas(body, personagem, estadoCartasUi, render);
+    } else if (janelaAtiva === 'bot') {
+      renderizarConfiguracaoBot(
+        body,
+        personagem,
+        estadoCaca,
+        configBot,
+        estadoBotUi,
+        render,
+        () => {
+          janelaAtiva = null;
+          render();
+        }
+      );
+    } else if (janelaAtiva === 'cidade') {
+      renderizarCidade(body, personagem, estadoCaca, estadoCidadeUi, render);
+    } else if (janelaAtiva === 'mapas') {
+      const mapsList = document.createElement('div');
+      mapsList.className = 'maps-list';
+      for (const mapa of MAPAS) {
+        const desbloqueado = personagem.nivelBase >= mapa.nivelMinimo;
+        const selecionado = mapa.id === estadoCaca.mapaAtualId;
+        const risco = calcularRiscoMapa(personagem, mapa);
+        const classeRisco =
+          risco === 'Seguro'
+            ? 'risk-safe'
+            : risco === 'Cuidado'
+              ? 'risk-warn'
+              : 'risk-danger';
+
+        const card = document.createElement('div');
+        card.className = selecionado ? 'map-card selected' : 'map-card';
+
+        const head = document.createElement('div');
+        head.className = 'map-head';
+        head.innerHTML = `
+          <div>
+            <strong>${mapa.nome}</strong>
+            <span class="map-req">Nv. ${mapa.nivelMinimo}+</span>
+          </div>
+          <span class="risk-badge ${classeRisco}">${risco}</span>
+        `;
+
+        const thumb = document.createElement('canvas');
+        thumb.width = 240;
+        thumb.height = 68;
+        thumb.className = 'map-thumb';
+        desenharMiniaturaMapaNinja(thumb, mapa);
+
+        const monstrosResumo = mapa.monstros
+          .map((m) => `${m.nome} (Nv.${m.nivel})`)
+          .join(' · ');
+        const desc = document.createElement('p');
+        desc.className = 'map-desc';
+        desc.textContent = `${mapa.descricao} Monstros: ${monstrosResumo}.`;
+
+        const btnSelect = document.createElement('button');
+        btnSelect.type = 'button';
+        btnSelect.className = 'btn';
+        btnSelect.disabled = !desbloqueado || selecionado;
+        btnSelect.textContent = !desbloqueado
+          ? `Bloqueado (Nv. ${mapa.nivelMinimo})`
+          : selecionado
+            ? 'Selecionado'
+            : 'Ir para este mapa';
+        btnSelect.addEventListener('click', () => {
+          selecionarMapa(personagem, estadoCaca, mapa.id);
+          renderizadorMapa.limparParaNovoMapa();
+          despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId: mapa.id });
+          janelaAtiva = null;
+          render();
+        });
+
+        card.append(head, thumb, desc, btnSelect);
+        mapsList.appendChild(card);
+      }
+      body.appendChild(mapsList);
+    } else if (janelaAtiva === 'mercado') {
+      renderizarMercadoRanking(
+        body,
+        save,
+        estadoNuvemUi,
+        estadoMercadoUi,
+        render
+      );
+    } else if (janelaAtiva === 'social') {
+      renderizarSocial(body, save, estadoSocialUi, render);
+    } else if (janelaAtiva === 'mais') {
+      const subTabs = document.createElement('div');
+      subTabs.className = 'slot-buttons';
+      subTabs.style.marginBottom = '10px';
+      const opcoes: Array<{ id: SubAbaMais; label: string }> = [
+        { id: 'analise', label: 'Análise' },
+        { id: 'enciclopedia', label: 'Enciclopédia' },
+        { id: 'vip', label: save.isVip ? 'VIP (Ativo)' : 'VIP' },
+        { id: 'conta', label: 'Conta' },
+        { id: 'creditos', label: 'Créditos' },
+      ];
+      if (debugAtivo) {
+        opcoes.push({ id: 'debug', label: 'Debug' });
+      }
+      for (const op of opcoes) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className =
+          subAbaMais === op.id ? 'btn btn-tab active' : 'btn btn-tab';
+        b.textContent = op.label;
+        b.addEventListener('click', () => {
+          subAbaMais = op.id;
+          render();
+        });
+        subTabs.appendChild(b);
+      }
+      body.appendChild(subTabs);
+
+      const subHost = document.createElement('div');
+      if (subAbaMais === 'vip') {
+        renderizarVip(subHost, save, estadoNuvemUi, estadoVipUi, render);
+      } else if (subAbaMais === 'conta') {
+        renderizarContaNuvem(
+          subHost,
+          save,
+          estadoNuvemUi,
+          render,
+          (novoSave, characterId) => {
+            save = novoSave;
+            estadoNuvemUi.personagemAtivoId = characterId;
+            estadoNuvemUi.mensagem = `Personagem "${save.personagem.nome}" carregado da nuvem.`;
+            estadoNuvemUi.erro = false;
+            estadoBotUi = criarEstadoBotUi(
+              save.configBot,
+              save.estadoCaca.mapaAtualId
+            );
+            salvarJogoLocal(save);
+            render();
+          }
+        );
+      } else if (subAbaMais === 'analise') {
+        renderizarAnalise(
+          subHost,
+          save,
+          estadoAnaliseUi,
+          render,
+          () => salvarJogoLocal(save),
+          () => {
+            apagarSaveLocal();
+            save = criarSavePadrao();
+            resumoDormir = null;
+            estadoBotUi = criarEstadoBotUi(
+              save.configBot,
+              save.estadoCaca.mapaAtualId
+            );
+            janelaAtiva = null;
+            render();
+          },
+          (resumo) => {
+            resumoDormir = resumo;
+          }
+        );
+      } else if (subAbaMais === 'enciclopedia') {
+        renderizarEnciclopedia(subHost, save, estadoEnciclopediaUi, render);
+      } else if (subAbaMais === 'debug' && debugAtivo) {
+        renderizarPainelDebug(
+          subHost,
+          personagem,
+          estadoCaca,
+          configBot,
+          estadoDebugUi,
+          render
+        );
+      } else {
+        subHost.innerHTML = `
+          <div class="tooltip-box">
+            <div class="tooltip-title">Créditos — Reinos de Aurora</div>
+            <div>Sprites, tilesets, efeitos e fonte pixel: Ninja Adventure Asset Pack (CC0).</div>
+            <div>Motor e lógica: Reinos de Aurora (TypeScript + Vite + Canvas 2D).</div>
+          </div>
+        `;
+      }
+      body.appendChild(subHost);
+    }
+  }
+
+  function render(): void {
     const { personagem, estadoCaca, configBot } = save;
     const elementoFocado = document.activeElement;
     const editandoInput =
@@ -262,24 +531,14 @@ export function montarAplicacao(
       elementoFocado instanceof HTMLSelectElement;
     const idFocado = editandoInput ? elementoFocado.id : '';
 
-    // Evita destruir inputs enquanto o usuário digita
-    if (
-      (abaAtiva === 'bot' ||
-        abaAtiva === 'mochila' ||
-        abaAtiva === 'enciclopedia' ||
-        abaAtiva === 'mercado' ||
-        abaAtiva === 'social' ||
-        abaAtiva === 'conta') &&
-      editandoInput
-    ) {
-      if (abaAtiva === 'bot') {
-        atualizarTelemetriaBotAoVivo();
-      }
+    if (janelaAtiva !== null && editandoInput && idFocado !== 'input-nome-personagem') {
       return;
     }
 
-    const stats = calcularEstatisticas(personagem, save.diarioAbates);
+    const stats = calcularEstatisticas(personagem);
     const classe = DEFINICOES_CLASSES[personagem.classe];
+    const arteClasse = obterArteClasse(personagem.classe);
+
     const hpPct = Math.min(100, Math.round((personagem.hp / stats.hpMaximo) * 100));
     const spPct = Math.min(100, Math.round((personagem.sp / stats.spMaximo) * 100));
     const xpBasePct =
@@ -293,31 +552,30 @@ export function montarAplicacao(
 
     container.innerHTML = '';
 
-    const shell = document.createElement('div');
-    shell.className = 'aurora-shell';
+    const viewport = document.createElement('div');
+    viewport.className = 'game-viewport';
 
-    const topbar = document.createElement('header');
-    topbar.className = 'topbar';
+    // 1) Mapa em tela inteira
+    viewport.appendChild(canvasMapa);
 
-    const title = document.createElement('h1');
-    title.textContent = 'Reinos de Aurora';
-    topbar.appendChild(title);
+    // 2) Canto superior esquerdo: retrato, nome, classe, nível e barras HP/SP/XP
+    const topLeft = document.createElement('section');
+    topLeft.className = 'hud-box hud-top-left';
 
-    const summary = document.createElement('div');
-    summary.className = 'char-summary';
+    const charRow = document.createElement('div');
+    charRow.className = 'hud-char-row';
 
-    const portraitBox = document.createElement('div');
-    portraitBox.className = 'portrait-box';
-    const portraitImg = document.createElement('img');
-    portraitImg.src = obterUrlSpriteVetor(resolverSpriteClasse(personagem.classe));
-    portraitImg.alt = classe.nome;
-    portraitImg.className = 'portrait-img';
-    portraitBox.appendChild(portraitImg);
-    summary.appendChild(portraitBox);
+    const portrait = document.createElement('img');
+    portrait.src = arteClasse.faceset;
+    portrait.alt = classe.nome;
+    portrait.className = 'hud-portrait';
+
+    const charMeta = document.createElement('div');
+    charMeta.className = 'hud-char-meta';
 
     const nameInput = document.createElement('input');
     nameInput.id = 'input-nome-personagem';
-    nameInput.className = 'name-input';
+    nameInput.className = 'hud-name-input';
     nameInput.type = 'text';
     nameInput.maxLength = 20;
     nameInput.value = personagem.nome;
@@ -326,240 +584,135 @@ export function montarAplicacao(
       personagem.nome = nameInput.value.trim() || 'Viajante';
       render();
     });
-    summary.appendChild(nameInput);
 
-    const badgeClasse = document.createElement('span');
-    badgeClasse.className = 'class-pill';
-    badgeClasse.style.color = corDaClasse(personagem.classe);
-    badgeClasse.textContent = classe.nome;
-    summary.appendChild(badgeClasse);
+    const sub = document.createElement('div');
+    sub.className = 'hud-sub';
+    sub.innerHTML = `<span>${classe.nome}</span><strong id="hud-niveis">Nv.${personagem.nivelBase} · Cl.${personagem.nivelClasse}</strong>`;
 
-    const badgeCoroas = document.createElement('span');
-    badgeCoroas.className = 'badge';
-    badgeCoroas.innerHTML = `Coroas: <strong id="hud-coroas">${personagem.coroas}</strong>`;
-    summary.appendChild(badgeCoroas);
+    charMeta.append(nameInput, sub);
+    charRow.append(portrait, charMeta);
+
+    const bars = document.createElement('div');
+    bars.className = 'hud-bars';
+    bars.innerHTML = `
+      <div class="hud-bar-row">
+        <span>HP</span>
+        <div class="bar-track"><div id="hud-hp-bar" class="bar-fill bar-hp" style="width:${hpPct}%"></div></div>
+        <strong id="hud-hp-text">${personagem.hp}/${stats.hpMaximo}</strong>
+      </div>
+      <div class="hud-bar-row">
+        <span>SP</span>
+        <div class="bar-track"><div id="hud-sp-bar" class="bar-fill bar-sp" style="width:${spPct}%"></div></div>
+        <strong id="hud-sp-text">${personagem.sp}/${stats.spMaximo}</strong>
+      </div>
+      <div class="hud-bar-row">
+        <span>XP</span>
+        <div class="bar-track"><div id="hud-xp-base-bar" class="bar-fill bar-xp" style="width:${xpBasePct}%"></div></div>
+        <strong id="hud-xp-base-text">${xpBasePct}%</strong>
+      </div>
+      <div class="hud-bar-row">
+        <span>Cl.</span>
+        <div class="bar-track"><div id="hud-xp-classe-bar" class="bar-fill bar-job" style="width:${xpClassePct}%"></div></div>
+        <strong id="hud-xp-classe-text">${xpClassePct}%</strong>
+      </div>
+    `;
+    topLeft.append(charRow, bars);
+    viewport.appendChild(topLeft);
+
+    // 3) Canto superior direito: Coroas, minimapa simples e botão de som
+    const topRight = document.createElement('section');
+    topRight.className = 'hud-box hud-top-right';
+
+    const trRow = document.createElement('div');
+    trRow.className = 'hud-top-right-row';
+    const coroasSpan = document.createElement('span');
+    coroasSpan.innerHTML = `Coroas: <strong id="hud-coroas">${personagem.coroas}</strong>`;
 
     const btnSom = document.createElement('button');
     btnSom.type = 'button';
     btnSom.className = 'btn';
-    btnSom.textContent = estaMudo() ? 'Mudo' : 'Som: ON';
+    btnSom.style.padding = '3px 8px';
+    btnSom.style.fontSize = '0.75rem';
+    btnSom.textContent = estaMudo() ? 'Mudo' : 'Som';
     btnSom.addEventListener('click', () => {
       definirMudo(!estaMudo());
       render();
     });
-    summary.appendChild(btnSom);
+    trRow.append(coroasSpan, btnSom);
 
-    const navTabs = document.createElement('nav');
-    navTabs.className = 'nav-tabs';
+    const minimap = document.createElement('canvas');
+    minimap.id = 'hud-minimap';
+    minimap.width = 128;
+    minimap.height = 80;
+    minimap.className = 'hud-minimap';
 
-    const btnTabCaca = document.createElement('button');
-    btnTabCaca.type = 'button';
-    btnTabCaca.className = abaAtiva === 'caca' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabCaca.textContent = 'Caça';
-    btnTabCaca.addEventListener('click', () => {
-      abaAtiva = 'caca';
-      render();
-    });
+    const statusBot = document.createElement('div');
+    statusBot.id = 'hud-acao-bot';
+    statusBot.style.fontSize = '0.72rem';
+    statusBot.style.color = '#cbd5f0';
+    statusBot.textContent = estadoCaca.acaoAtualBot;
 
-    const btnTabBot = document.createElement('button');
-    btnTabBot.type = 'button';
-    btnTabBot.className = abaAtiva === 'bot' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabBot.textContent = configBot.ligado ? 'Bot (ON)' : 'Bot';
-    btnTabBot.addEventListener('click', () => {
-      abaAtiva = 'bot';
-      render();
-    });
+    topRight.append(trRow, minimap, statusBot);
+    viewport.appendChild(topRight);
 
-    const btnTabMochila = document.createElement('button');
-    btnTabMochila.type = 'button';
-    btnTabMochila.className =
-      abaAtiva === 'mochila' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabMochila.textContent = 'Mochila';
-    btnTabMochila.addEventListener('click', () => {
-      abaAtiva = 'mochila';
-      render();
-    });
-
-    const btnTabCidade = document.createElement('button');
-    btnTabCidade.type = 'button';
-    btnTabCidade.className =
-      abaAtiva === 'cidade' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabCidade.textContent = 'Cidade';
-    btnTabCidade.addEventListener('click', () => {
-      abaAtiva = 'cidade';
-      render();
-    });
-
-    const btnTabSkills = document.createElement('button');
-    btnTabSkills.type = 'button';
-    btnTabSkills.className =
-      abaAtiva === 'skills' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabSkills.textContent = `Habilidades (${personagem.pontosHabilidadeLivres})`;
-    btnTabSkills.addEventListener('click', () => {
-      abaAtiva = 'skills';
-      render();
-    });
-
-    const btnTabCartas = document.createElement('button');
-    btnTabCartas.type = 'button';
-    btnTabCartas.className =
-      abaAtiva === 'cartas' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabCartas.textContent = 'Cartas';
-    btnTabCartas.addEventListener('click', () => {
-      abaAtiva = 'cartas';
-      render();
-    });
-
-    const btnTabEnciclopedia = document.createElement('button');
-    btnTabEnciclopedia.type = 'button';
-    btnTabEnciclopedia.className =
-      abaAtiva === 'enciclopedia' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabEnciclopedia.textContent = 'Enciclopédia';
-    btnTabEnciclopedia.addEventListener('click', () => {
-      abaAtiva = 'enciclopedia';
-      render();
-    });
-
-    const btnTabMercado = document.createElement('button');
-    btnTabMercado.type = 'button';
-    btnTabMercado.className =
-      abaAtiva === 'mercado' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabMercado.textContent = 'Mercado & Rank';
-    btnTabMercado.addEventListener('click', () => {
-      abaAtiva = 'mercado';
-      void carregarDadosMercadoRanking(estadoMercadoUi, render);
-      render();
-    });
-
-    const btnTabSocial = document.createElement('button');
-    btnTabSocial.type = 'button';
-    btnTabSocial.className =
-      abaAtiva === 'social' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabSocial.textContent = 'Social';
-    btnTabSocial.addEventListener('click', () => {
-      abaAtiva = 'social';
-      void carregarDadosSocial(estadoSocialUi, render);
-      render();
-    });
-
-    const btnTabAnalise = document.createElement('button');
-    btnTabAnalise.type = 'button';
-    btnTabAnalise.className =
-      abaAtiva === 'analise' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabAnalise.textContent = 'Análise';
-    btnTabAnalise.addEventListener('click', () => {
-      abaAtiva = 'analise';
-      render();
-    });
-
-    const btnTabConta = document.createElement('button');
-    btnTabConta.type = 'button';
-    btnTabConta.className =
-      abaAtiva === 'conta' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabConta.textContent = estadoNuvemUi.usuario ? 'Conta (ON)' : 'Conta';
-    btnTabConta.addEventListener('click', () => {
-      abaAtiva = 'conta';
-      render();
-    });
-
-    const btnTabVip = document.createElement('button');
-    btnTabVip.type = 'button';
-    btnTabVip.className =
-      abaAtiva === 'vip' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabVip.textContent = save.isVip ? 'VIP (Ativo)' : 'VIP';
-    btnTabVip.addEventListener('click', () => {
-      abaAtiva = 'vip';
-      render();
-    });
-
-    const btnTabFicha = document.createElement('button');
-    btnTabFicha.type = 'button';
-    btnTabFicha.className = abaAtiva === 'ficha' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabFicha.textContent = `Ficha (${personagem.pontosAtributoLivres} pts)`;
-    btnTabFicha.addEventListener('click', () => {
-      abaAtiva = 'ficha';
-      render();
-    });
-
-    const btnTabCreditos = document.createElement('button');
-    btnTabCreditos.type = 'button';
-    btnTabCreditos.className =
-      abaAtiva === 'creditos' ? 'btn btn-tab active' : 'btn btn-tab';
-    btnTabCreditos.textContent = 'Créditos';
-    btnTabCreditos.addEventListener('click', () => {
-      abaAtiva = 'creditos';
-      render();
-    });
-
-    navTabs.append(
-      btnTabCaca,
-      btnTabBot,
-      btnTabMochila,
-      btnTabCidade,
-      btnTabSkills,
-      btnTabCartas,
-      btnTabEnciclopedia,
-      btnTabMercado,
-      btnTabSocial,
-      btnTabAnalise,
-      btnTabVip,
-      btnTabConta,
-      btnTabFicha,
-      btnTabCreditos
-    );
-
-    if (debugAtivo) {
-      const btnTabDebug = document.createElement('button');
-      btnTabDebug.type = 'button';
-      btnTabDebug.className =
-        abaAtiva === 'debug' ? 'btn btn-tab active' : 'btn btn-tab';
-      btnTabDebug.textContent = estadoDebugUi.velocidade10x
-        ? 'Debug (10x)'
-        : 'Debug';
-      btnTabDebug.addEventListener('click', () => {
-        abaAtiva = 'debug';
-        render();
-      });
-      navTabs.appendChild(btnTabDebug);
+    // 4) Canto inferior esquerdo: log de combate pequeno e semitransparente
+    const bottomLeft = document.createElement('div');
+    bottomLeft.id = 'hud-combat-log';
+    bottomLeft.className = 'hud-bottom-left';
+    ultimasLinhasLog = estadoCaca.logCombate.slice(0, 5);
+    for (const linha of ultimasLinhasLog) {
+      const p = document.createElement('div');
+      p.textContent = linha;
+      bottomLeft.appendChild(p);
     }
-    summary.appendChild(navTabs);
+    viewport.appendChild(bottomLeft);
 
-    topbar.appendChild(summary);
-    shell.appendChild(topbar);
+    // 5) Embaixo, no centro: barra de atalhos 1..8 + botão Ligar/Desligar Bot
+    const bottomCenter = document.createElement('section');
+    bottomCenter.className = 'hud-box hud-bottom-center';
 
-    // Vitals
-    const vitals = document.createElement('section');
-    vitals.className = 'vitals-grid';
-    vitals.innerHTML = `
-      <div class="vital-card">
-        <div class="vital-head"><span>HP</span><strong id="hud-hp-text">${personagem.hp} / ${stats.hpMaximo}</strong></div>
-        <div class="bar-track"><div id="hud-hp-bar" class="bar-fill bar-hp" style="width:${hpPct}%"></div></div>
-      </div>
-      <div class="vital-card">
-        <div class="vital-head"><span>SP</span><strong id="hud-sp-text">${personagem.sp} / ${stats.spMaximo}</strong></div>
-        <div class="bar-track"><div id="hud-sp-bar" class="bar-fill bar-sp" style="width:${spPct}%"></div></div>
-      </div>
-      <div class="vital-card">
-        <div class="vital-head"><span id="hud-xp-base-label">XP Base (Nv. ${personagem.nivelBase}/99)</span><strong id="hud-xp-base-text">${personagem.xpBase} / ${personagem.xpBaseProximo}</strong></div>
-        <div class="bar-track"><div id="hud-xp-base-bar" class="bar-fill bar-xp" style="width:${xpBasePct}%"></div></div>
-      </div>
-      <div class="vital-card">
-        <div class="vital-head"><span id="hud-xp-classe-label">XP Classe (Nv. ${personagem.nivelClasse}/${classe.nivelClasseMaximo})</span><strong id="hud-xp-classe-text">${personagem.xpClasse} / ${personagem.xpClasseProximo}</strong></div>
-        <div class="bar-track"><div id="hud-xp-classe-bar" class="bar-fill bar-job" style="width:${xpClassePct}%"></div></div>
-      </div>
-    `;
-    shell.appendChild(vitals);
+    const slotsWrap = document.createElement('div');
+    slotsWrap.className = 'hud-hotbar-slots';
 
-    // Barra de atalhos fixa (sem sobrepor janelas)
-    const hotbar = document.createElement('section');
-    hotbar.className = 'hotbar';
-    hotbar.innerHTML = `<span class="hotbar-label">Atalhos:</span>`;
+    for (let i = 0; i < 6; i += 1) {
+      const habId = configBot.ataque.rotacaoHabilidades[i];
+      const habDef = habId
+        ? buscarHabilidadeClasse(personagem.classe, habId)
+        : undefined;
+      const btnSlot = document.createElement('button');
+      btnSlot.type = 'button';
+      btnSlot.className = 'hud-slot-btn';
+      btnSlot.title = habDef ? habDef.nome : `Atalho ${i + 1} (vazio)`;
+      btnSlot.innerHTML = `<span class="hud-slot-key">${i + 1}</span><span>${
+        habDef ? habDef.nome.slice(0, 6) : '-'
+      }</span>`;
+      btnSlot.addEventListener('click', () => usarAtalhoTecla(i));
+      slotsWrap.appendChild(btnSlot);
+    }
 
-    const btnAtalhoCaca = document.createElement('button');
-    btnAtalhoCaca.type = 'button';
-    btnAtalhoCaca.className = estadoCaca.cacando ? 'btn btn-tab active' : 'btn';
-    btnAtalhoCaca.textContent = estadoCaca.cacando ? 'Parar Caça' : 'Caçar';
-    btnAtalhoCaca.addEventListener('click', () => {
+    const btnSlot7 = document.createElement('button');
+    btnSlot7.type = 'button';
+    btnSlot7.className = 'hud-slot-btn';
+    btnSlot7.innerHTML = `<span class="hud-slot-key">7</span><img src="${ICONES_HUD_NINJA.pocaoHp}" alt="HP"/><span id="hud-slot-hp">${estadoCaca.pocoesHp}</span>`;
+    btnSlot7.addEventListener('click', () => usarAtalhoTecla(6));
+
+    const btnSlot8 = document.createElement('button');
+    btnSlot8.type = 'button';
+    btnSlot8.className = 'hud-slot-btn';
+    btnSlot8.innerHTML = `<span class="hud-slot-key">8</span><img src="${ICONES_HUD_NINJA.pocaoSp}" alt="SP"/><span id="hud-slot-sp">${estadoCaca.pocoesSp}</span>`;
+    btnSlot8.addEventListener('click', () => usarAtalhoTecla(7));
+
+    slotsWrap.append(btnSlot7, btnSlot8);
+
+    const btnHunt = document.createElement('button');
+    btnHunt.type = 'button';
+    btnHunt.className = estadoCaca.cacando
+      ? 'btn btn-hunt active'
+      : 'btn btn-hunt';
+    btnHunt.style.padding = '8px 12px';
+    btnHunt.disabled = estadoCaca.ticksRecuperacaoRestantes > 0;
+    btnHunt.textContent = estadoCaca.cacando ? 'Parar Bot' : 'Caçar';
+    btnHunt.addEventListener('click', () => {
       alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
       despacharAcaoServidor({
         tipo: 'alternar_caca',
@@ -568,259 +721,151 @@ export function montarAplicacao(
       render();
     });
 
-    const btnAtalhoBot = document.createElement('button');
-    btnAtalhoBot.type = 'button';
-    btnAtalhoBot.className = 'btn';
-    btnAtalhoBot.textContent = 'Config. Bot';
-    btnAtalhoBot.addEventListener('click', () => {
-      abaAtiva = 'bot';
-      render();
-    });
+    bottomCenter.append(slotsWrap, btnHunt);
+    viewport.appendChild(bottomCenter);
 
-    const btnAtalhoMochila = document.createElement('button');
-    btnAtalhoMochila.id = 'hud-btn-pocoes';
-    btnAtalhoMochila.type = 'button';
-    btnAtalhoMochila.className = 'btn';
-    btnAtalhoMochila.textContent = `Poções (${estadoCaca.pocoesHp} HP · ${estadoCaca.pocoesSp} SP)`;
-    btnAtalhoMochila.addEventListener('click', () => {
-      abaAtiva = 'mochila';
-      render();
-    });
+    // 6) Embaixo, à direita: botões com ícone para abrir janelas
+    const bottomRight = document.createElement('nav');
+    bottomRight.className = 'hud-box hud-bottom-right';
+    const botoesMenu: Array<{ id: JanelaAtiva; label: string; icon: string }> = [
+      { id: 'mochila', label: 'Mochila', icon: ICONES_HUD_NINJA.mochila },
+      { id: 'habilidades', label: 'Skills', icon: ICONES_HUD_NINJA.habilidades },
+      { id: 'ficha', label: 'Ficha', icon: ICONES_HUD_NINJA.ficha },
+      { id: 'cartas', label: 'Cartas', icon: ICONES_HUD_NINJA.cartas },
+      { id: 'bot', label: 'Bot', icon: ICONES_HUD_NINJA.bot },
+      { id: 'cidade', label: 'Cidade', icon: ICONES_HUD_NINJA.cidade },
+      { id: 'mapas', label: 'Mapas', icon: ICONES_HUD_NINJA.mapas },
+      { id: 'mercado', label: 'Mercado', icon: ICONES_HUD_NINJA.mercado },
+      { id: 'social', label: 'Social', icon: ICONES_HUD_NINJA.social },
+      { id: 'mais', label: 'Mais', icon: ICONES_HUD_NINJA.mais },
+    ];
+    for (const item of botoesMenu) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className =
+        janelaAtiva === item.id ? 'hud-menu-btn active' : 'hud-menu-btn';
+      b.innerHTML = `<img src="${item.icon}" alt="${item.label}"/><span>${item.label}</span>`;
+      b.addEventListener('click', () => alternarJanela(item.id));
+      bottomRight.appendChild(b);
+    }
+    viewport.appendChild(bottomRight);
 
-    const btnAtalhoCidade = document.createElement('button');
-    btnAtalhoCidade.type = 'button';
-    btnAtalhoCidade.className = 'btn';
-    btnAtalhoCidade.textContent = 'Loja / Refino';
-    btnAtalhoCidade.addEventListener('click', () => {
-      abaAtiva = 'cidade';
-      render();
-    });
-
-    hotbar.append(
-      btnAtalhoCaca,
-      btnAtalhoBot,
-      btnAtalhoMochila,
-      btnAtalhoCidade
-    );
-    shell.appendChild(hotbar);
-
+    // Escolha inicial "Com história / Direto ao ponto" como janela na primeira vez
     if (save.trilhaMissao === null) {
-      const trilhaBanner = document.createElement('section');
-      trilhaBanner.className = 'tooltip-box';
-      trilhaBanner.innerHTML = `
-        <div class="tooltip-title">Como você quer jogar sua jornada? (Você pode trocar depois em Enciclopédia &gt; Missões)</div>
+      const modal = document.createElement('section');
+      modal.className = 'game-window';
+      modal.style.maxWidth = '420px';
+      modal.style.top = '140px';
+      modal.innerHTML = `
+        <div class="game-window-header"><strong>Como você quer jogar sua jornada?</strong></div>
+        <div class="game-window-body">
+          <p style="margin-bottom:10px">Você pode trocar depois em Mais &gt; Enciclopédia.</p>
+          <div class="slot-buttons">
+            <button type="button" class="btn btn-tab active" id="btn-trilha-historia">Com história</button>
+            <button type="button" class="btn" id="btn-trilha-direto">Direto ao ponto</button>
+          </div>
+        </div>
       `;
-      const btnsEscolha = document.createElement('div');
-      btnsEscolha.className = 'slot-buttons';
-
-      const bHist = document.createElement('button');
-      bHist.type = 'button';
-      bHist.className = 'btn btn-tab active';
-      bHist.textContent = 'Com história';
-      bHist.addEventListener('click', () => {
-        save.trilhaMissao = 'com-historia';
-        render();
-      });
-
-      const bDir = document.createElement('button');
-      bDir.type = 'button';
-      bDir.className = 'btn';
-      bDir.textContent = 'Direto ao ponto';
-      bDir.addEventListener('click', () => {
-        save.trilhaMissao = 'direto-ao-ponto';
-        render();
-      });
-
-      btnsEscolha.append(bHist, bDir);
-      trilhaBanner.appendChild(btnsEscolha);
-      shell.appendChild(trilhaBanner);
+      viewport.appendChild(modal);
     }
 
+    // Destaque de carta / resumo dormir
     if (estadoCaca.destaqueCarta) {
-      const cardBanner = document.createElement('section');
-      cardBanner.className = 'tooltip-box';
-      cardBanner.style.borderColor = '#f5b942';
-      cardBanner.innerHTML = `
-        <div class="panel-header" style="border-bottom-color: rgba(245, 185, 66, 0.3)">
-          <span class="tooltip-title" style="color: #f5b942">Carta Rara Encontrada! ${estadoCaca.destaqueCarta.nome}</span>
-          <button type="button" class="btn" id="btn-fechar-destaque-carta">Fechar</button>
+      const banner = document.createElement('div');
+      banner.className = 'hud-box hud-alert-banner';
+      banner.innerHTML = `
+        <div class="panel-header">
+          <strong style="color:#ffd75e">Carta Encontrada: ${estadoCaca.destaqueCarta.nome}</strong>
+          <button type="button" class="btn" id="btn-fechar-destaque-carta">X</button>
         </div>
         <div>${estadoCaca.destaqueCarta.efeitoDescricao}</div>
       `;
-      shell.appendChild(cardBanner);
-    }
-
-    if (resumoDormir) {
-      const resumoCard = document.createElement('section');
-      resumoCard.className = 'tooltip-box';
-      resumoCard.innerHTML = `
-        <div class="panel-header" style="border-bottom-color: rgba(77, 208, 225, 0.3)">
-          <span class="tooltip-title">Resumo do Modo Dormir — ${resumoDormir.mapaNome} (${resumoDormir.duracaoMinutos} min / máx ${resumoDormir.limiteHoras}h)</span>
-          <button type="button" class="btn" id="btn-fechar-resumo-dormir">Fechar</button>
+      viewport.appendChild(banner);
+    } else if (resumoDormir) {
+      const banner = document.createElement('div');
+      banner.className = 'hud-box hud-alert-banner';
+      banner.innerHTML = `
+        <div class="panel-header">
+          <strong>Modo Dormir — ${resumoDormir.mapaNome} (${resumoDormir.duracaoMinutos}m)</strong>
+          <button type="button" class="btn" id="btn-fechar-resumo-dormir">X</button>
         </div>
-        <div class="tooltip-deltas">
-          <span class="delta-chip">+${resumoDormir.xpBaseGanho} XP Base</span>
-          <span class="delta-chip">+${resumoDormir.xpClasseGanho} XP Classe</span>
-          ${
-            resumoDormir.niveisBaseGanhos > 0
-              ? `<span class="delta-chip">+${resumoDormir.niveisBaseGanhos} Nível Base!</span>`
-              : ''
-          }
-          ${
-            resumoDormir.niveisClasseGanhos > 0
-              ? `<span class="delta-chip">+${resumoDormir.niveisClasseGanhos} Nível Classe!</span>`
-              : ''
-          }
-        </div>
+        <div>+${resumoDormir.xpBaseGanho} XP Base · +${resumoDormir.xpClasseGanho} XP Classe</div>
       `;
-      shell.appendChild(resumoCard);
+      viewport.appendChild(banner);
     }
 
-    const contentHost = document.createElement('main');
-    if (abaAtiva === 'ficha') {
-      renderizarConteudoFicha(
-        contentHost,
-        personagem,
-        estadoFicha,
-        render,
-        save.isVip
-      );
-    } else if (abaAtiva === 'mochila') {
-      renderizarMochila(
-        contentHost,
-        personagem,
-        estadoMochilaUi,
-        render,
-        save.armazem,
-        save.isVip
-      );
-    } else if (abaAtiva === 'cidade') {
-      renderizarCidade(
-        contentHost,
-        personagem,
-        estadoCaca,
-        estadoCidadeUi,
-        render
-      );
-    } else if (abaAtiva === 'skills') {
-      renderizarHabilidades(
-        contentHost,
-        personagem,
-        configBot,
-        estadoSkillsUi,
-        render
-      );
-    } else if (abaAtiva === 'cartas') {
-      renderizarCartas(contentHost, personagem, estadoCartasUi, render);
-    } else if (abaAtiva === 'enciclopedia') {
-      renderizarEnciclopedia(
-        contentHost,
-        save,
-        estadoEnciclopediaUi,
-        render
-      );
-    } else if (abaAtiva === 'mercado') {
-      renderizarMercadoRanking(
-        contentHost,
-        save,
-        estadoNuvemUi,
-        estadoMercadoUi,
-        render
-      );
-    } else if (abaAtiva === 'social') {
-      renderizarSocial(contentHost, save, estadoSocialUi, render);
-    } else if (abaAtiva === 'vip') {
-      renderizarVip(contentHost, save, estadoNuvemUi, estadoVipUi, render);
-    } else if (abaAtiva === 'analise') {
-      renderizarAnalise(
-        contentHost,
-        save,
-        estadoAnaliseUi,
-        render,
-        () => salvarJogoLocal(save),
-        () => {
-          apagarSaveLocal();
-          save = criarSavePadrao();
-          resumoDormir = null;
-          estadoBotUi = criarEstadoBotUi(
-            save.configBot,
-            save.estadoCaca.mapaAtualId
-          );
-          abaAtiva = 'caca';
-          render();
-        },
-        (resumo) => {
-          resumoDormir = resumo;
-        }
-      );
-    } else if (abaAtiva === 'conta') {
-      renderizarContaNuvem(
-        contentHost,
-        save,
-        estadoNuvemUi,
-        render,
-        (novoSave, characterId) => {
-          save = novoSave;
-          estadoNuvemUi.personagemAtivoId = characterId;
-          estadoNuvemUi.mensagem = `Personagem "${save.personagem.nome}" carregado da nuvem.`;
-          estadoNuvemUi.erro = false;
-          estadoBotUi = criarEstadoBotUi(
-            save.configBot,
-            save.estadoCaca.mapaAtualId
-          );
-          salvarJogoLocal(save);
-          render();
-        }
-      );
-    } else if (abaAtiva === 'bot') {
-      renderizarConfiguracaoBot(
-        contentHost,
-        personagem,
-        estadoCaca,
-        configBot,
-        estadoBotUi,
-        render,
-        () => {
-          abaAtiva = 'caca';
-          render();
-        }
-      );
-    } else if (abaAtiva === 'creditos') {
-      const credPanel = document.createElement('section');
-      credPanel.className = 'panel';
-      credPanel.innerHTML = `
-        <div class="panel-header"><h2>Créditos — Reinos de Aurora</h2></div>
-        <div class="tooltip-box">
-          <div class="tooltip-title">Arte, Sprites, Ícones e Tipografia</div>
-          <div>Arte vetorial (SVGs de classes, monstros, mapas e props): arte original de Reinos de Aurora.</div>
-          <div>Ícones de itens e habilidades: ícones vetoriais gerados para o projeto com colorização por raridade e elemento.</div>
-          <div>Fontes: Nunito e Nunito Sans (Google Fonts).</div>
-        </div>
-      `;
-      contentHost.appendChild(credPanel);
-    } else if (abaAtiva === 'debug' && debugAtivo) {
-      renderizarPainelDebug(
-        contentHost,
-        personagem,
-        estadoCaca,
-        configBot,
-        estadoDebugUi,
-        render
-      );
-    } else {
-      renderizarTelaCaca(contentHost);
-    }
-    shell.appendChild(contentHost);
-    container.appendChild(shell);
+    // 7) Janela de jogo com moldura 9-slice, arrastável e botão fechar
+    if (janelaAtiva !== null) {
+      const win = document.createElement('section');
+      win.className = 'game-window';
+      if (janelaPos) {
+        win.style.left = `${janelaPos.x}px`;
+        win.style.top = `${janelaPos.y}px`;
+        win.style.transform = 'none';
+      }
 
-    const btnFecharResumo = document.getElementById('btn-fechar-resumo-dormir');
-    btnFecharResumo?.addEventListener('click', () => {
+      const winHeader = document.createElement('div');
+      winHeader.className = 'game-window-header';
+      winHeader.innerHTML = `<strong>${TITULOS_JANELAS[janelaAtiva]}</strong>`;
+
+      const btnClose = document.createElement('button');
+      btnClose.type = 'button';
+      btnClose.className = 'btn';
+      btnClose.style.padding = '2px 8px';
+      btnClose.textContent = 'X';
+      btnClose.addEventListener('click', () => {
+        janelaAtiva = null;
+        render();
+      });
+      winHeader.appendChild(btnClose);
+
+      let arrastando = false;
+      let offX = 0;
+      let offY = 0;
+      winHeader.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).tagName === 'BUTTON') return;
+        const rect = win.getBoundingClientRect();
+        arrastando = true;
+        offX = e.clientX - rect.left;
+        offY = e.clientY - rect.top;
+        winHeader.setPointerCapture(e.pointerId);
+      });
+      winHeader.addEventListener('pointermove', (e) => {
+        if (!arrastando) return;
+        const nx = Math.max(4, Math.min(window.innerWidth - 120, e.clientX - offX));
+        const ny = Math.max(4, Math.min(window.innerHeight - 80, e.clientY - offY));
+        janelaPos = { x: nx, y: ny };
+        win.style.left = `${nx}px`;
+        win.style.top = `${ny}px`;
+        win.style.transform = 'none';
+      });
+      winHeader.addEventListener('pointerup', () => {
+        arrastando = false;
+      });
+
+      const winBody = document.createElement('div');
+      winBody.className = 'game-window-body';
+      renderizarConteudoJanela(winBody);
+
+      win.append(winHeader, winBody);
+      viewport.appendChild(win);
+    }
+
+    container.appendChild(viewport);
+
+    document.getElementById('btn-trilha-historia')?.addEventListener('click', () => {
+      save.trilhaMissao = 'com-historia';
+      render();
+    });
+    document.getElementById('btn-trilha-direto')?.addEventListener('click', () => {
+      save.trilhaMissao = 'direto-ao-ponto';
+      render();
+    });
+    document.getElementById('btn-fechar-resumo-dormir')?.addEventListener('click', () => {
       resumoDormir = null;
       render();
     });
-
-    const btnFecharCarta = document.getElementById('btn-fechar-destaque-carta');
-    btnFecharCarta?.addEventListener('click', () => {
+    document.getElementById('btn-fechar-destaque-carta')?.addEventListener('click', () => {
       estadoCaca.destaqueCarta = null;
       render();
     });
@@ -831,14 +876,49 @@ export function montarAplicacao(
       ) as HTMLInputElement | null;
       novoInput?.focus();
     }
+
+    desenharMinimapa();
+  }
+
+  function desenharMinimapa(): void {
+    const minimap = document.getElementById('hud-minimap') as HTMLCanvasElement | null;
+    if (!minimap) return;
+    const ctx = minimap.getContext('2d');
+    if (!ctx) return;
+
+    const sx = minimap.width / MAPA_LARGURA;
+    const sy = minimap.height / MAPA_ALTURA;
+
+    ctx.fillStyle = '#0d0b12';
+    ctx.fillRect(0, 0, minimap.width, minimap.height);
+
+    // Monstros
+    for (const m of save.estadoCaca.monstrosNoMapa) {
+      if (!m.vivo) continue;
+      ctx.fillStyle = m.isElite ? '#ffd75e' : '#e8505b';
+      ctx.fillRect(Math.round(m.x * sx) - 1, Math.round(m.y * sy) - 1, 3, 3);
+    }
+
+    // Loots
+    ctx.fillStyle = '#8fdc5a';
+    for (const l of save.estadoCaca.lootsNoChao) {
+      ctx.fillRect(Math.round(l.x * sx), Math.round(l.y * sy), 2, 2);
+    }
+
+    // Jogador
+    ctx.fillStyle = '#5fd3f5';
+    ctx.fillRect(
+      Math.round(save.estadoCaca.jogadorX * sx) - 2,
+      Math.round(save.estadoCaca.jogadorY * sy) - 2,
+      4,
+      4
+    );
   }
 
   function atualizarTelemetriaBotAoVivo(): void {
     const { estadoCaca } = save;
     const liveAcao = document.getElementById('bot-live-acao');
-    if (liveAcao) {
-      liveAcao.textContent = estadoCaca.acaoAtualBot;
-    }
+    if (liveAcao) liveAcao.textContent = estadoCaca.acaoAtualBot;
     const liveCont = document.getElementById('bot-live-contadores');
     if (liveCont) {
       liveCont.innerHTML = `
@@ -852,323 +932,55 @@ export function montarAplicacao(
     }
   }
 
-  function renderizarTelaCaca(host: HTMLElement): void {
-    const { personagem, estadoCaca, configBot } = save;
-    const mapaAtual = buscarMapaPorId(estadoCaca.mapaAtualId);
-    const grid = document.createElement('div');
-    grid.className = 'sheet-grid';
-
-    const huntPanel = document.createElement('section');
-    huntPanel.className = 'panel';
-
-    const progressoElite = estadoCaca.monstrosComunsMortos % 100;
-    const pesoPct = Math.round(
-      (estadoCaca.pesoAtual / estadoCaca.pesoMaximo) * 100
-    );
-
-    huntPanel.innerHTML = `
-      <div class="panel-header">
-        <h2 id="hud-acao-bot">${estadoCaca.acaoAtualBot}</h2>
-        <span id="hud-elite-peso" class="points-pill">Elite: ${progressoElite}/100 · Peso: ${pesoPct}%</span>
-      </div>
-    `;
-
-    // Mapa 2D visível (canvas vetorial com DPR e zoom ~480x270)
-    huntPanel.appendChild(canvasMapa);
-    window.requestAnimationFrame(() => {
-      ajustarTamanhoCanvasMapa();
-      renderizadorMapa.desenhar(
-        canvasMapa,
-        personagem,
-        estadoCaca,
-        1,
-        performance.now()
-      );
-    });
-
-    // Recuperação ou Alvo atual
-    if (estadoCaca.ticksRecuperacaoRestantes > 0) {
-      const pctRec = Math.round(
-        ((TICKS_RECUPERACAO_MORTE - estadoCaca.ticksRecuperacaoRestantes) /
-          TICKS_RECUPERACAO_MORTE) *
-          100
-      );
-      const recBox = document.createElement('div');
-      recBox.className = 'monster-box';
-      recBox.innerHTML = `
-        <div class="monster-head">
-          <strong>Recuperando forças na cidade...</strong>
-          <span id="hud-rec-pct-text">${pctRec}%</span>
-        </div>
-        <div class="bar-track"><div id="hud-rec-bar" class="bar-fill bar-job" style="width:${pctRec}%"></div></div>
-      `;
-      huntPanel.appendChild(recBox);
-    }
-
-    const btnRow = document.createElement('div');
-    btnRow.className = 'hunt-actions';
-
-    const btnHunt = document.createElement('button');
-    btnHunt.type = 'button';
-    btnHunt.className = estadoCaca.cacando
-      ? 'btn btn-hunt active'
-      : 'btn btn-hunt';
-    btnHunt.disabled = estadoCaca.ticksRecuperacaoRestantes > 0;
-    btnHunt.textContent = estadoCaca.cacando
-      ? 'Desligar Bot de Caça'
-      : 'Ligar Bot de Caça';
-    btnHunt.addEventListener('click', () => {
-      alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
-      despacharAcaoServidor({
-        tipo: 'alternar_caca',
-        ligar: estadoCaca.cacando,
-      });
-      render();
-    });
-
-    const btnConfig = document.createElement('button');
-    btnConfig.type = 'button';
-    btnConfig.className = 'btn';
-    btnConfig.textContent = 'Configuração do bot';
-    btnConfig.addEventListener('click', () => {
-      abaAtiva = 'bot';
-      render();
-    });
-
-    btnRow.append(btnHunt, btnConfig);
-    huntPanel.appendChild(btnRow);
-
-    const drops = Object.values(estadoCaca.itensColetados);
-    const dropsBox = document.createElement('div');
-    dropsBox.id = 'hud-mochila-temp';
-    dropsBox.className = 'drops-box';
-    dropsBox.style.display = drops.length > 0 ? '' : 'none';
-    const dropsTitle = document.createElement('div');
-    dropsTitle.id = 'hud-mochila-temp-titulo';
-    dropsTitle.className = 'drops-title';
-    dropsTitle.textContent = `Mochila temporária (${estadoCaca.pocoesHp} Poções HP · ${estadoCaca.pocoesSp} Poções SP)`;
-    const chips = document.createElement('div');
-    chips.id = 'hud-mochila-temp-chips';
-    chips.className = 'tooltip-deltas';
-    for (const item of drops) {
-      const chip = document.createElement('span');
-      chip.className = 'delta-chip';
-      chip.dataset.itemId = item.itemId;
-      chip.textContent = `${item.nome} x${item.quantidade}`;
-      chips.appendChild(chip);
-    }
-    dropsBox.append(dropsTitle, chips);
-    huntPanel.appendChild(dropsBox);
-
-    const logBox = document.createElement('div');
-    logBox.id = 'hud-combat-log';
-    logBox.className = 'combat-log';
-    ultimasLinhasLog = estadoCaca.logCombate.slice(0, 8);
-    for (const linha of ultimasLinhasLog) {
-      const p = document.createElement('div');
-      p.className = 'log-line';
-      p.textContent = linha;
-      logBox.appendChild(p);
-    }
-    huntPanel.appendChild(logBox);
-    grid.appendChild(huntPanel);
-
-    // Right: 4 Maps
-    const mapsPanel = document.createElement('section');
-    mapsPanel.className = 'panel';
-    mapsPanel.innerHTML = `
-      <div class="panel-header">
-        <h2>Mapas de Caça (${mapaAtual.nome})</h2>
-      </div>
-    `;
-
-    const mapsList = document.createElement('div');
-    mapsList.className = 'maps-list';
-
-    for (const mapa of MAPAS) {
-      const desbloqueado = personagem.nivelBase >= mapa.nivelMinimo;
-      const selecionado = mapa.id === estadoCaca.mapaAtualId;
-      const risco = calcularRiscoMapa(personagem, mapa);
-      const classeRisco =
-        risco === 'Seguro'
-          ? 'risk-safe'
-          : risco === 'Cuidado'
-            ? 'risk-warn'
-            : 'risk-danger';
-
-      const card = document.createElement('div');
-      card.className = selecionado ? 'map-card selected' : 'map-card';
-
-      const monstrosResumo = mapa.monstros
-        .map((m) => `${m.nome} (Nv.${m.nivel})`)
-        .join(' · ');
-
-      const head = document.createElement('div');
-      head.className = 'map-head';
-      head.innerHTML = `
-        <div>
-          <strong>${mapa.nome}</strong>
-          <span class="map-req">Nv. ${mapa.nivelMinimo}+</span>
-        </div>
-        <span class="risk-badge ${classeRisco}">${risco}</span>
-      `;
-
-      const thumb = document.createElement('canvas');
-      thumb.width = 240;
-      thumb.height = 68;
-      thumb.className = 'map-thumb';
-      desenharMiniaturaMapa(thumb, mapa);
-
-      const desc = document.createElement('p');
-      desc.className = 'map-desc';
-      desc.textContent = `${mapa.descricao} Monstros: ${monstrosResumo}.`;
-
-      const btnSelect = document.createElement('button');
-      btnSelect.type = 'button';
-      btnSelect.className = 'btn';
-      btnSelect.disabled = !desbloqueado || selecionado;
-      btnSelect.textContent = !desbloqueado
-        ? `Bloqueado (Nv. ${mapa.nivelMinimo})`
-        : selecionado
-          ? 'Selecionado'
-          : 'Ir para este mapa';
-      btnSelect.addEventListener('click', () => {
-        selecionarMapa(personagem, estadoCaca, mapa.id);
-        renderizadorMapa.limparParaNovoMapa();
-        despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId: mapa.id });
-        render();
-      });
-
-      card.append(head, thumb, desc, btnSelect);
-      mapsList.appendChild(card);
-    }
-
-    mapsPanel.appendChild(mapsList);
-    grid.appendChild(mapsPanel);
-    host.appendChild(grid);
-  }
-
   function atualizarHud(): void {
     const { personagem, estadoCaca } = save;
     const stats = calcularEstatisticas(personagem);
-    const classe = DEFINICOES_CLASSES[personagem.classe];
 
     const hpPct = Math.min(100, Math.round((personagem.hp / stats.hpMaximo) * 100));
     const spPct = Math.min(100, Math.round((personagem.sp / stats.spMaximo) * 100));
-    const xpBasePct = Math.min(
-      100,
-      Math.round((personagem.xpBase / personagem.xpBaseProximo) * 100)
-    );
-    const xpClassePct = Math.min(
-      100,
-      Math.round((personagem.xpClasse / personagem.xpClasseProximo) * 100)
-    );
+    const xpBasePct =
+      personagem.xpBaseProximo > 0
+        ? Math.min(100, Math.round((personagem.xpBase / personagem.xpBaseProximo) * 100))
+        : 100;
+    const xpClassePct =
+      personagem.xpClasseProximo > 0
+        ? Math.min(100, Math.round((personagem.xpClasse / personagem.xpClasseProximo) * 100))
+        : 100;
 
     const coroasEl = document.getElementById('hud-coroas');
     if (coroasEl) coroasEl.textContent = String(personagem.coroas);
 
     const hpText = document.getElementById('hud-hp-text');
-    if (hpText) hpText.textContent = `${personagem.hp} / ${stats.hpMaximo}`;
+    if (hpText) hpText.textContent = `${personagem.hp}/${stats.hpMaximo}`;
     const hpBar = document.getElementById('hud-hp-bar');
     if (hpBar) hpBar.style.width = `${hpPct}%`;
 
     const spText = document.getElementById('hud-sp-text');
-    if (spText) spText.textContent = `${personagem.sp} / ${stats.spMaximo}`;
+    if (spText) spText.textContent = `${personagem.sp}/${stats.spMaximo}`;
     const spBar = document.getElementById('hud-sp-bar');
     if (spBar) spBar.style.width = `${spPct}%`;
 
-    const xpBaseLabel = document.getElementById('hud-xp-base-label');
-    if (xpBaseLabel) {
-      xpBaseLabel.textContent = `XP Base (Nv. ${personagem.nivelBase}/99)`;
-    }
     const xpBaseText = document.getElementById('hud-xp-base-text');
-    if (xpBaseText) {
-      xpBaseText.textContent = `${personagem.xpBase} / ${personagem.xpBaseProximo}`;
-    }
+    if (xpBaseText) xpBaseText.textContent = `${xpBasePct}%`;
     const xpBaseBar = document.getElementById('hud-xp-base-bar');
     if (xpBaseBar) xpBaseBar.style.width = `${xpBasePct}%`;
 
-    const xpClasseLabel = document.getElementById('hud-xp-classe-label');
-    if (xpClasseLabel) {
-      xpClasseLabel.textContent = `XP Classe (Nv. ${personagem.nivelClasse}/${classe.nivelClasseMaximo})`;
-    }
     const xpClasseText = document.getElementById('hud-xp-classe-text');
-    if (xpClasseText) {
-      xpClasseText.textContent = `${personagem.xpClasse} / ${personagem.xpClasseProximo}`;
-    }
+    if (xpClasseText) xpClasseText.textContent = `${xpClassePct}%`;
     const xpClasseBar = document.getElementById('hud-xp-classe-bar');
     if (xpClasseBar) xpClasseBar.style.width = `${xpClassePct}%`;
 
-    const btnPocoes = document.getElementById('hud-btn-pocoes');
-    if (btnPocoes) {
-      btnPocoes.textContent = `Poções (${estadoCaca.pocoesHp} HP · ${estadoCaca.pocoesSp} SP)`;
-    }
-
-    if (abaAtiva === 'bot') {
-      atualizarTelemetriaBotAoVivo();
-      return;
-    }
-
-    if (abaAtiva !== 'caca') return;
+    const slotHp = document.getElementById('hud-slot-hp');
+    if (slotHp) slotHp.textContent = String(estadoCaca.pocoesHp);
+    const slotSp = document.getElementById('hud-slot-sp');
+    if (slotSp) slotSp.textContent = String(estadoCaca.pocoesSp);
 
     const acaoBotEl = document.getElementById('hud-acao-bot');
     if (acaoBotEl) acaoBotEl.textContent = estadoCaca.acaoAtualBot;
 
-    const progressoElite = estadoCaca.monstrosComunsMortos % 100;
-    const pesoPct = Math.round(
-      (estadoCaca.pesoAtual / estadoCaca.pesoMaximo) * 100
-    );
-    const elitePesoEl = document.getElementById('hud-elite-peso');
-    if (elitePesoEl) {
-      elitePesoEl.textContent = `Elite: ${progressoElite}/100 · Peso: ${pesoPct}%`;
-    }
-
-    if (estadoCaca.ticksRecuperacaoRestantes > 0) {
-      const pctRec = Math.round(
-        ((TICKS_RECUPERACAO_MORTE - estadoCaca.ticksRecuperacaoRestantes) /
-          TICKS_RECUPERACAO_MORTE) *
-          100
-      );
-      const recText = document.getElementById('hud-rec-pct-text');
-      if (recText) recText.textContent = `${pctRec}%`;
-      const recBar = document.getElementById('hud-rec-bar');
-      if (recBar) recBar.style.width = `${pctRec}%`;
-    }
-
-    const drops = Object.values(estadoCaca.itensColetados);
-    const dropsBox = document.getElementById('hud-mochila-temp');
-    const dropsTitle = document.getElementById('hud-mochila-temp-titulo');
-    const chips = document.getElementById('hud-mochila-temp-chips');
-    if (dropsBox && dropsTitle && chips) {
-      dropsBox.style.display = drops.length > 0 ? '' : 'none';
-      dropsTitle.textContent = `Mochila temporária (${estadoCaca.pocoesHp} Poções HP · ${estadoCaca.pocoesSp} Poções SP)`;
-      const existentes = new Map<string, HTMLElement>();
-      for (const el of Array.from(chips.children)) {
-        const htmlEl = el as HTMLElement;
-        if (htmlEl.dataset.itemId) existentes.set(htmlEl.dataset.itemId, htmlEl);
-      }
-      const idsAtuais = new Set(drops.map((d) => d.itemId));
-      for (const [id, el] of existentes) {
-        if (!idsAtuais.has(id)) el.remove();
-      }
-      for (const item of drops) {
-        const texto = `${item.nome} x${item.quantidade}`;
-        const existente = existentes.get(item.itemId);
-        if (existente) {
-          if (existente.textContent !== texto) existente.textContent = texto;
-        } else {
-          const chip = document.createElement('span');
-          chip.className = 'delta-chip';
-          chip.dataset.itemId = item.itemId;
-          chip.textContent = texto;
-          chips.appendChild(chip);
-        }
-      }
-    }
-
     const logBox = document.getElementById('hud-combat-log');
     if (logBox) {
-      const atuais = estadoCaca.logCombate.slice(0, 8);
+      const atuais = estadoCaca.logCombate.slice(0, 5);
       const topoAnterior = ultimasLinhasLog[0];
       let qtdNovas = 0;
       if (topoAnterior === undefined) {
@@ -1180,15 +992,20 @@ export function montarAplicacao(
       if (qtdNovas > 0) {
         for (let i = qtdNovas - 1; i >= 0; i -= 1) {
           const p = document.createElement('div');
-          p.className = 'log-line';
           p.textContent = atuais[i];
           logBox.insertBefore(p, logBox.firstChild);
         }
-        while (logBox.children.length > 8) {
+        while (logBox.children.length > 5) {
           logBox.lastElementChild?.remove();
         }
         ultimasLinhasLog = atuais;
       }
+    }
+
+    desenharMinimapa();
+
+    if (janelaAtiva === 'bot') {
+      atualizarTelemetriaBotAoVivo();
     }
   }
 
@@ -1281,7 +1098,7 @@ export function montarAplicacao(
 
   function loopAnimacao(agoraPerfMs: number): void {
     const { houveTick, mudancaEstrutural } = avancarLogica(agoraPerfMs);
-    if (!mostrandoRigStudio && !document.hidden) {
+    if (!document.hidden) {
       if (mudancaEstrutural) {
         render();
         ultimoHudMs = agoraPerfMs;
@@ -1289,38 +1106,33 @@ export function montarAplicacao(
         atualizarHud();
         ultimoHudMs = agoraPerfMs;
       }
-      if (abaAtiva === 'caca') {
-        const alphaTick = Math.min(
-          1,
-          Math.max(0, acumuladorTickMs / DURACAO_TICK_MS)
-        );
-        renderizadorMapa.desenhar(
-          canvasMapa,
-          save.personagem,
-          save.estadoCaca,
-          alphaTick,
-          agoraPerfMs
-        );
-      }
+      const alphaTick = Math.min(
+        1,
+        Math.max(0, acumuladorTickMs / DURACAO_TICK_MS)
+      );
+      renderizadorMapa.desenhar(
+        canvasMapa,
+        save.personagem,
+        save.estadoCaca,
+        alphaTick,
+        agoraPerfMs
+      );
     }
     window.requestAnimationFrame(loopAnimacao);
   }
 
   window.requestAnimationFrame(loopAnimacao);
 
-  // Continua a lógica mesmo com a aba oculta (sem desenhar)
   window.setInterval(() => {
     if (document.hidden) {
       avancarLogica(performance.now());
     }
   }, 250);
 
-  // Auto-save local a cada 10 segundos e ao fechar a aba
   window.setInterval(() => {
     salvarJogoLocal(save);
   }, 10000);
 
-  // Sincronização autoritativa no servidor a cada 60 segundos
   window.setInterval(() => {
     if (estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId) {
       const charId = estadoNuvemUi.personagemAtivoId;
@@ -1336,7 +1148,7 @@ export function montarAplicacao(
         }
         void sincronizarPersonagemNuvem(charId, save).then((res) => {
           if (res.sucesso) {
-            estadoNuvemUi.ultimoSyncTexto = `Sync: ${new Date().toLocaleTimeString(
+            estadoNuvemUi.ultimoSyncTexto = `Sincronizado às ${new Date().toLocaleTimeString(
               'pt-BR'
             )}`;
           }
@@ -1349,13 +1161,19 @@ export function montarAplicacao(
     salvarJogoLocal(save);
   });
 
-  void atualizarEstadoNuvem(estadoNuvemUi, render);
-  assinarChatRealtime((msg) => {
-    estadoSocialUi.mensagensPorCanal[msg.canal].push(msg);
-    if (estadoSocialUi.mensagensPorCanal[msg.canal].length > 40) {
-      estadoSocialUi.mensagensPorCanal[msg.canal].shift();
+  void atualizarEstadoNuvem(estadoNuvemUi, () => {
+    if (estadoNuvemUi.usuario) {
+      render();
     }
-    if (abaAtiva === 'social') {
+  });
+
+  assinarChatRealtime((novaMsg) => {
+    const lista = estadoSocialUi.mensagensPorCanal[novaMsg.canal];
+    if (lista) {
+      lista.push(novaMsg);
+      if (lista.length > 40) lista.shift();
+    }
+    if (janelaAtiva === 'social') {
       render();
     }
   });
