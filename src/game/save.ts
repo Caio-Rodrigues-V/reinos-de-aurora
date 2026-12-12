@@ -1,0 +1,142 @@
+import {
+  calcularTaxaUltimos10Min,
+  criarEstadoAnalise,
+  type EstadoAnalise,
+} from './analytics';
+import { criarConfiguracaoBotPadrao, type ConfiguracaoBot } from './bot';
+import { criarPersonagem, ganharXpBase, ganharXpClasse } from './character';
+import { criarEstadoCaca, type EstadoCaca } from './combat';
+import { buscarMapaPorId } from './data/maps';
+import type { Personagem } from './types';
+
+export const SAVE_VERSION = 1;
+
+export interface EstadoModoDormir {
+  ativo: boolean;
+  mapaId: string;
+  mapaNome: string;
+  inicioMs: number;
+  taxaXpBaseHora: number;
+  taxaXpClasseHora: number;
+}
+
+export interface ResumoModoDormir {
+  mapaNome: string;
+  duracaoMinutos: number;
+  limiteHoras: number;
+  xpBaseGanho: number;
+  xpClasseGanho: number;
+  niveisBaseGanhos: number;
+  niveisClasseGanhos: number;
+}
+
+export interface SaveJogo {
+  version: number;
+  salvoEmMs: number;
+  isVip: boolean;
+  personagem: Personagem;
+  estadoCaca: EstadoCaca;
+  configBot: ConfiguracaoBot;
+  analise: EstadoAnalise;
+  modoDormir: EstadoModoDormir | null;
+}
+
+export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
+  return {
+    version: SAVE_VERSION,
+    salvoEmMs: agoraMs,
+    isVip: false,
+    personagem: criarPersonagem('Viajante'),
+    estadoCaca: criarEstadoCaca(),
+    configBot: criarConfiguracaoBotPadrao(),
+    analise: criarEstadoAnalise(),
+    modoDormir: null,
+  };
+}
+
+export function migrarSave(bruto: unknown): SaveJogo | null {
+  if (!bruto || typeof bruto !== 'object') return null;
+  const obj = bruto as Partial<SaveJogo>;
+  if (typeof obj.version !== 'number') return null;
+  if (!obj.personagem || !obj.estadoCaca || !obj.configBot) return null;
+
+  return {
+    version: SAVE_VERSION,
+    salvoEmMs: typeof obj.salvoEmMs === 'number' ? obj.salvoEmMs : Date.now(),
+    isVip: Boolean(obj.isVip),
+    personagem: obj.personagem,
+    estadoCaca: obj.estadoCaca,
+    configBot: obj.configBot,
+    analise: obj.analise ?? criarEstadoAnalise(),
+    modoDormir: obj.modoDormir ?? null,
+  };
+}
+
+export function acionarModoDormir(
+  save: SaveJogo,
+  agoraMs = Date.now()
+): { sucesso: boolean; mensagem: string } {
+  if (save.estadoCaca.emCidade || !save.estadoCaca.cacando) {
+    return {
+      sucesso: false,
+      mensagem: 'Você precisa estar caçando em um mapa para acionar Dormir.',
+    };
+  }
+
+  const mapa = buscarMapaPorId(save.estadoCaca.mapaAtualId);
+  const taxas = calcularTaxaUltimos10Min(save.analise, agoraMs);
+
+  save.modoDormir = {
+    ativo: true,
+    mapaId: mapa.id,
+    mapaNome: mapa.nome,
+    inicioMs: agoraMs,
+    taxaXpBaseHora: taxas.xpBaseHora,
+    taxaXpClasseHora: taxas.xpClasseHora,
+  };
+
+  // Pausa o combate ativo ao entrar em modo dormir
+  save.configBot.ligado = false;
+  save.estadoCaca.cacando = false;
+  save.estadoCaca.acaoAtualBot = `Dormindo em ${mapa.nome}`;
+
+  return {
+    sucesso: true,
+    mensagem: `Modo Dormir ativado em ${mapa.nome} (70% da XP/h medida).`,
+  };
+}
+
+export function finalizarModoDormirSeAtivo(
+  save: SaveJogo,
+  agoraMs = Date.now()
+): ResumoModoDormir | null {
+  const dormir = save.modoDormir;
+  if (!dormir || !dormir.ativo) return null;
+
+  const limiteHoras = save.isVip ? 8 : 4;
+  const limiteMs = limiteHoras * 3600 * 1000;
+  const decorridoMs = Math.max(0, Math.min(limiteMs, agoraMs - dormir.inicioMs));
+  const horas = decorridoMs / 3600000;
+
+  // Regra: 70% da XP/h medida nos últimos 10 minutos, só XP (sem Coroas nem drops)
+  const xpBaseGanho = Math.floor(dormir.taxaXpBaseHora * 0.7 * horas);
+  const xpClasseGanho = Math.floor(dormir.taxaXpClasseHora * 0.7 * horas);
+
+  const niveisBaseGanhos = ganharXpBase(save.personagem, xpBaseGanho);
+  const niveisClasseGanhos = ganharXpClasse(save.personagem, xpClasseGanho);
+
+  save.modoDormir = null;
+  save.estadoCaca.emCidade = true;
+  save.estadoCaca.cacando = false;
+  save.estadoCaca.acaoAtualBot = 'Acordou na cidade';
+
+  return {
+    mapaNome: dormir.mapaNome,
+    duracaoMinutos: Math.round((decorridoMs / 60000) * 10) / 10,
+    limiteHoras,
+    xpBaseGanho,
+    xpClasseGanho,
+    niveisBaseGanhos,
+    niveisClasseGanhos,
+  };
+}

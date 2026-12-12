@@ -1,3 +1,9 @@
+import {
+  encerrarSessaoAnalise,
+  iniciarNovaSessaoAnalise,
+  registrarEventoAnalise,
+  type EstadoAnalise,
+} from './analytics';
 import type { ConfiguracaoBot } from './bot';
 import { ganharXpBase, ganharXpClasse } from './character';
 import { buscarHabilidadeClasse } from './data/classes';
@@ -299,7 +305,9 @@ export function definirBotLigado(
   personagem: Personagem,
   estado: EstadoCaca,
   configBot: ConfiguracaoBot,
-  ligar: boolean
+  ligar: boolean,
+  analise?: EstadoAnalise,
+  agoraMs = Date.now()
 ): { sucesso: boolean; mensagem: string } {
   if (ligar && estado.ticksRecuperacaoRestantes > 0) {
     configBot.ligado = false;
@@ -318,6 +326,9 @@ export function definirBotLigado(
     estado.alvoLootUid = null;
     estado.acumuladorAtaqueJogador = 0;
     estado.acaoAtualBot = 'Controle manual (na cidade)';
+    if (analise) {
+      encerrarSessaoAnalise(analise, agoraMs);
+    }
     registrarLog(estado, 'Bot desligado. Você retornou à cidade.');
     return { sucesso: true, mensagem: 'Bot desligado.' };
   }
@@ -339,6 +350,9 @@ export function definirBotLigado(
   if (estado.monstrosNoMapa.length === 0) {
     popularMapa(estado, mapa);
   }
+  if (analise) {
+    iniciarNovaSessaoAnalise(analise, mapa.nome, agoraMs);
+  }
   estado.acaoAtualBot = `Caçando em ${mapa.nome}`;
   registrarLog(estado, `Bot iniciado em ${mapa.nome}!`);
   return { sucesso: true, mensagem: 'Bot iniciado.' };
@@ -347,9 +361,18 @@ export function definirBotLigado(
 export function alternarCaca(
   personagem: Personagem,
   estado: EstadoCaca,
-  configBot: ConfiguracaoBot
+  configBot: ConfiguracaoBot,
+  analise?: EstadoAnalise,
+  agoraMs = Date.now()
 ): { sucesso: boolean; mensagem: string } {
-  return definirBotLigado(personagem, estado, configBot, !estado.cacando);
+  return definirBotLigado(
+    personagem,
+    estado,
+    configBot,
+    !estado.cacando,
+    analise,
+    agoraMs
+  );
 }
 
 function processarMortePersonagem(
@@ -494,7 +517,9 @@ function aplicarSobrevivenciaESuporte(
 function coletarLoot(
   personagem: Personagem,
   estado: EstadoCaca,
-  loot: LootNoChao
+  loot: LootNoChao,
+  analise?: EstadoAnalise,
+  agoraMs = Date.now()
 ): void {
   const add = adicionarItemMochila(personagem, loot.itemId, 1);
   if (add.sucesso) {
@@ -509,6 +534,9 @@ function coletarLoot(
       };
     }
     estado.contadoresSessao.itensColetados += 1;
+    if (analise) {
+      registrarEventoAnalise(analise, agoraMs, 0, 0, 0, 1);
+    }
     registrarLog(estado, `Coletou ${loot.nome} do chão.`);
   } else {
     registrarLog(estado, `Não coube na mochila: ${loot.nome}.`);
@@ -521,7 +549,9 @@ function coletarLoot(
 export function processarTickCombate(
   personagem: Personagem,
   estado: EstadoCaca,
-  configBot: ConfiguracaoBot
+  configBot: ConfiguracaoBot,
+  analise?: EstadoAnalise,
+  agoraMs = Date.now()
 ): void {
   estado.tickAtual += 1;
   for (const habId of Object.keys(estado.recargaHabilidades)) {
@@ -671,7 +701,7 @@ export function processarTickCombate(
         distancia(estado.jogadorX, estado.jogadorY, lootAlvo.x, lootAlvo.y) <=
         ALCANCE_COLETA
       ) {
-        coletarLoot(personagem, estado, lootAlvo);
+        coletarLoot(personagem, estado, lootAlvo, analise, agoraMs);
       }
       return;
     }
@@ -818,6 +848,16 @@ export function processarTickCombate(
     personagem.coroas += coroasGanhas;
     estado.totalAbates += 1;
     estado.contadoresSessao.abates += 1;
+    if (analise) {
+      registrarEventoAnalise(
+        analise,
+        agoraMs,
+        xpBaseGanho,
+        xpClasseGanho,
+        1,
+        0
+      );
+    }
     registrarAbateProvaClasse(personagem, alvo.definicao.id);
 
     if (!alvo.isElite) {
@@ -889,5 +929,8 @@ export function processarTickCombate(
 
   if (personagem.hp <= 0) {
     processarMortePersonagem(personagem, estado, configBot);
+    if (analise) {
+      encerrarSessaoAnalise(analise, agoraMs);
+    }
   }
 }

@@ -1,8 +1,4 @@
 import {
-  criarConfiguracaoBotPadrao,
-  type ConfiguracaoBot,
-} from '../game/bot';
-import {
   DURACAO_TICK_MS,
   MAPA_ALTURA,
   MAPA_LARGURA,
@@ -11,12 +7,21 @@ import {
   calcularRiscoMapa,
   processarTickCombate,
   selecionarMapa,
-  type EstadoCaca,
 } from '../game/combat';
 import { DEFINICOES_CLASSES } from '../game/data/attributes';
 import { MAPAS, buscarMapaPorId } from '../game/data/maps';
 import { calcularEstatisticas } from '../game/formulas';
-import type { Personagem } from '../game/types';
+import {
+  criarSavePadrao,
+  finalizarModoDormirSeAtivo,
+  type ResumoModoDormir,
+  type SaveJogo,
+} from '../game/save';
+import {
+  criarEstadoAnaliseUi,
+  renderizarAnalise,
+  type EstadoAnaliseUi,
+} from './renderAnalysis';
 import {
   criarEstadoBotUi,
   renderizarConfiguracaoBot,
@@ -41,30 +46,47 @@ import {
   renderizarHabilidades,
   type EstadoSkillsUi,
 } from './renderSkills';
+import { apagarSaveLocal, salvarJogoLocal } from './storage';
 
-type AbaAtiva = 'caca' | 'bot' | 'mochila' | 'cidade' | 'skills' | 'ficha';
+type AbaAtiva =
+  | 'caca'
+  | 'bot'
+  | 'mochila'
+  | 'cidade'
+  | 'skills'
+  | 'analise'
+  | 'ficha';
 
 export function montarAplicacao(
   container: HTMLElement,
-  personagem: Personagem,
-  estadoCaca: EstadoCaca,
-  configBot: ConfiguracaoBot = criarConfiguracaoBotPadrao()
+  saveInicial: SaveJogo
 ): void {
+  let save = saveInicial;
+  let resumoDormir: ResumoModoDormir | null = finalizarModoDormirSeAtivo(
+    save,
+    Date.now()
+  );
+  if (resumoDormir) {
+    salvarJogoLocal(save);
+  }
+
   let abaAtiva: AbaAtiva = 'caca';
   const estadoFicha: EstadoFichaUi = {
     atributoFocado: 'forca',
     mensagem: 'Passe o mouse ou toque em "?" para ver o impacto de +1 ponto.',
     erro: false,
   };
-  const estadoBotUi: EstadoBotUi = criarEstadoBotUi(
-    configBot,
-    estadoCaca.mapaAtualId
+  let estadoBotUi: EstadoBotUi = criarEstadoBotUi(
+    save.configBot,
+    save.estadoCaca.mapaAtualId
   );
   const estadoMochilaUi: EstadoMochilaUi = criarEstadoMochilaUi();
   const estadoCidadeUi: EstadoCidadeUi = criarEstadoCidadeUi();
   const estadoSkillsUi: EstadoSkillsUi = criarEstadoSkillsUi();
+  const estadoAnaliseUi: EstadoAnaliseUi = criarEstadoAnaliseUi();
 
   function desenharMapa2D(canvas: HTMLCanvasElement): void {
+    const { personagem, estadoCaca, configBot } = save;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -183,6 +205,7 @@ export function montarAplicacao(
   }
 
   function render(): void {
+    const { personagem, estadoCaca, configBot } = save;
     const elementoFocado = document.activeElement;
     const editandoInput =
       elementoFocado instanceof HTMLInputElement ||
@@ -302,6 +325,16 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabAnalise = document.createElement('button');
+    btnTabAnalise.type = 'button';
+    btnTabAnalise.className =
+      abaAtiva === 'analise' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabAnalise.textContent = 'Análise';
+    btnTabAnalise.addEventListener('click', () => {
+      abaAtiva = 'analise';
+      render();
+    });
+
     const btnTabFicha = document.createElement('button');
     btnTabFicha.type = 'button';
     btnTabFicha.className = abaAtiva === 'ficha' ? 'btn btn-tab active' : 'btn btn-tab';
@@ -317,6 +350,7 @@ export function montarAplicacao(
       btnTabMochila,
       btnTabCidade,
       btnTabSkills,
+      btnTabAnalise,
       btnTabFicha
     );
     summary.appendChild(navTabs);
@@ -347,6 +381,32 @@ export function montarAplicacao(
     `;
     shell.appendChild(vitals);
 
+    if (resumoDormir) {
+      const resumoCard = document.createElement('section');
+      resumoCard.className = 'tooltip-box';
+      resumoCard.innerHTML = `
+        <div class="panel-header" style="border-bottom-color: rgba(77, 208, 225, 0.3)">
+          <span class="tooltip-title">Resumo do Modo Dormir — ${resumoDormir.mapaNome} (${resumoDormir.duracaoMinutos} min / máx ${resumoDormir.limiteHoras}h)</span>
+          <button type="button" class="btn" id="btn-fechar-resumo-dormir">Fechar</button>
+        </div>
+        <div class="tooltip-deltas">
+          <span class="delta-chip">+${resumoDormir.xpBaseGanho} XP Base</span>
+          <span class="delta-chip">+${resumoDormir.xpClasseGanho} XP Classe</span>
+          ${
+            resumoDormir.niveisBaseGanhos > 0
+              ? `<span class="delta-chip">+${resumoDormir.niveisBaseGanhos} Nível Base!</span>`
+              : ''
+          }
+          ${
+            resumoDormir.niveisClasseGanhos > 0
+              ? `<span class="delta-chip">+${resumoDormir.niveisClasseGanhos} Nível Classe!</span>`
+              : ''
+          }
+        </div>
+      `;
+      shell.appendChild(resumoCard);
+    }
+
     const contentHost = document.createElement('main');
     if (abaAtiva === 'ficha') {
       renderizarConteudoFicha(contentHost, personagem, estadoFicha, render);
@@ -368,6 +428,28 @@ export function montarAplicacao(
         estadoSkillsUi,
         render
       );
+    } else if (abaAtiva === 'analise') {
+      renderizarAnalise(
+        contentHost,
+        save,
+        estadoAnaliseUi,
+        render,
+        () => salvarJogoLocal(save),
+        () => {
+          apagarSaveLocal();
+          save = criarSavePadrao();
+          resumoDormir = null;
+          estadoBotUi = criarEstadoBotUi(
+            save.configBot,
+            save.estadoCaca.mapaAtualId
+          );
+          abaAtiva = 'caca';
+          render();
+        },
+        (resumo) => {
+          resumoDormir = resumo;
+        }
+      );
     } else if (abaAtiva === 'bot') {
       renderizarConfiguracaoBot(
         contentHost,
@@ -387,6 +469,12 @@ export function montarAplicacao(
     shell.appendChild(contentHost);
     container.appendChild(shell);
 
+    const btnFecharResumo = document.getElementById('btn-fechar-resumo-dormir');
+    btnFecharResumo?.addEventListener('click', () => {
+      resumoDormir = null;
+      render();
+    });
+
     if (idFocado === 'input-nome-personagem') {
       const novoInput = document.getElementById(
         'input-nome-personagem'
@@ -396,6 +484,7 @@ export function montarAplicacao(
   }
 
   function atualizarTelemetriaBotAoVivo(): void {
+    const { estadoCaca } = save;
     const liveAcao = document.getElementById('bot-live-acao');
     if (liveAcao) {
       liveAcao.textContent = estadoCaca.acaoAtualBot;
@@ -414,6 +503,7 @@ export function montarAplicacao(
   }
 
   function renderizarTelaCaca(host: HTMLElement): void {
+    const { personagem, estadoCaca, configBot } = save;
     const mapaAtual = buscarMapaPorId(estadoCaca.mapaAtualId);
     const grid = document.createElement('div');
     grid.className = 'sheet-grid';
@@ -473,7 +563,7 @@ export function montarAplicacao(
       ? 'Desligar Bot de Caça'
       : 'Ligar Bot de Caça';
     btnHunt.addEventListener('click', () => {
-      alternarCaca(personagem, estadoCaca, configBot);
+      alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
       render();
     });
 
@@ -587,7 +677,22 @@ export function montarAplicacao(
   render();
 
   window.setInterval(() => {
-    processarTickCombate(personagem, estadoCaca, configBot);
+    processarTickCombate(
+      save.personagem,
+      save.estadoCaca,
+      save.configBot,
+      save.analise,
+      Date.now()
+    );
     render();
   }, DURACAO_TICK_MS);
+
+  // Auto-save a cada 10 segundos e ao fechar a aba
+  window.setInterval(() => {
+    salvarJogoLocal(save);
+  }, 10000);
+
+  window.addEventListener('beforeunload', () => {
+    salvarJogoLocal(save);
+  });
 }
