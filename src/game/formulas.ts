@@ -1,6 +1,10 @@
 import { DEFINICOES_CLASSES } from './data/attributes';
 import { buscarCartaPorId } from './data/cards';
-import { buscarHabilidadeClasse } from './data/classes';
+import {
+  CATALOGO_CLASSES,
+  TRANSCENDIDAS_POR_SEGUNDA,
+  buscarHabilidadeClasse,
+} from './data/classes';
 import { buscarDefinicaoItem } from './data/items';
 import type { DefinicaoMonstro } from './data/maps';
 import { calcularBonusDiario } from './journal';
@@ -150,6 +154,29 @@ export function calcularModificadoresCartasCombate(
   return { danoExtraPercent, rouboHpPercent };
 }
 
+export function bonusAtributoClasse(personagem: Personagem): Atributos {
+  const bonus: Atributos = {
+    forca: 0,
+    agilidade: 0,
+    vitalidade: 0,
+    inteligencia: 0,
+    destreza: 0,
+    sorte: 0,
+  };
+  const pares = CATALOGO_CLASSES[personagem.classe]?.atributosClasse;
+  if (!pares) return bonus;
+
+  const ehTranscendida = Object.values(TRANSCENDIDAS_POR_SEGUNDA).includes(
+    personagem.classe
+  );
+  const porPasso = ehTranscendida ? 2 : 1;
+  const passos = Math.floor(personagem.nivelClasse / 5);
+  for (let i = 0; i < passos; i += 1) {
+    bonus[pares[i % 2]] += porPasso;
+  }
+  return bonus;
+}
+
 function atributosEfetivos(personagem: Personagem): {
   atributos: Atributos;
   ataqueEquip: number;
@@ -158,14 +185,21 @@ function atributosEfetivos(personagem: Personagem): {
   esquivaEquip: number;
 } {
   const b = somarBonusEquipamentos(personagem);
+  const bc = bonusAtributoClasse(personagem);
   return {
     atributos: {
-      forca: personagem.atributos.forca + b.atributos.forca,
-      agilidade: personagem.atributos.agilidade + b.atributos.agilidade,
-      vitalidade: personagem.atributos.vitalidade + b.atributos.vitalidade,
-      inteligencia: personagem.atributos.inteligencia + b.atributos.inteligencia,
-      destreza: personagem.atributos.destreza + b.atributos.destreza,
-      sorte: personagem.atributos.sorte + b.atributos.sorte,
+      forca: personagem.atributos.forca + b.atributos.forca + bc.forca,
+      agilidade:
+        personagem.atributos.agilidade + b.atributos.agilidade + bc.agilidade,
+      vitalidade:
+        personagem.atributos.vitalidade + b.atributos.vitalidade + bc.vitalidade,
+      inteligencia:
+        personagem.atributos.inteligencia +
+        b.atributos.inteligencia +
+        bc.inteligencia,
+      destreza:
+        personagem.atributos.destreza + b.atributos.destreza + bc.destreza,
+      sorte: personagem.atributos.sorte + b.atributos.sorte + bc.sorte,
     },
     ataqueEquip: b.ataque,
     defesaEquip: b.defesa,

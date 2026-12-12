@@ -44,18 +44,7 @@ export type ClasseId =
   | 'arauto-da-luz'
   | 'asceta-celeste'
   | 'mestre-forjador'
-  | 'grande-transmutador'
-  | 'furia-celeste'
-  | 'arcanjo-elemental'
-  | 'oraculo'
-  | 'atirador-celeste'
-  | 'trovador'
-  | 'espectro'
-  | 'corsario'
-  | 'arcebispo'
-  | 'punho-celeste'
-  | 'mestre-forja'
-  | 'alquimista-real';
+  | 'grande-transmutador';
 
 export interface ProvaClasseAtiva {
   classeAlvoId: ClasseId;

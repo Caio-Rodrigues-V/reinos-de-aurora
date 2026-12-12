@@ -9,7 +9,7 @@ import {
   DEFINICOES_ATRIBUTOS,
   VALOR_MAXIMO_ATRIBUTO,
 } from '../game/data/attributes';
-import { calcularEstatisticas } from '../game/formulas';
+import { bonusAtributoClasse, calcularEstatisticas } from '../game/formulas';
 import type {
   AtributoId,
   EstatisticasDerivadas,
@@ -105,7 +105,11 @@ export function renderizarConteudoFicha(
 
     const valEl = document.createElement('span');
     valEl.className = 'attr-value';
-    valEl.textContent = String(valor);
+    const bClasse = bonusAtributoClasse(personagem)[def.id];
+    valEl.innerHTML =
+      bClasse > 0
+        ? `${valor} <span style="color:#8fdc5a;font-size:0.78rem">+${bClasse} (classe)</span>`
+        : String(valor);
 
     const costEl = document.createElement('span');
     costEl.className = 'attr-cost';

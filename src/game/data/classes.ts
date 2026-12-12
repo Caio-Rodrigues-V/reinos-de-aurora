@@ -1,5 +1,5 @@
 import type { ModoAtaqueBot } from '../bot';
-import type { ClasseId } from '../types';
+import type { AtributoId, ClasseId } from '../types';
 import {
   CAMINHO,
   SKILLS,
@@ -45,6 +45,7 @@ export interface ProvaClasse {
   itemId: string;
   itemNome: string;
   quantidadeItem: number;
+  custoCoroas?: number;
 }
 
 export interface PerfilBotSugerido {
@@ -63,6 +64,7 @@ export interface DefinicaoClasseCompleta {
   multiplicadorHp: number;
   multiplicadorSp: number;
   armasPermitidas: TipoArma[];
+  atributosClasse?: [AtributoId, AtributoId];
   descricao: string;
   prova?: ProvaClasse;
   habilidades: DefinicaoHabilidade[];
@@ -122,22 +124,115 @@ function skillsDaClasse(classeId: string): DefinicaoHabilidade[] {
   return SKILLS.filter((s) => s.classe === classeId).map(converterSkill);
 }
 
-const PROVA_1A: ProvaClasse = {
-  monstroId: 'gelinho',
-  monstroNome: 'Gelinho',
-  quantidadeAbates: 6,
-  itemId: 'gota-gelada',
-  itemNome: 'Gota Gelada',
-  quantidadeItem: 2,
-};
-
-const PROVA_2A: ProvaClasse = {
-  monstroId: 'sapo-nevoa',
-  monstroNome: 'Sapo-Névoa',
-  quantidadeAbates: 10,
-  itemId: 'muco-prata',
-  itemNome: 'Essência do Brejo',
-  quantidadeItem: 3,
+const PROVAS_2A: Record<string, ProvaClasse> = {
+  paladino: {
+    monstroId: 'cavaleiro-oco',
+    monstroNome: 'Cavaleiro Oco',
+    quantidadeAbates: 30,
+    itemId: 'elmo-partido',
+    itemNome: 'Fragmento de Elmo',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  berserker: {
+    monstroId: 'cavaleiro-oco',
+    monstroNome: 'Cavaleiro Oco',
+    quantidadeAbates: 30,
+    itemId: 'elmo-partido',
+    itemNome: 'Fragmento de Elmo',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  elementalista: {
+    monstroId: 'cristalino',
+    monstroNome: 'Cristalino',
+    quantidadeAbates: 30,
+    itemId: 'prisma-aurora',
+    itemNome: 'Prisma da Aurora',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  sabio: {
+    monstroId: 'cristalino',
+    monstroNome: 'Cristalino',
+    quantidadeAbates: 30,
+    itemId: 'prisma-aurora',
+    itemNome: 'Prisma da Aurora',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  cacador: {
+    monstroId: 'serpe-de-cinzas',
+    monstroNome: 'Serpe de Cinzas',
+    quantidadeAbates: 30,
+    itemId: 'escama-cinza',
+    itemNome: 'Escama de Cinzas',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  menestrel: {
+    monstroId: 'serpe-de-cinzas',
+    monstroNome: 'Serpe de Cinzas',
+    quantidadeAbates: 30,
+    itemId: 'escama-cinza',
+    itemNome: 'Escama de Cinzas',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  sombra: {
+    monstroId: 'espectro-lama',
+    monstroNome: 'Espectro da Lama',
+    quantidadeAbates: 30,
+    itemId: 'veu-cinza',
+    itemNome: 'Véu Cinzento',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  saqueador: {
+    monstroId: 'espectro-lama',
+    monstroNome: 'Espectro da Lama',
+    quantidadeAbates: 30,
+    itemId: 'veu-cinza',
+    itemNome: 'Véu Cinzento',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  sacerdote: {
+    monstroId: 'sapo-nevoa',
+    monstroNome: 'Sapo-Névoa',
+    quantidadeAbates: 30,
+    itemId: 'muco-prata',
+    itemNome: 'Essência do Brejo',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  monge: {
+    monstroId: 'sapo-nevoa',
+    monstroNome: 'Sapo-Névoa',
+    quantidadeAbates: 30,
+    itemId: 'muco-prata',
+    itemNome: 'Essência do Brejo',
+    quantidadeItem: 5,
+    custoCoroas: 0,
+  },
+  ferreiro: {
+    monstroId: 'sentinela-quebrada',
+    monstroNome: 'Sentinela Quebrada',
+    quantidadeAbates: 60,
+    itemId: 'engrenagem-antiga',
+    itemNome: 'Engrenagem Antiga',
+    quantidadeItem: 10,
+    custoCoroas: 5000,
+  },
+  alquimista: {
+    monstroId: 'sentinela-quebrada',
+    monstroNome: 'Sentinela Quebrada',
+    quantidadeAbates: 60,
+    itemId: 'engrenagem-antiga',
+    itemNome: 'Engrenagem Antiga',
+    quantidadeItem: 10,
+    custoCoroas: 5000,
+  },
 };
 
 const PROVA_TRANS: ProvaClasse = {
@@ -177,8 +272,17 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
     multiplicadorHp: 1.25,
     multiplicadorSp: 0.95,
     armasPermitidas: ['espada', 'adaga', 'machado'],
+    atributosClasse: ['forca', 'vitalidade'],
     descricao: 'Espada e armadura.',
-    prova: PROVA_1A,
+    prova: {
+      monstroId: 'besouro-lixa',
+      monstroNome: 'Besouro-Lixa',
+      quantidadeAbates: 15,
+      itemId: 'casca-aspera',
+      itemNome: 'Casca Áspera',
+      quantidadeItem: 3,
+      custoCoroas: 0,
+    },
     habilidades: skillsDaClasse('espadachim'),
     perfilBotSugerido: {
       modo: 'habilidades_e_basico',
@@ -195,8 +299,17 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
     multiplicadorHp: 0.9,
     multiplicadorSp: 1.45,
     armasPermitidas: ['cajado', 'adaga'],
+    atributosClasse: ['inteligencia', 'destreza'],
     descricao: 'Magia elemental.',
-    prova: PROVA_1A,
+    prova: {
+      monstroId: 'cogumini',
+      monstroNome: 'Cogumíni',
+      quantidadeAbates: 15,
+      itemId: 'esporo-doce',
+      itemNome: 'Esporo Doce',
+      quantidadeItem: 5,
+      custoCoroas: 0,
+    },
     habilidades: skillsDaClasse('arcanista'),
     perfilBotSugerido: {
       modo: 'so_habilidades',
@@ -213,8 +326,17 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
     multiplicadorHp: 1.05,
     multiplicadorSp: 1.1,
     armasPermitidas: ['arco', 'adaga'],
+    atributosClasse: ['destreza', 'agilidade'],
     descricao: 'Arco e armadilhas.',
-    prova: PROVA_1A,
+    prova: {
+      monstroId: 'lobo-cinza',
+      monstroNome: 'Lobo-Cinza',
+      quantidadeAbates: 12,
+      itemId: 'presa-cinza',
+      itemNome: 'Presa Cinzenta',
+      quantidadeItem: 3,
+      custoCoroas: 0,
+    },
     habilidades: skillsDaClasse('batedor'),
     perfilBotSugerido: {
       modo: 'habilidades_e_basico',
@@ -231,8 +353,17 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
     multiplicadorHp: 1.05,
     multiplicadorSp: 1.05,
     armasPermitidas: ['adaga', 'espada', 'arco'],
+    atributosClasse: ['agilidade', 'sorte'],
     descricao: 'Adaga e roubo.',
-    prova: PROVA_1A,
+    prova: {
+      monstroId: 'vespa-fagulha',
+      monstroNome: 'Vespa-Fagulha',
+      quantidadeAbates: 15,
+      itemId: 'ferrao-quente',
+      itemNome: 'Ferrão Quente',
+      quantidadeItem: 3,
+      custoCoroas: 0,
+    },
     habilidades: skillsDaClasse('trapaceiro'),
     perfilBotSugerido: {
       modo: 'habilidades_e_basico',
@@ -249,8 +380,17 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
     multiplicadorHp: 1.15,
     multiplicadorSp: 1.35,
     armasPermitidas: ['maca', 'cajado'],
+    atributosClasse: ['inteligencia', 'vitalidade'],
     descricao: 'Cura e bênçãos.',
-    prova: PROVA_1A,
+    prova: {
+      monstroId: 'gelinho',
+      monstroNome: 'Gelinho',
+      quantidadeAbates: 20,
+      itemId: 'gota-gelada',
+      itemNome: 'Gota Gelada',
+      quantidadeItem: 5,
+      custoCoroas: 300,
+    },
     habilidades: skillsDaClasse('clerigo'),
     perfilBotSugerido: {
       modo: 'habilidades_e_basico',
@@ -267,8 +407,17 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
     multiplicadorHp: 1.15,
     multiplicadorSp: 1.0,
     armasPermitidas: ['machado', 'maca', 'espada', 'adaga'],
+    atributosClasse: ['forca', 'destreza'],
     descricao: 'Comércio e carrinho.',
-    prova: PROVA_1A,
+    prova: {
+      monstroId: 'cogumini',
+      monstroNome: 'Cogumíni',
+      quantidadeAbates: 20,
+      itemId: 'casca-aspera',
+      itemNome: 'Casca Áspera',
+      quantidadeItem: 3,
+      custoCoroas: 800,
+    },
     habilidades: skillsDaClasse('mercador'),
     perfilBotSugerido: {
       modo: 'habilidades_e_basico',
@@ -318,8 +467,9 @@ for (const [primeiraId, caminho] of Object.entries(CAMINHO)) {
       multiplicadorHp: base1.multiplicadorHp + 0.2,
       multiplicadorSp: base1.multiplicadorSp + 0.15,
       armasPermitidas: base1.armasPermitidas,
+      atributosClasse: base1.atributosClasse,
       descricao: `2ª classe derivada de ${base1.nome}.`,
-      prova: PROVA_2A,
+      prova: PROVAS_2A[segId],
       habilidades: skillsDaClasse(segId),
     };
   }
@@ -333,6 +483,7 @@ for (const [primeiraId, caminho] of Object.entries(CAMINHO)) {
       multiplicadorHp: (base2?.multiplicadorHp ?? 1.4) + 0.25,
       multiplicadorSp: (base2?.multiplicadorSp ?? 1.3) + 0.2,
       armasPermitidas: base1.armasPermitidas,
+      atributosClasse: base1.atributosClasse,
       descricao: `Classe Transcendida de ${base2?.nome ?? segId}.`,
       prova: PROVA_TRANS,
       habilidades: skillsDaClasse(transId),

@@ -8,8 +8,7 @@ export function corDaClasse(classe: ClasseId): string {
     classe === 'paladino' ||
     classe === 'berserker' ||
     classe === 'guardiao-celeste' ||
-    classe === 'lorde-carmesim' ||
-    classe === 'furia-celeste'
+    classe === 'lorde-carmesim'
   ) {
     return '#e8505b';
   }
@@ -18,9 +17,7 @@ export function corDaClasse(classe: ClasseId): string {
     classe === 'elementalista' ||
     classe === 'sabio' ||
     classe === 'arquimago-prismatico' ||
-    classe === 'oraculo-arcano' ||
-    classe === 'arcanjo-elemental' ||
-    classe === 'oraculo'
+    classe === 'oraculo-arcano'
   ) {
     return '#b57cf0';
   }
@@ -29,9 +26,7 @@ export function corDaClasse(classe: ClasseId): string {
     classe === 'cacador' ||
     classe === 'menestrel' ||
     classe === 'patrulheiro-estelar' ||
-    classe === 'bardo-da-aurora' ||
-    classe === 'atirador-celeste' ||
-    classe === 'trovador'
+    classe === 'bardo-da-aurora'
   ) {
     return '#8fdc5a';
   }
@@ -40,9 +35,7 @@ export function corDaClasse(classe: ClasseId): string {
     classe === 'sombra' ||
     classe === 'saqueador' ||
     classe === 'lamina-do-eclipse' ||
-    classe === 'barao-das-sombras' ||
-    classe === 'espectro' ||
-    classe === 'corsario'
+    classe === 'barao-das-sombras'
   ) {
     return '#9aa3b5';
   }
@@ -51,9 +44,7 @@ export function corDaClasse(classe: ClasseId): string {
     classe === 'sacerdote' ||
     classe === 'monge' ||
     classe === 'arauto-da-luz' ||
-    classe === 'asceta-celeste' ||
-    classe === 'arcebispo' ||
-    classe === 'punho-celeste'
+    classe === 'asceta-celeste'
   ) {
     return '#ffd75e';
   }

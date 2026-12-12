@@ -226,11 +226,22 @@ export function concluirProvaClasse(
     };
   }
 
+  const custoCoroas = classeDef.prova.custoCoroas ?? 0;
+  if (personagem.coroas < custoCoroas) {
+    return {
+      sucesso: false,
+      mensagem: `Faltam Coroas: ${personagem.coroas}/${custoCoroas}.`,
+    };
+  }
+
   consumirItemPorId(
     personagem,
     classeDef.prova.itemId,
     classeDef.prova.quantidadeItem
   );
+  if (custoCoroas > 0) {
+    personagem.coroas -= custoCoroas;
+  }
 
   const vindoDeAprendiz =
     personagem.classe === 'aprendiz' ||

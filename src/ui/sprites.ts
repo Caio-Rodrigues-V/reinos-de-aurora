@@ -71,7 +71,7 @@ export function obterVisualClasse(classe: ClasseId): VisualClasse {
     classe === 'paladino' ||
     classe === 'berserker' ||
     classe === 'guardiao-celeste' ||
-    classe === 'furia-celeste'
+    classe === 'lorde-carmesim'
   ) {
     return { cor: '#ef4444', forma: 'escudo' };
   }
@@ -79,8 +79,8 @@ export function obterVisualClasse(classe: ClasseId): VisualClasse {
     classe === 'arcanista' ||
     classe === 'elementalista' ||
     classe === 'sabio' ||
-    classe === 'arcanjo-elemental' ||
-    classe === 'oraculo'
+    classe === 'arquimago-prismatico' ||
+    classe === 'oraculo-arcano'
   ) {
     return { cor: '#8b5cf6', forma: 'estrela' };
   }
@@ -88,8 +88,8 @@ export function obterVisualClasse(classe: ClasseId): VisualClasse {
     classe === 'batedor' ||
     classe === 'cacador' ||
     classe === 'menestrel' ||
-    classe === 'atirador-celeste' ||
-    classe === 'trovador'
+    classe === 'patrulheiro-estelar' ||
+    classe === 'bardo-da-aurora'
   ) {
     return { cor: '#10b981', forma: 'losango' };
   }
@@ -97,8 +97,8 @@ export function obterVisualClasse(classe: ClasseId): VisualClasse {
     classe === 'trapaceiro' ||
     classe === 'sombra' ||
     classe === 'saqueador' ||
-    classe === 'espectro' ||
-    classe === 'corsario'
+    classe === 'lamina-do-eclipse' ||
+    classe === 'barao-das-sombras'
   ) {
     return { cor: '#6366f1', forma: 'losango' };
   }
@@ -106,8 +106,8 @@ export function obterVisualClasse(classe: ClasseId): VisualClasse {
     classe === 'clerigo' ||
     classe === 'sacerdote' ||
     classe === 'monge' ||
-    classe === 'arcebispo' ||
-    classe === 'punho-celeste'
+    classe === 'arauto-da-luz' ||
+    classe === 'asceta-celeste'
   ) {
     return { cor: '#38bdf8', forma: 'circulo' };
   }
