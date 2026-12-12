@@ -106,6 +106,7 @@ import {
   RenderizadorMapa60fps,
 } from './art/mapRenderer';
 import { carregarRigs } from './art/rig';
+import { carregarSpritesheets8Dir } from './art/spritesheet8Dir';
 import {
   criarEstadoRigStudioUi,
   renderizarEstudioRig,
@@ -211,6 +212,7 @@ export function montarAplicacao(
 
   window.addEventListener('resize', ajustarTamanhoCanvasMapa);
   void carregarRigs(import.meta.env.BASE_URL + 'assets/rig/');
+  void carregarSpritesheets8Dir(import.meta.env.BASE_URL + 'assets/personagens/');
 
   canvasMapa.addEventListener('click', (ev) => {
     if (save.estadoCaca.cacando || save.configBot.ligado) return;

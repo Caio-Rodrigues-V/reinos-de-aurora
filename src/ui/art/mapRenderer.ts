@@ -16,6 +16,10 @@ import { PoolNumerosDano } from './damagePool';
 import { GerenciadorEntidadesVisuais } from './entidades';
 import { COR_RARIDADE_ICONE } from './icons';
 import { desenharEntidade } from './rig';
+import {
+  calcularDirecao8,
+  desenharSpritesheet8Dir,
+} from './spritesheet8Dir';
 
 export const MUNDO_VIEW_W = 480;
 export const MUNDO_VIEW_H = 270;
@@ -668,23 +672,45 @@ export class RenderizadorMapa60fps {
 
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        const desenhouRig = desenharEntidade(ctx, {
+        const dirDx = estado.jogadorAndando
+          ? estado.jogadorX - estado.jogadorAnteriorX
+          : estado.ultimoAlvoX - jogXBase;
+        const dirDy = estado.jogadorAndando
+          ? estado.jogadorY - estado.jogadorAnteriorY
+          : estado.ultimoAlvoY - jogYBase;
+        const dir8 = calcularDirecao8(dirDx, dirDy);
+
+        const desenhouSheet = desenharSpritesheet8Dir(ctx, {
           id: spriteClasse,
           x: jx * zoom,
           y: jy * zoom,
-          altura: ALTURA_SPRITE_MUNDO * zoom,
+          alturaMundo: ALTURA_SPRITE_MUNDO * zoom,
           anim: entJog.anim,
-          t: this.entidades.obterTempoAnimSeg(entJog, agoraMs),
-          animAnterior: entJog.animAnterior,
-          tAnterior: this.entidades.obterTempoAnteriorSeg(entJog, agoraMs),
-          mistura: this.entidades.obterMistura(entJog, agoraMs),
-          viradoEsquerda: entJog.viradoEsquerda,
-          duracaoAtaque: entJog.duracaoAtaqueSeg,
-          velocidadePxPorSeg: velJogPx,
+          tempoAnimSeg: this.entidades.obterTempoAnimSeg(entJog, agoraMs),
+          direcao: dir8,
           alpha: estado.emCidade ? 0.7 : 1,
           flashBranco: flashJog,
-          mola: this.entidades.obterMola(entJog),
         });
+
+        const desenhouRig =
+          desenhouSheet ||
+          desenharEntidade(ctx, {
+            id: spriteClasse,
+            x: jx * zoom,
+            y: jy * zoom,
+            altura: ALTURA_SPRITE_MUNDO * zoom,
+            anim: entJog.anim,
+            t: this.entidades.obterTempoAnimSeg(entJog, agoraMs),
+            animAnterior: entJog.animAnterior,
+            tAnterior: this.entidades.obterTempoAnteriorSeg(entJog, agoraMs),
+            mistura: this.entidades.obterMistura(entJog, agoraMs),
+            viradoEsquerda: entJog.viradoEsquerda,
+            duracaoAtaque: entJog.duracaoAtaqueSeg,
+            velocidadePxPorSeg: velJogPx,
+            alpha: estado.emCidade ? 0.7 : 1,
+            flashBranco: flashJog,
+            mola: this.entidades.obterMola(entJog),
+          });
         ctx.restore();
 
         if (!desenhouRig) {

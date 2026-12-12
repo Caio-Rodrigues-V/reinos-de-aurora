@@ -1,0 +1,53 @@
+{
+  "id": "aprendiz",
+  "quadroLargura": 64,
+  "quadroAltura": 64,
+  "baselineY": 60,
+  "direcoes": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "animacoes": {
+    "parado": {
+      "arquivo": "parado.png",
+      "linhas": 8,
+      "colunas": 4,
+      "duracaoQuadroMs": 220,
+      "loop": true
+    },
+    "andar": {
+      "arquivo": "andar.png",
+      "linhas": 8,
+      "colunas": 6,
+      "duracaoQuadroMs": 95,
+      "loop": true
+    },
+    "atacar": {
+      "arquivo": "atacar.png",
+      "linhas": 8,
+      "colunas": 4,
+      "duracaoQuadroMs": 100,
+      "loop": false
+    },
+    "dano": {
+      "arquivo": "dano.png",
+      "linhas": 8,
+      "colunas": 2,
+      "duracaoQuadroMs": 110,
+      "loop": false
+    },
+    "morrer": {
+      "arquivo": "morrer.png",
+      "linhas": 8,
+      "colunas": 4,
+      "duracaoQuadroMs": 110,
+      "loop": false
+    }
+  }
+}
