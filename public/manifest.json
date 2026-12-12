@@ -1,0 +1,22 @@
+{
+  "name": "Reinos de Aurora",
+  "short_name": "Aurora",
+  "description": "RPG idle de aventura em pixel art nos Reinos de Aurora.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#11162a",
+  "theme_color": "#11162a",
+  "icons": [
+    {
+      "src": "/assets/ninja/Actor/Character/Knight/Faceset.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/ninja/Ui/Skill Icon/Spell/BookLight.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

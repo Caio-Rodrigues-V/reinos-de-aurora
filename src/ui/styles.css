@@ -1022,44 +1022,101 @@ body {
 
 @media (max-width: 768px) {
   .hud-top-left {
-    width: 220px;
-    top: 6px;
-    left: 6px;
+    width: min(195px, 54vw);
+    top: 4px;
+    left: 4px;
+    padding: 6px;
+    font-size: 11px;
+  }
+  .hud-portrait {
+    width: 32px;
+    height: 32px;
   }
   .hud-top-right {
-    top: 6px;
-    right: 6px;
+    top: 4px;
+    right: 4px;
+    max-width: 42vw;
+    padding: 6px;
+    font-size: 11px;
   }
   .hud-minimap {
-    width: 88px;
-    height: 56px;
+    width: 76px;
+    height: 48px;
+  }
+  #hud-target-panel {
+    top: 86px !important;
+    min-width: 180px !important;
+    max-width: calc(100vw - 16px);
+    padding: 4px 8px !important;
   }
   .hud-bottom-left {
     display: none;
   }
   .hud-bottom-center {
-    bottom: 66px;
+    bottom: 62px;
     left: 50%;
-    width: calc(100vw - 12px);
+    width: calc(100vw - 8px);
     justify-content: center;
-    overflow-x: auto;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  #hud-skill-slot-5,
+  #hud-skill-slot-6,
+  #hud-skill-slot-7,
+  #hud-skill-slot-8 {
+    display: none !important;
   }
   .hud-slot-btn {
-    width: 48px;
-    height: 48px;
+    width: 42px;
+    height: 42px;
   }
   .hud-bottom-right {
-    right: 6px;
-    left: 6px;
-    bottom: 6px;
-    grid-template-columns: repeat(5, 1fr);
+    right: 4px;
+    left: 4px;
+    bottom: 4px;
+    display: flex;
+    overflow-x: auto;
+    gap: 4px;
+    padding: 4px;
+  }
+  .hud-menu-btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 4px;
+    flex: 0 0 auto;
+  }
+  .hud-menu-btn span:not(.hud-badge) {
+    font-size: 9px;
   }
   .game-window {
-    inset: 6px !important;
-    top: 6px !important;
-    left: 6px !important;
+    inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
     transform: none !important;
-    width: auto !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: none !important;
     max-height: none !important;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+  }
+  .game-window-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .game-window-body {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .sheet-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .hud-minimap {
+    display: none;
   }
 }

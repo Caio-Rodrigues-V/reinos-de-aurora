@@ -249,12 +249,26 @@ export function montarAplicacao(
   iniciarArteNinja(() => render());
 
   canvasMapa.addEventListener('click', (ev) => {
-    if (save.estadoCaca.cacando || save.configBot.ligado) return;
     const rect = canvasMapa.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const { camX, camY } = renderizadorMapa.obterCamera();
     const mundoX = (ev.clientX - rect.left) / ZOOM_MAPA_NINJA + camX;
     const mundoY = (ev.clientY - rect.top) / ZOOM_MAPA_NINJA + camY;
+
+    const monstroTocado = save.estadoCaca.monstrosNoMapa
+      .filter((m) => m.vivo && Math.hypot(m.x - mundoX, m.y - mundoY) <= 24)
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - mundoX, a.y - mundoY) -
+          Math.hypot(b.x - mundoX, b.y - mundoY)
+      )[0];
+    if (monstroTocado) {
+      save.estadoCaca.alvoMonstroUid = monstroTocado.uid;
+      atualizarHud();
+      return;
+    }
+
+    if (save.estadoCaca.cacando || save.configBot.ligado) return;
     const celX = Math.floor(mundoX / TAMANHO_CELULA);
     const celY = Math.floor(mundoY / TAMANHO_CELULA);
     moverJogadorParaCelula(save.estadoCaca, celX, celY);
@@ -1231,7 +1245,7 @@ export function montarAplicacao(
       btnClose.type = 'button';
       btnClose.className = 'btn';
       btnClose.style.padding = '2px 8px';
-      btnClose.textContent = 'X';
+      btnClose.textContent = window.innerWidth <= 768 ? '← Voltar' : 'X';
       btnClose.addEventListener('click', () => {
         janelaAtiva = null;
         render();
