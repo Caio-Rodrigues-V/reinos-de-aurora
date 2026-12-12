@@ -1,0 +1,625 @@
+{
+  "versao": 2,
+  "tamanho": 256,
+  "velocidadeRefPx": 106,
+  "ossos": [
+    {
+      "nome": "capa",
+      "pai": "tronco",
+      "pivo": [
+        128,
+        110
+      ],
+      "ordem": 1,
+      "arquivo": "capa.svg",
+      "mola": "capa"
+    },
+    {
+      "nome": "cabelo",
+      "pai": "cabeca",
+      "pivo": [
+        128,
+        66
+      ],
+      "ordem": 2,
+      "arquivo": "cabelo.svg",
+      "mola": "cabelo"
+    },
+    {
+      "nome": "coxa-esq",
+      "pai": "quadril",
+      "pivo": [
+        115,
+        162
+      ],
+      "ordem": 3,
+      "arquivo": "coxa-esq.svg"
+    },
+    {
+      "nome": "canela-esq",
+      "pai": "coxa-esq",
+      "pivo": [
+        115,
+        194
+      ],
+      "ordem": 4,
+      "arquivo": "canela-esq.svg"
+    },
+    {
+      "nome": "braco-esq",
+      "pai": "tronco",
+      "pivo": [
+        94,
+        110
+      ],
+      "ordem": 5,
+      "arquivo": "braco-esq.svg"
+    },
+    {
+      "nome": "antebraco-esq",
+      "pai": "braco-esq",
+      "pivo": [
+        94,
+        136
+      ],
+      "ordem": 6,
+      "arquivo": "antebraco-esq.svg"
+    },
+    {
+      "nome": "coxa-dir",
+      "pai": "quadril",
+      "pivo": [
+        141,
+        162
+      ],
+      "ordem": 7,
+      "arquivo": "coxa-dir.svg"
+    },
+    {
+      "nome": "canela-dir",
+      "pai": "coxa-dir",
+      "pivo": [
+        141,
+        194
+      ],
+      "ordem": 8,
+      "arquivo": "canela-dir.svg"
+    },
+    {
+      "nome": "quadril",
+      "pai": null,
+      "pivo": [
+        128,
+        160
+      ],
+      "ordem": 9,
+      "arquivo": "quadril.svg"
+    },
+    {
+      "nome": "tronco",
+      "pai": "quadril",
+      "pivo": [
+        128,
+        152
+      ],
+      "ordem": 10,
+      "arquivo": "tronco.svg"
+    },
+    {
+      "nome": "cabeca",
+      "pai": "tronco",
+      "pivo": [
+        128,
+        102
+      ],
+      "ordem": 11,
+      "arquivo": "cabeca.svg"
+    },
+    {
+      "nome": "braco-dir",
+      "pai": "tronco",
+      "pivo": [
+        162,
+        110
+      ],
+      "ordem": 12,
+      "arquivo": "braco-dir.svg"
+    },
+    {
+      "nome": "antebraco-dir",
+      "pai": "braco-dir",
+      "pivo": [
+        162,
+        136
+      ],
+      "ordem": 13,
+      "arquivo": "antebraco-dir.svg"
+    },
+    {
+      "nome": "mao-arma",
+      "pai": "antebraco-dir",
+      "pivo": [
+        162,
+        160
+      ],
+      "ordem": 14,
+      "arquivo": "mao-arma.svg"
+    }
+  ],
+  "clipes": {
+    "parado": {
+      "duracao": 1.6,
+      "loop": true,
+      "ossos": {
+        "tronco": [
+          {
+            "t": 0,
+            "dy": 0,
+            "sx": 1,
+            "sy": 1,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "dy": 2.5,
+            "sx": 1.02,
+            "sy": 0.97,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "dy": 0,
+            "sx": 1,
+            "sy": 1,
+            "easing": "easeInOut"
+          }
+        ],
+        "cabeca": [
+          {
+            "t": 0,
+            "dy": 0,
+            "r": 0,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "dy": 2,
+            "r": 1.5,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "dy": 0,
+            "r": 0,
+            "easing": "easeInOut"
+          }
+        ],
+        "braco-esq": [
+          {
+            "t": 0,
+            "r": 3,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "r": -3,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "r": 3,
+            "easing": "easeInOut"
+          }
+        ],
+        "braco-dir": [
+          {
+            "t": 0,
+            "r": -4,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "r": 2,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "r": -4,
+            "easing": "easeInOut"
+          }
+        ]
+      }
+    },
+    "andar": {
+      "duracao": 0.52,
+      "loop": true,
+      "passos": [
+        0.25,
+        0.75
+      ],
+      "ossos": {
+        "quadril": [
+          {
+            "t": 0,
+            "dy": 0,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.25,
+            "dy": -4,
+            "easing": "easeOut"
+          },
+          {
+            "t": 0.5,
+            "dy": 0,
+            "easing": "easeIn"
+          },
+          {
+            "t": 0.75,
+            "dy": -4,
+            "easing": "easeOut"
+          },
+          {
+            "t": 1,
+            "dy": 0,
+            "easing": "easeIn"
+          }
+        ],
+        "tronco": [
+          {
+            "t": 0,
+            "r": 4
+          },
+          {
+            "t": 0.5,
+            "r": 7
+          },
+          {
+            "t": 1,
+            "r": 4
+          }
+        ],
+        "coxa-esq": [
+          {
+            "t": 0,
+            "r": 28,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "r": -28,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "r": 28,
+            "easing": "easeInOut"
+          }
+        ],
+        "canela-esq": [
+          {
+            "t": 0,
+            "r": -10
+          },
+          {
+            "t": 0.25,
+            "r": -36
+          },
+          {
+            "t": 0.5,
+            "r": -6
+          },
+          {
+            "t": 0.75,
+            "r": -18
+          },
+          {
+            "t": 1,
+            "r": -10
+          }
+        ],
+        "coxa-dir": [
+          {
+            "t": 0,
+            "r": -28,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "r": 28,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "r": -28,
+            "easing": "easeInOut"
+          }
+        ],
+        "canela-dir": [
+          {
+            "t": 0,
+            "r": -6
+          },
+          {
+            "t": 0.25,
+            "r": -18
+          },
+          {
+            "t": 0.5,
+            "r": -10
+          },
+          {
+            "t": 0.75,
+            "r": -36
+          },
+          {
+            "t": 1,
+            "r": -6
+          }
+        ],
+        "braco-esq": [
+          {
+            "t": 0,
+            "r": -24,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "r": 24,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "r": -24,
+            "easing": "easeInOut"
+          }
+        ],
+        "braco-dir": [
+          {
+            "t": 0,
+            "r": 22,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 0.5,
+            "r": -22,
+            "easing": "easeInOut"
+          },
+          {
+            "t": 1,
+            "r": 22,
+            "easing": "easeInOut"
+          }
+        ]
+      }
+    },
+    "atacar": {
+      "duracao": 0.48,
+      "loop": false,
+      "rastroArma": [
+        0.3,
+        0.72
+      ],
+      "ossos": {
+        "tronco": [
+          {
+            "t": 0,
+            "r": 0,
+            "dx": 0
+          },
+          {
+            "t": 0.28,
+            "r": -14,
+            "dx": -8,
+            "easing": "easeOut"
+          },
+          {
+            "t": 0.52,
+            "r": 18,
+            "dx": 12,
+            "easing": "easeIn"
+          },
+          {
+            "t": 0.78,
+            "r": 22,
+            "dx": 14,
+            "easing": "easeOut"
+          },
+          {
+            "t": 1,
+            "r": 0,
+            "dx": 0,
+            "easing": "easeInOut"
+          }
+        ],
+        "braco-dir": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.28,
+            "r": -95,
+            "easing": "easeOut"
+          },
+          {
+            "t": 0.52,
+            "r": 70,
+            "easing": "easeIn"
+          },
+          {
+            "t": 0.78,
+            "r": 85,
+            "easing": "easeOut"
+          },
+          {
+            "t": 1,
+            "r": 0,
+            "easing": "easeInOut"
+          }
+        ],
+        "antebraco-dir": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.28,
+            "r": -28
+          },
+          {
+            "t": 0.52,
+            "r": 22
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ],
+        "mao-arma": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.52,
+            "r": 30
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ]
+      }
+    },
+    "conjurar": {
+      "duracao": 0.65,
+      "loop": false,
+      "ossos": {
+        "tronco": [
+          {
+            "t": 0,
+            "dy": 0
+          },
+          {
+            "t": 0.35,
+            "dy": -6,
+            "r": -6,
+            "easing": "easeOut"
+          },
+          {
+            "t": 0.7,
+            "dy": 2,
+            "r": 6,
+            "easing": "easeIn"
+          },
+          {
+            "t": 1,
+            "dy": 0,
+            "r": 0
+          }
+        ],
+        "braco-dir": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.4,
+            "r": -115,
+            "easing": "easeOut"
+          },
+          {
+            "t": 1,
+            "r": 0,
+            "easing": "easeInOut"
+          }
+        ],
+        "braco-esq": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.4,
+            "r": 75,
+            "easing": "easeOut"
+          },
+          {
+            "t": 1,
+            "r": 0,
+            "easing": "easeInOut"
+          }
+        ]
+      }
+    },
+    "dano": {
+      "duracao": 0.24,
+      "loop": false,
+      "ossos": {
+        "tronco": [
+          {
+            "t": 0,
+            "r": 0,
+            "dx": 0
+          },
+          {
+            "t": 0.35,
+            "r": -16,
+            "dx": -10,
+            "easing": "easeOut"
+          },
+          {
+            "t": 1,
+            "r": 0,
+            "dx": 0,
+            "easing": "easeInOut"
+          }
+        ],
+        "cabeca": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 0.35,
+            "r": -12
+          },
+          {
+            "t": 1,
+            "r": 0
+          }
+        ]
+      }
+    },
+    "morrer": {
+      "duracao": 0.3,
+      "loop": false,
+      "ossos": {
+        "quadril": [
+          {
+            "t": 0,
+            "dy": 0,
+            "r": 0
+          },
+          {
+            "t": 1,
+            "dy": 42,
+            "r": -78,
+            "easing": "easeIn"
+          }
+        ],
+        "tronco": [
+          {
+            "t": 0,
+            "r": 0
+          },
+          {
+            "t": 1,
+            "r": -18
+          }
+        ]
+      }
+    }
+  }
+}

@@ -45,6 +45,14 @@ interface LootVoando {
   inicioMs: number;
 }
 
+interface ParticulaPoeira {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  inicioMs: number;
+}
+
 interface EntidadeOrdenavel {
   y: number;
   desenhar: () => void;
@@ -70,6 +78,7 @@ export class RenderizadorMapa60fps {
     { dx: number; dy: number; ateMs: number }
   >();
   private readonly lootsVoando: LootVoando[] = [];
+  private readonly poeiras: ParticulaPoeira[] = [];
   private readonly monstrosVivosAntes = new Set<number>();
   private readonly spawnFadeInicioMs = new Map<number, number>();
 
@@ -83,6 +92,7 @@ export class RenderizadorMapa60fps {
     this.ultimoDesenhoMs = 0;
     this.golpes.length = 0;
     this.lootsVoando.length = 0;
+    this.poeiras.length = 0;
     this.monstrosVivosAntes.clear();
     this.spawnFadeInicioMs.clear();
     this.entidades.limpar();
@@ -165,7 +175,13 @@ export class RenderizadorMapa60fps {
       const ehJogador = ev.tipo !== 'dano_recebido';
 
       if (ehJogador) {
-        this.entidades.iniciarAtaque('jogador', dur, ev.alvoX, agoraMs);
+        this.entidades.iniciarAtaque(
+          'jogador',
+          dur,
+          ev.alvoX,
+          agoraMs,
+          ev.tipo === 'skill'
+        );
       } else {
         let melhorUid: number | null = null;
         let melhorDist = Infinity;
@@ -485,14 +501,26 @@ export class RenderizadorMapa60fps {
       const myBase = m.anteriorY + (m.y - m.anteriorY) * tInterp;
 
       const spriteId = m.definicao.sprite ?? m.definicao.id;
-      const ent = this.entidades.atualizarEntidade(
+      const velMonstroPx =
+        16 / (Math.max(60, m.definicao.velocidadeMsPorCelula ?? 220) / 1000);
+      const { ent, emitiuPasso } = this.entidades.atualizarEntidade(
         `monstro:${m.uid}`,
         spriteId,
         mxBase,
         myBase,
         jogXBase,
-        agoraMs
+        agoraMs,
+        velMonstroPx
       );
+      if (emitiuPasso) {
+        this.poeiras.push({
+          x: mxBase,
+          y: myBase + 4,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -8 - Math.random() * 6,
+          inicioMs: agoraMs,
+        });
+      }
 
       const recuo = this.recuoMonstros.get(m.uid);
       const recX = recuo && agoraMs < recuo.ateMs ? recuo.dx : 0;
@@ -517,11 +545,6 @@ export class RenderizadorMapa60fps {
             ctx.stroke();
           }
 
-          ctx.fillStyle = 'rgba(26, 20, 38, 0.35)';
-          ctx.beginPath();
-          ctx.ellipse(sx, sy - 1, 11, 4, 0, 0, Math.PI * 2);
-          ctx.fill();
-
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           const desenhouRig = desenharEntidade(ctx, {
@@ -531,10 +554,15 @@ export class RenderizadorMapa60fps {
             altura: ALTURA_SPRITE_MUNDO * zoom,
             anim: ent.anim,
             t: this.entidades.obterTempoAnimSeg(ent, agoraMs),
+            animAnterior: ent.animAnterior,
+            tAnterior: this.entidades.obterTempoAnteriorSeg(ent, agoraMs),
+            mistura: this.entidades.obterMistura(ent, agoraMs),
             viradoEsquerda: ent.viradoEsquerda,
             duracaoAtaque: ent.duracaoAtaqueSeg,
+            velocidadePxPorSeg: velMonstroPx,
             alpha: fadeIn,
             flashBranco: flash,
+            mola: this.entidades.obterMola(ent),
           });
           ctx.restore();
 
@@ -579,14 +607,28 @@ export class RenderizadorMapa60fps {
 
     // 4) Personagem
     const spriteClasse = resolverSpriteClasse(personagem.classe);
-    const entJog = this.entidades.atualizarEntidade(
-      'jogador',
-      spriteClasse,
-      jogXBase,
-      jogYBase,
-      estado.ultimoAlvoX,
-      agoraMs
-    );
+    const velJogPx =
+      16 /
+      (Math.max(50, estado.velocidadeJogadorMsPorCelula ?? 150) / 1000);
+    const { ent: entJog, emitiuPasso: passoJog } =
+      this.entidades.atualizarEntidade(
+        'jogador',
+        spriteClasse,
+        jogXBase,
+        jogYBase,
+        estado.ultimoAlvoX,
+        agoraMs,
+        velJogPx
+      );
+    if (passoJog) {
+      this.poeiras.push({
+        x: jogXBase,
+        y: jogYBase + 4,
+        vx: (Math.random() - 0.5) * 16,
+        vy: -10 - Math.random() * 6,
+        inicioMs: agoraMs,
+      });
+    }
     const offsetSentado = estado.sentado ? 3 : 0;
     const jx = jogXBase + avancoJogX - camRenderX;
     const jy = jogYBase + 4 + avancoJogY + offsetSentado - camRenderY;
@@ -604,11 +646,6 @@ export class RenderizadorMapa60fps {
           ctx.restore();
         }
 
-        ctx.fillStyle = 'rgba(26, 20, 38, 0.35)';
-        ctx.beginPath();
-        ctx.ellipse(jx, jy - 1, 11, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
-
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         const desenhouRig = desenharEntidade(ctx, {
@@ -618,10 +655,15 @@ export class RenderizadorMapa60fps {
           altura: ALTURA_SPRITE_MUNDO * zoom,
           anim: entJog.anim,
           t: this.entidades.obterTempoAnimSeg(entJog, agoraMs),
+          animAnterior: entJog.animAnterior,
+          tAnterior: this.entidades.obterTempoAnteriorSeg(entJog, agoraMs),
+          mistura: this.entidades.obterMistura(entJog, agoraMs),
           viradoEsquerda: entJog.viradoEsquerda,
           duracaoAtaque: entJog.duracaoAtaqueSeg,
+          velocidadePxPorSeg: velJogPx,
           alpha: estado.emCidade ? 0.7 : 1,
           flashBranco: flashJog,
+          mola: this.entidades.obterMola(entJog),
         });
         ctx.restore();
 
@@ -668,6 +710,26 @@ export class RenderizadorMapa60fps {
         }
       },
     });
+
+    // Poeira a cada passo no chão
+    for (let i = this.poeiras.length - 1; i >= 0; i -= 1) {
+      const p = this.poeiras[i];
+      const dec = agoraMs - p.inicioMs;
+      if (dec >= 340) {
+        this.poeiras.splice(i, 1);
+        continue;
+      }
+      const t = dec / 340;
+      const px = p.x + p.vx * t - camRenderX;
+      const py = p.y + p.vy * t - camRenderY;
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.45;
+      ctx.fillStyle = '#c8c3d4';
+      ctx.beginPath();
+      ctx.arc(px, py, 2 + t * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     entidadesDesenho.sort((a, b) => a.y - b.y);
     for (const ent of entidadesDesenho) {

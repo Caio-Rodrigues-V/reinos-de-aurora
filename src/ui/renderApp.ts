@@ -106,6 +106,10 @@ import {
   RenderizadorMapa60fps,
 } from './art/mapRenderer';
 import { carregarRigs } from './art/rig';
+import {
+  criarEstadoRigStudioUi,
+  renderizarEstudioRig,
+} from './renderRigStudio';
 import { corDaClasse } from './art/skillIcons';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 import {
@@ -170,7 +174,12 @@ export function montarAplicacao(
   const debugAtivo =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).has('debug');
+  const rigStudioAtivo =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('rig');
   const estadoDebugUi: EstadoDebugUi = criarEstadoDebugUi();
+  let mostrandoRigStudio = rigStudioAtivo;
+  const estadoRigStudioUi = criarEstadoRigStudioUi();
 
   let ultimoEventoSomId = 0;
   let ultimasLinhasLog: string[] = [];
@@ -237,6 +246,13 @@ export function montarAplicacao(
   }
 
   function render(): void {
+    if (mostrandoRigStudio) {
+      renderizarEstudioRig(container, estadoRigStudioUi, () => {
+        mostrandoRigStudio = false;
+        render();
+      });
+      return;
+    }
     const { personagem, estadoCaca, configBot } = save;
     const elementoFocado = document.activeElement;
     const editandoInput =
@@ -1263,7 +1279,7 @@ export function montarAplicacao(
 
   function loopAnimacao(agoraPerfMs: number): void {
     const { houveTick, mudancaEstrutural } = avancarLogica(agoraPerfMs);
-    if (!document.hidden) {
+    if (!mostrandoRigStudio && !document.hidden) {
       if (mudancaEstrutural) {
         render();
         ultimoHudMs = agoraPerfMs;
