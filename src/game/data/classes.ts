@@ -57,6 +57,14 @@ export interface PerfilBotSugerido {
   pocaoSpPercent: number;
 }
 
+export type PapelClasse =
+  | 'Tanque'
+  | 'Dano físico'
+  | 'Dano mágico'
+  | 'Suporte'
+  | 'Furtivo'
+  | 'Utilidade';
+
 export interface DefinicaoClasseCompleta {
   id: ClasseId;
   nome: string;
@@ -66,7 +74,9 @@ export interface DefinicaoClasseCompleta {
   multiplicadorSp: number;
   armasPermitidas: TipoArma[];
   atributosClasse?: [AtributoId, AtributoId];
+  papel?: PapelClasse;
   descricao: string;
+  descricaoLonga?: string;
   prova?: ProvaClasse;
   habilidades: DefinicaoHabilidade[];
   perfilBotSugerido?: PerfilBotSugerido;
@@ -442,6 +452,108 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
   },
 };
 
+const PAPEL_POR_CLASSE: Record<string, PapelClasse> = {
+  aprendiz: 'Utilidade',
+  'aprendiz-celeste': 'Utilidade',
+  espadachim: 'Tanque',
+  arcanista: 'Dano mágico',
+  batedor: 'Dano físico',
+  trapaceiro: 'Furtivo',
+  clerigo: 'Suporte',
+  mercador: 'Utilidade',
+  paladino: 'Tanque',
+  berserker: 'Dano físico',
+  elementalista: 'Dano mágico',
+  sabio: 'Suporte',
+  cacador: 'Dano físico',
+  menestrel: 'Suporte',
+  sombra: 'Furtivo',
+  saqueador: 'Utilidade',
+  sacerdote: 'Suporte',
+  monge: 'Dano físico',
+  ferreiro: 'Utilidade',
+  alquimista: 'Utilidade',
+  'guardiao-celeste': 'Tanque',
+  'lorde-carmesim': 'Dano físico',
+  'arquimago-prismatico': 'Dano mágico',
+  'oraculo-arcano': 'Suporte',
+  'patrulheiro-estelar': 'Dano físico',
+  'bardo-da-aurora': 'Suporte',
+  'lamina-do-eclipse': 'Furtivo',
+  'barao-das-sombras': 'Utilidade',
+  'arauto-da-luz': 'Suporte',
+  'asceta-celeste': 'Dano físico',
+  'mestre-forjador': 'Utilidade',
+  'grande-transmutador': 'Utilidade',
+};
+
+const DESCRICOES_LONGAS: Record<string, string> = {
+  aprendiz:
+    'Todo aventureiro começa nas estradas de Aurora aprendendo o básico de sobrevivência. Versátil e curioso, escolhe seu primeiro juramento ao atingir o nível de classe 10.',
+  'aprendiz-celeste':
+    'Uma alma que tocou o ápice dos Reinos e renasceu com memória estelar. Carrega poder oculto para trilhar as ordens Transcendidas.',
+  espadachim:
+    'Guerreiro de linha de frente treinado para suportar golpes pesados sem recuar. Domina espadas, armaduras espessas e técnicas de fogo em área.',
+  arcanista:
+    'Estudioso dos quatro elementos que molda brasas, gelo, rocha e relâmpagos em feitiços precisos. Troca resistência física por alto poder mágico e reserva de SP.',
+  batedor:
+    'Atirador ágil dos bosques que abate presas antes mesmo que se aproximem. Combina flechas velozes, armadilhas de espinhos e esquiva apurada.',
+  trapaceiro:
+    'Combatente das sombras especializado em golpes críticos, venenos e saques rápidos. Move-se entre os inimigos com adagas duplas e furtividade.',
+  clerigo:
+    'Guardião devoto da luz sagrada que sustenta aliados com curas e bênçãos duradouras. Também pune criaturas sombrias com magia luminosa.',
+  mercador:
+    'Negociante astuto que transforma lucro e carga pesada em força de combate. Negocia melhor na cidade e esmaga alvos com seu carrinho de guerra.',
+  paladino:
+    'Cavaleiro jurado à proteção absoluta, capaz de refletir dano e erguer guardas sagradas. Seu martelo consagrado pune hordas inteiras ao redor.',
+  berserker:
+    'Fúria encarnada que sacrifica defesa em troca de velocidade e cortes devastadores. Quanto mais bate, mais sangue recupera no calor da batalha.',
+  elementalista:
+    'Mestre supremo das tempestades ígneas e nevascas congelantes em grande escala. Amplifica naturalmente todos os feitiços elementais.',
+  sabio:
+    'Estrategista arcano que acelera conjurações, altera o elemento do campo e dissipa defesas inimigas. Converte conhecimento em controle total da luta.',
+  cacador:
+    'Mestre das feras que caça acompanhado de um falcão veloz e disparos perfurantes. Armadilhas explosivas garantem domínio sobre grupos.',
+  menestrel:
+    'Músico errante cujas melodias aceleram golpes e restauram o vigor de todo o grupo. Suas notas dissonantes ignoram qualquer esquiva.',
+  sombra:
+    'Assassino silencioso que executa alvos feridos com duas lâminas e golpes letais. Seus críticos atravessam armaduras como se fossem névoa.',
+  saqueador:
+    'Ladrão audacioso que arranca equipamentos inimigos e extrai Coroas extras a cada ataque. Enxerga tesouros escondidos onde outros veem apenas poeira.',
+  sacerdote:
+    'Alto clérigo que consagra santuários de cura contínua e traz aliados de volta da derrota. Seu exorcismo purifica qualquer criatura das trevas.',
+  monge:
+    'Artista marcial que condensa energia interior em esferas de chi para combos fulminantes. Canaliza toda sua força em um único golpe capaz de ignorar defesas.',
+  ferreiro:
+    'Artesão de guerra que tempera armas em chamas e aumenta as chances de refino. Seu martelo atordoa inimigos em ondas de choque.',
+  alquimista:
+    'Cientista das ervas que destila bombas ácidas corrosivas e anima golens de bolso. Une suporte químico a invocação de combate.',
+  'guardiao-celeste':
+    'Bastião imortal que invoca o Juízo Estelar para esmagar exércitos com sua própria vitalidade. Representa o ápice da defesa nos Reinos de Aurora.',
+  'lorde-carmesim':
+    'Lenda berserker que recusa a morte enquanto sua ira arder em combate. Desfere golpes em ritmo sobrenatural sem temer ferimentos.',
+  'arquimago-prismatico':
+    'Conjurador transcendido que dobra o espectro arcano para invocar cometas do elemento ideal. Nenhuma resistência sobrevive ao seu impacto.',
+  'oraculo-arcano':
+    'Vidente que reescreve as leis do mana para liberar feitiços sem custo algum. Guia aliados com precisão absoluta sobre o campo.',
+  'patrulheiro-estelar':
+    'Atirador lendário cujas flechas caem do céu como uma chuva de meteoros. Atinge alvos distantes com precisão infalível.',
+  'bardo-da-aurora':
+    'Arauto musical cuja sinfonia eleva todos os atributos e cura feridas instantaneamente. Sua voz ecoa como esperança nos campos sombrios.',
+  'lamina-do-eclipse':
+    'Vulto noturno que desfere doze cortes críticos simultâneos sob o manto do eclipse. Surge e desaparece antes que o alvo perceba.',
+  'barao-das-sombras':
+    'Senhor do submundo que arranca relíquias raras dos inimigos com um único golpe. Domina tanto a adaga quanto a fortuna.',
+  'arauto-da-luz':
+    'Emissário sagrado capaz de operar milagres que restauram e blindam todo o grupo. Sua presença afasta até a morte iminente.',
+  'asceta-celeste':
+    'Mestre iluminado que desfere mil punhos em sequência perfeita ignorando armaduras. Transformou disciplina em velocidade pura.',
+  'mestre-forjador':
+    'Artífice lendário capaz de elevar equipamentos além dos limites comuns na forja estelar. Molda metal e fogo como extensões do próprio braço.',
+  'grande-transmutador':
+    'Alquimista supremo que transmuta materiais comuns em relíquias raras. Desvendou o segredo da matéria nos Reinos de Aurora.',
+};
+
 const NOMES_BONITOS: Record<string, string> = {
   paladino: 'Paladino',
   berserker: 'Berserker',
@@ -481,7 +593,9 @@ for (const [primeiraId, caminho] of Object.entries(CAMINHO)) {
       multiplicadorSp: base1.multiplicadorSp + 0.15,
       armasPermitidas: base1.armasPermitidas,
       atributosClasse: base1.atributosClasse,
+      papel: PAPEL_POR_CLASSE[segId],
       descricao: `2ª classe derivada de ${base1.nome}.`,
+      descricaoLonga: DESCRICOES_LONGAS[segId],
       prova: PROVAS_2A[segId],
       habilidades: skillsDaClasse(segId),
     };
@@ -497,11 +611,18 @@ for (const [primeiraId, caminho] of Object.entries(CAMINHO)) {
       multiplicadorSp: (base2?.multiplicadorSp ?? 1.3) + 0.2,
       armasPermitidas: base1.armasPermitidas,
       atributosClasse: base1.atributosClasse,
+      papel: PAPEL_POR_CLASSE[transId],
       descricao: `Classe Transcendida de ${base2?.nome ?? segId}.`,
+      descricaoLonga: DESCRICOES_LONGAS[transId],
       prova: provaTranscendidaPorSegunda(segId),
       habilidades: skillsDaClasse(transId),
     };
   }
+}
+
+for (const [id, c] of Object.entries(BASE_CLASSES)) {
+  if (!c.papel) c.papel = PAPEL_POR_CLASSE[id];
+  if (!c.descricaoLonga) c.descricaoLonga = DESCRICOES_LONGAS[id];
 }
 
 export const CATALOGO_CLASSES = BASE_CLASSES as Record<

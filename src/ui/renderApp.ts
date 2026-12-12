@@ -56,6 +56,11 @@ import {
   type EstadoCidadeUi,
 } from './renderCity';
 import {
+  criarEstadoCodiceUi,
+  renderizarCodiceClasses,
+  type EstadoCodiceUi,
+} from './renderClassCodex';
+import {
   atualizarEstadoNuvem,
   criarEstadoNuvemUi,
   renderizarContaNuvem,
@@ -118,6 +123,7 @@ import {
 type JanelaAtiva =
   | 'mochila'
   | 'habilidades'
+  | 'codice'
   | 'ficha'
   | 'cartas'
   | 'bot'
@@ -138,6 +144,7 @@ type SubAbaMais =
 const TITULOS_JANELAS: Record<JanelaAtiva, string> = {
   mochila: 'Mochila & Equipamentos',
   habilidades: 'Habilidades',
+  codice: 'Códice de Classes',
   ficha: 'Ficha do Personagem',
   cartas: 'Álbum de Cartas',
   bot: 'Configuração do Bot',
@@ -177,6 +184,9 @@ export function montarAplicacao(
   const estadoMochilaUi: EstadoMochilaUi = criarEstadoMochilaUi();
   const estadoCidadeUi: EstadoCidadeUi = criarEstadoCidadeUi();
   const estadoSkillsUi: EstadoSkillsUi = criarEstadoSkillsUi();
+  const estadoCodiceUi: EstadoCodiceUi = criarEstadoCodiceUi(
+    save.personagem.classe
+  );
   const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
   const estadoEnciclopediaUi: EstadoEnciclopediaUi =
     criarEstadoEnciclopediaUi();
@@ -307,6 +317,12 @@ export function montarAplicacao(
       render();
       return;
     }
+    if (ev.key.toLowerCase() === 'c') {
+      estadoCodiceUi.compararIds = null;
+      estadoCodiceUi.classeSelecionadaId = save.personagem.classe;
+      alternarJanela('codice');
+      return;
+    }
     const num = Number(ev.key);
     if (num >= 1 && num <= 8) {
       usarAtalhoTecla(num - 1);
@@ -330,7 +346,27 @@ export function montarAplicacao(
         personagem,
         configBot,
         estadoSkillsUi,
-        render
+        render,
+        (compararIds) => {
+          estadoCodiceUi.classeSelecionadaId = personagem.classe;
+          estadoCodiceUi.compararIds = compararIds ?? null;
+          janelaAtiva = 'codice';
+          render();
+        }
+      );
+    } else if (janelaAtiva === 'codice') {
+      renderizarCodiceClasses(
+        body,
+        personagem,
+        estadoCodiceUi,
+        render,
+        (mapaId) => {
+          selecionarMapa(personagem, estadoCaca, mapaId);
+          renderizadorMapa.limparParaNovoMapa();
+          despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId });
+          janelaAtiva = null;
+          render();
+        }
       );
     } else if (janelaAtiva === 'ficha') {
       renderizarConteudoFicha(
@@ -731,6 +767,7 @@ export function montarAplicacao(
     const botoesMenu: Array<{ id: JanelaAtiva; label: string; icon: string }> = [
       { id: 'mochila', label: 'Mochila', icon: ICONES_HUD_NINJA.mochila },
       { id: 'habilidades', label: 'Skills', icon: ICONES_HUD_NINJA.habilidades },
+      { id: 'codice', label: 'Códice', icon: ICONES_HUD_NINJA.mais },
       { id: 'ficha', label: 'Ficha', icon: ICONES_HUD_NINJA.ficha },
       { id: 'cartas', label: 'Cartas', icon: ICONES_HUD_NINJA.cartas },
       { id: 'bot', label: 'Bot', icon: ICONES_HUD_NINJA.bot },

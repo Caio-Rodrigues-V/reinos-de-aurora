@@ -48,7 +48,8 @@ export function renderizarHabilidades(
   personagem: Personagem,
   configBot: ConfiguracaoBot,
   ui: EstadoSkillsUi,
-  aoAtualizar: () => void
+  aoAtualizar: () => void,
+  aoAbrirCodice?: (compararIds?: [ClasseId, ClasseId]) => void
 ): void {
   container.innerHTML = '';
 
@@ -70,6 +71,15 @@ export function renderizarHabilidades(
       <span class="points-pill">Pts no rascunho: ${rascunho.pontosRestantes}</span>
     </div>
   `;
+  if (aoAbrirCodice) {
+    const btnCodice = document.createElement('button');
+    btnCodice.type = 'button';
+    btnCodice.className = 'btn';
+    btnCodice.style.marginBottom = '8px';
+    btnCodice.textContent = 'Ver no Códice (C)';
+    btnCodice.addEventListener('click', () => aoAbrirCodice());
+    skillsPanel.appendChild(btnCodice);
+  }
 
   const skillsList = document.createElement('div');
   skillsList.className = 'slots-list';
@@ -310,6 +320,18 @@ export function renderizarHabilidades(
       aviso.className = 'bot-hint';
       aviso.textContent = checagem.motivo;
       classPanel.appendChild(aviso);
+
+      if (aoAbrirCodice && opcoesEvolucao.length === 2) {
+        const btnComp = document.createElement('button');
+        btnComp.type = 'button';
+        btnComp.className = 'btn btn-tab active';
+        btnComp.style.marginBottom = '8px';
+        btnComp.textContent = 'Comparar opções no Códice';
+        btnComp.addEventListener('click', () =>
+          aoAbrirCodice([opcoesEvolucao[0], opcoesEvolucao[1]])
+        );
+        classPanel.appendChild(btnComp);
+      }
 
       const listClasses = document.createElement('div');
       listClasses.className = 'slots-list';
