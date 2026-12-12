@@ -33,63 +33,50 @@ export interface ArteMapaNinja {
 
 const BASE_NINJA = '/assets/ninja';
 
+function actorClasse(id: string, nomePack: string): ArteAtorNinja {
+  return {
+    id,
+    nomePack,
+    sheet: `${BASE_NINJA}/Actor/Character/${nomePack}/SpriteSheet.png`,
+    faceset: `${BASE_NINJA}/Actor/Character/${nomePack}/Faceset.png`,
+    linhasWalk: 4,
+    temAtaque: true,
+  };
+}
+
 export const ARTE_CLASSES: Record<string, ArteAtorNinja> = {
-  aprendiz: {
-    id: 'aprendiz',
-    nomePack: 'Boy',
-    sheet: `${BASE_NINJA}/Actor/Character/Boy/SpriteSheet.png`,
-    faceset: `${BASE_NINJA}/Actor/Character/Boy/Faceset.png`,
-    linhasWalk: 4,
-    temAtaque: true,
-  },
-  espadachim: {
-    id: 'espadachim',
-    nomePack: 'Knight',
-    sheet: `${BASE_NINJA}/Actor/Character/Knight/SpriteSheet.png`,
-    faceset: `${BASE_NINJA}/Actor/Character/Knight/Faceset.png`,
-    linhasWalk: 4,
-    temAtaque: true,
-  },
-  arcanista: {
-    id: 'arcanista',
-    nomePack: 'SorcererBlack',
-    sheet: `${BASE_NINJA}/Actor/Character/SorcererBlack/SpriteSheet.png`,
-    faceset: `${BASE_NINJA}/Actor/Character/SorcererBlack/Faceset.png`,
-    linhasWalk: 4,
-    temAtaque: true,
-  },
-  batedor: {
-    id: 'batedor',
-    nomePack: 'Hunter',
-    sheet: `${BASE_NINJA}/Actor/Character/Hunter/SpriteSheet.png`,
-    faceset: `${BASE_NINJA}/Actor/Character/Hunter/Faceset.png`,
-    linhasWalk: 4,
-    temAtaque: true,
-  },
-  trapaceiro: {
-    id: 'trapaceiro',
-    nomePack: 'NinjaDark',
-    sheet: `${BASE_NINJA}/Actor/Character/NinjaDark/SpriteSheet.png`,
-    faceset: `${BASE_NINJA}/Actor/Character/NinjaDark/Faceset.png`,
-    linhasWalk: 4,
-    temAtaque: true,
-  },
-  clerigo: {
-    id: 'clerigo',
-    nomePack: 'Princess',
-    sheet: `${BASE_NINJA}/Actor/Character/Princess/SpriteSheet.png`,
-    faceset: `${BASE_NINJA}/Actor/Character/Princess/Faceset.png`,
-    linhasWalk: 4,
-    temAtaque: true,
-  },
-  mercador: {
-    id: 'mercador',
-    nomePack: 'Noble',
-    sheet: `${BASE_NINJA}/Actor/Character/Noble/SpriteSheet.png`,
-    faceset: `${BASE_NINJA}/Actor/Character/Noble/Faceset.png`,
-    linhasWalk: 4,
-    temAtaque: true,
-  },
+  aprendiz: actorClasse('aprendiz', 'Boy'),
+  'aprendiz-celeste': actorClasse('aprendiz-celeste', 'Child'),
+  espadachim: actorClasse('espadachim', 'Knight'),
+  paladino: actorClasse('paladino', 'KnightGold'),
+  berserker: actorClasse('berserker', 'GladiatorBlue'),
+  'guardiao-celeste': actorClasse('guardiao-celeste', 'Samurai'),
+  'lorde-carmesim': actorClasse('lorde-carmesim', 'RedGladiator'),
+  arcanista: actorClasse('arcanista', 'SorcererBlack'),
+  elementalista: actorClasse('elementalista', 'SorcererOrange'),
+  sabio: actorClasse('sabio', 'Master'),
+  'arquimago-prismatico': actorClasse('arquimago-prismatico', 'NinjaMageBlack'),
+  'oraculo-arcano': actorClasse('oraculo-arcano', 'NinjaMageOrange'),
+  batedor: actorClasse('batedor', 'Hunter'),
+  cacador: actorClasse('cacador', 'CamouflageGreen'),
+  menestrel: actorClasse('menestrel', 'Noble'),
+  'patrulheiro-estelar': actorClasse('patrulheiro-estelar', 'CamouflageRed'),
+  'bardo-da-aurora': actorClasse('bardo-da-aurora', 'EggGirl'),
+  trapaceiro: actorClasse('trapaceiro', 'NinjaDark'),
+  sombra: actorClasse('sombra', 'NinjaMasked'),
+  saqueador: actorClasse('saqueador', 'NinjaGray'),
+  'lamina-do-eclipse': actorClasse('lamina-do-eclipse', 'NinjaBlue2'),
+  'barao-das-sombras': actorClasse('barao-das-sombras', 'NinjaRed2'),
+  clerigo: actorClasse('clerigo', 'Princess'),
+  sacerdote: actorClasse('sacerdote', 'OldWoman'),
+  monge: actorClasse('monge', 'Monk'),
+  'arauto-da-luz': actorClasse('arauto-da-luz', 'Woman'),
+  'asceta-celeste': actorClasse('asceta-celeste', 'Monk2'),
+  mercador: actorClasse('mercador', 'Inspector'),
+  ferreiro: actorClasse('ferreiro', 'Villager'),
+  alquimista: actorClasse('alquimista', 'Shaman'),
+  'mestre-forjador': actorClasse('mestre-forjador', 'Sultan'),
+  'grande-transmutador': actorClasse('grande-transmutador', 'ShamanLion'),
 };
 
 export const ARTE_MONSTROS: Record<string, ArteAtorNinja> = {
@@ -332,8 +319,8 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
     tilesetChao: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetField.png`,
     tileChaoX: 16,
     tileChaoY: 64,
-    tileDetalheX: 16,
-    tileDetalheY: 16,
+    tileDetalheX: 64,
+    tileDetalheY: 64,
     filtroEscuro: 'rgba(13, 11, 18, 0.22)',
     props: [
       { x: 0, y: 176, w: 16, h: 16, peso: 6 }, // flor 1

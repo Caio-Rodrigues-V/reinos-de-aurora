@@ -1,4 +1,5 @@
 import type { ConfiguracaoBot } from '../game/bot';
+import { obterArteClasse } from '../game/data/arte';
 import {
   CATALOGO_CLASSES,
   obterTodasHabilidadesClasse,
@@ -373,11 +374,15 @@ export function renderizarHabilidades(
       listClasses.className = 'slots-list';
       for (const cId of opcoesEvolucao) {
         const cDef = CATALOGO_CLASSES[cId];
+        const arteC = obterArteClasse(cId);
         const row = document.createElement('div');
         row.className = 'slot-row';
         row.innerHTML = `
           <div class="slot-meta">
-            <strong>${cDef.nome}</strong>
+            <strong style="display:flex;align-items:center;gap:8px">
+              <img src="${arteC.faceset}" alt="" width="28" height="28" style="image-rendering:pixelated;border-radius:4px" />
+              <span>${cDef.nome}</span>
+            </strong>
             <span>Armas: ${cDef.armasPermitidas.join(', ')} · Prova: ${
               cDef.prova?.quantidadeAbates
             }x ${cDef.prova?.monstroNome} + ${cDef.prova?.quantidadeItem}x ${

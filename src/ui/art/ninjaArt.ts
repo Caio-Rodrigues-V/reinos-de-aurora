@@ -355,7 +355,7 @@ export function obterFundoMapaNinja(
       const usarDetalhe =
         cfg.tileDetalheX !== undefined &&
         cfg.tileDetalheY !== undefined &&
-        Math.abs(hash) % 13 === 0;
+        Math.abs(hash) % 25 === 0;
       ctx.drawImage(
         usarDetalhe ? imgDetalhe : imgChao,
         usarDetalhe ? cfg.tileDetalheX! : cfg.tileChaoX,

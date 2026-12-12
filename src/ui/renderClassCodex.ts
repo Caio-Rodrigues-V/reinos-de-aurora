@@ -241,60 +241,63 @@ export function renderizarCodiceClasses(
   );
   treePanel.appendChild(rootRow);
 
+  const colHeader = document.createElement('div');
+  colHeader.style.display = 'grid';
+  colHeader.style.gridTemplateColumns = '1fr 1fr 1fr';
+  colHeader.style.gap = '6px';
+  colHeader.style.fontSize = '11px';
+  colHeader.style.color = '#9aa6c8';
+  colHeader.style.marginBottom = '6px';
+  colHeader.innerHTML = '<strong>1ª Classe</strong><strong>2ª Classe</strong><strong>Transcendida</strong>';
+  treePanel.appendChild(colHeader);
+
   const ramos = document.createElement('div');
   ramos.style.display = 'flex';
   ramos.style.flexDirection = 'column';
-  ramos.style.gap = '10px';
+  ramos.style.gap = '8px';
 
   for (const pId of PRIMEIRAS_CLASSES) {
     const info = CAMINHO[pId];
     const ramoBox = document.createElement('div');
     ramoBox.className = 'map-card';
     ramoBox.style.padding = '8px';
+    ramoBox.style.display = 'grid';
+    ramoBox.style.gridTemplateColumns = '1fr 1fr 1fr';
+    ramoBox.style.gap = '6px';
+    ramoBox.style.alignItems = 'center';
 
-    const row1 = document.createElement('div');
-    row1.style.display = 'flex';
-    row1.style.alignItems = 'center';
-    row1.style.gap = '6px';
-    row1.style.flexWrap = 'wrap';
-    row1.appendChild(
+    const cel1 = document.createElement('div');
+    cel1.style.gridRow = 'span 2';
+    cel1.appendChild(
       criarNoArvore(pId, personagem.classe, alcancadas, ui.classeSelecionadaId, selecionar)
     );
-
-    const col2 = document.createElement('div');
-    col2.style.display = 'flex';
-    col2.style.flexDirection = 'column';
-    col2.style.gap = '6px';
-    col2.style.marginLeft = '14px';
-    col2.style.paddingLeft = '10px';
-    col2.style.borderLeft = '2px solid #3c344c';
+    ramoBox.appendChild(cel1);
 
     for (const segId of info.segunda) {
       const transId = info.transcendida[segId] as ClasseId;
-      const linha2 = document.createElement('div');
-      linha2.style.display = 'flex';
-      linha2.style.alignItems = 'center';
-      linha2.style.gap = '6px';
-      linha2.style.flexWrap = 'wrap';
-
-      linha2.appendChild(
+      const cel2 = document.createElement('div');
+      cel2.style.display = 'flex';
+      cel2.style.alignItems = 'center';
+      cel2.style.gap = '4px';
+      cel2.appendChild(
         criarNoArvore(segId as ClasseId, personagem.classe, alcancadas, ui.classeSelecionadaId, selecionar)
       );
-
       const seta = document.createElement('span');
-      seta.style.fontSize = '11px';
+      seta.style.fontSize = '10px';
       seta.style.color = '#a69fb1';
       seta.style.borderBottom = '1px dashed #7b5cff';
-      seta.textContent = '⋯ após Renascer →';
-      linha2.appendChild(seta);
+      seta.style.whiteSpace = 'nowrap';
+      seta.textContent = 'após Renascer →';
+      cel2.appendChild(seta);
 
-      linha2.appendChild(
+      const cel3 = document.createElement('div');
+      cel3.appendChild(
         criarNoArvore(transId, personagem.classe, alcancadas, ui.classeSelecionadaId, selecionar)
       );
-      col2.appendChild(linha2);
+
+      ramoBox.append(cel2, cel3);
     }
 
-    ramoBox.append(row1, col2);
     ramos.appendChild(ramoBox);
   }
   treePanel.appendChild(ramos);
