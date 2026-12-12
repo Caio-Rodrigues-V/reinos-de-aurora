@@ -4,7 +4,7 @@ import {
   type EstadoCaca,
   type EventoVisualCombate,
 } from '../../game/combat';
-import { ARTE_MAPAS } from '../../game/data/arte';
+import { ARTE_MAPAS, type TipoFxNinja } from '../../game/data/arte';
 import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeSkill } from '../../game/data/skillIcones';
 import type { Personagem } from '../../game/types';
@@ -35,6 +35,7 @@ interface GolpeAnimacao {
   alvoUid?: number;
   ehJogador: boolean;
   isSkill: boolean;
+  fxTipo?: TipoFxNinja;
   danoAplicado: boolean;
   texto: string;
   cor: string;
@@ -51,11 +52,12 @@ interface MorteNinja {
 }
 
 interface FxAtivo {
-  tipo: 'slash' | 'magic' | 'smoke';
+  tipo: TipoFxNinja;
   x: number;
   y: number;
   inicioMs: number;
   duracaoMs: number;
+  escala?: number;
 }
 
 interface LootVoando {
@@ -193,6 +195,15 @@ export class RenderizadorMapa60fps {
       this.skillTexto = ev.habilidadeNome ?? ev.texto;
       this.skillId = ev.skillId ?? null;
       this.skillAteMs = agoraMs + 800;
+      const fx = ev.fxTipo ?? 'magic';
+      this.efeitos.push({
+        tipo: fx,
+        x: ev.alvoX ?? ev.x,
+        y: ev.alvoY ?? ev.y,
+        inicioMs: agoraMs,
+        duracaoMs: fx === 'explosion' ? 520 : 380,
+        escala: fx === 'explosion' ? 1.35 : 1,
+      });
     }
 
     const cor =
@@ -241,6 +252,7 @@ export class RenderizadorMapa60fps {
         alvoUid: ev.alvoUid,
         ehJogador,
         isSkill: ev.tipo === 'skill',
+        fxTipo: ev.fxTipo,
         danoAplicado: false,
         texto: ev.texto,
         cor,
@@ -391,9 +403,9 @@ export class RenderizadorMapa60fps {
           agoraMs,
           g.grande
         );
-        if (g.ehJogador) {
+        if (g.ehJogador && !g.isSkill) {
           this.efeitos.push({
-            tipo: g.isSkill ? 'magic' : 'slash',
+            tipo: 'slash',
             x: g.alvoX,
             y: g.alvoY,
             inicioMs: agoraMs,
@@ -770,7 +782,8 @@ export class RenderizadorMapa60fps {
         fx.tipo,
         fx.x - camRenderX,
         fx.y - camRenderY,
-        dec / fx.duracaoMs
+        dec / fx.duracaoMs,
+        fx.escala ?? 1
       );
     }
 

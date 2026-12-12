@@ -7,12 +7,13 @@ import {
 import type { ConfiguracaoBot } from './bot';
 import { registrarCartaObtida } from './cards';
 import { ganharXpBase, ganharXpClasse } from './character';
-import {
-  registrarAbateContrato,
-  type EstadoQuadroContratos,
-} from './contracts';
+import { registrarAbateContrato, type EstadoQuadroContratos } from './contracts';
+import type { TipoFxNinja } from './data/arte';
 import { buscarCartaPorMonstroId } from './data/cards';
-import { buscarHabilidadeClasse } from './data/classes';
+import {
+  buscarHabilidadeClasse,
+  type DefinicaoHabilidade,
+} from './data/classes';
 import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
 import {
   MAPAS,
@@ -111,6 +112,7 @@ export interface EventoVisualCombate {
   cor?: string;
   habilidadeNome?: string;
   skillId?: string;
+  fxTipo?: TipoFxNinja;
   atacanteX?: number;
   atacanteY?: number;
   alvoX?: number;
@@ -633,6 +635,23 @@ export function definirBotLigado(
   return { sucesso: true, mensagem: 'Bot iniciado.' };
 }
 
+function escolherFxSkill(defHab: DefinicaoHabilidade): TipoFxNinja {
+  if (
+    defHab.id === 'explosao-de-aco' ||
+    defHab.id === 'armadilha-explosiva' ||
+    (defHab.tipo === 'area' && defHab.elemento === 'fogo')
+  ) {
+    return 'explosion';
+  }
+  if (defHab.elemento === 'fogo') return 'flam';
+  if (defHab.elemento === 'agua') return 'ice';
+  if (defHab.elemento === 'terra') return 'rockSpike';
+  if (defHab.elemento === 'vento') return 'thunder';
+  if (defHab.elemento === 'veneno') return 'plant';
+  if (defHab.tipo === 'area') return 'explosion';
+  return 'magic';
+}
+
 export function usarHabilidadeAtalho(
   personagem: Personagem,
   estado: EstadoCaca,
@@ -722,6 +741,7 @@ export function usarHabilidadeAtalho(
   estado.ultimoAlvoX = alvo.x;
   estado.ultimoAlvoY = alvo.y;
 
+  const fxTipo = escolherFxSkill(defHab);
   emitirEventoVisual(estado, {
     tipo: 'skill',
     x: alvo.x,
@@ -730,6 +750,7 @@ export function usarHabilidadeAtalho(
     cor: COR_ELEMENTO[defHab.elemento],
     habilidadeNome: `${defHab.nome}!`,
     skillId: habId,
+    fxTipo,
     atacanteX: estado.jogadorX,
     atacanteY: estado.jogadorY,
     alvoX: alvo.x,
@@ -738,6 +759,23 @@ export function usarHabilidadeAtalho(
     duracaoGolpeMs: 360,
     atrasoMs: 180,
   });
+
+  if (defHab.tipo === 'area') {
+    for (const m of estado.monstrosNoMapa) {
+      if (!m.vivo || m.uid === alvo.uid) continue;
+      if (distancia(alvo.x, alvo.y, m.x, m.y) <= 56) {
+        m.hpAtual = Math.max(0, m.hpAtual - danoSkill);
+        emitirEventoVisual(estado, {
+          tipo: 'dano',
+          x: m.x,
+          y: m.y - 18,
+          texto: `${danoSkill}`,
+          cor: COR_ELEMENTO[defHab.elemento],
+          fxTipo,
+        });
+      }
+    }
+  }
   registrarLog(
     estado,
     `${defHab.nome} causou ${danoSkill} em ${alvo.definicao.nome}!`
@@ -1300,6 +1338,7 @@ export function processarTickCombate(
             personagem.hp = Math.min(stats.hpMaximo, personagem.hp + roubo);
           }
 
+          const fxTipo = escolherFxSkill(defHab);
           emitirEventoVisual(estado, {
             tipo: 'skill',
             x: alvo.x,
@@ -1308,6 +1347,7 @@ export function processarTickCombate(
             cor: COR_ELEMENTO[defHab.elemento],
             habilidadeNome: `${defHab.nome}!`,
             skillId: habId,
+            fxTipo,
             atacanteX: estado.jogadorX,
             atacanteY: estado.jogadorY,
             alvoX: alvo.x,
@@ -1316,6 +1356,21 @@ export function processarTickCombate(
             duracaoGolpeMs,
             atrasoMs,
           });
+          if (defHab.tipo === 'area') {
+            for (const m of estado.monstrosNoMapa) {
+              if (!m.vivo || m.uid === alvo.uid) continue;
+              if (distancia(alvo.x, alvo.y, m.x, m.y) <= 56) {
+                m.hpAtual = Math.max(0, m.hpAtual - danoSkill);
+                emitirEventoVisual(estado, {
+                  tipo: 'dano',
+                  x: m.x,
+                  y: m.y - 18,
+                  texto: `${danoSkill}`,
+                  cor: COR_ELEMENTO[defHab.elemento],
+                });
+              }
+            }
+          }
           registrarLog(
             estado,
             `${defHab.nome} causou ${danoSkill} em ${alvo.definicao.nome}!`

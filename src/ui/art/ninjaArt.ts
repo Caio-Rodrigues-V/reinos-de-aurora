@@ -6,6 +6,7 @@ import {
   obterArteClasse,
   obterArteMonstro,
   type PropMapaConfig,
+  type TipoFxNinja,
 } from '../../game/data/arte';
 import type { DefinicaoMapa } from '../../game/data/maps';
 import { proximoRng, rngInteiro } from '../../game/rng';
@@ -65,6 +66,13 @@ export function iniciarArteNinja(aoCarregar?: () => void): void {
   carregarImagem(ARTE_FX.slash);
   carregarImagem(ARTE_FX.magic);
   carregarImagem(ARTE_FX.smoke);
+  carregarImagem(ARTE_FX.explosion);
+  carregarImagem(ARTE_FX.flam);
+  carregarImagem(ARTE_FX.ice);
+  carregarImagem(ARTE_FX.thunder);
+  carregarImagem(ARTE_FX.water);
+  carregarImagem(ARTE_FX.rockSpike);
+  carregarImagem(ARTE_FX.plant);
 }
 
 export function calcularDirecao4(dx: number, dy: number): Direcao4 {
@@ -174,20 +182,36 @@ export function desenharAtorNinja(
   return true;
 }
 
+const QUADROS_FX: Record<TipoFxNinja, number> = {
+  slash: 4,
+  magic: 6,
+  smoke: 6,
+  explosion: 9,
+  flam: 8,
+  ice: 10,
+  thunder: 8,
+  water: 11,
+  rockSpike: 9,
+  plant: 8,
+};
+
 export function desenharFxNinja(
   ctx: CanvasRenderingContext2D,
-  tipo: 'slash' | 'magic' | 'smoke',
+  tipo: TipoFxNinja,
   x: number,
   y: number,
-  progresso0a1: number
+  progresso0a1: number,
+  escala = 1
 ): void {
   const url = ARTE_FX[tipo];
   const img = carregarImagem(url);
   if (!img) return;
-  const quadros = tipo === 'slash' ? 4 : 6;
+  const quadros = QUADROS_FX[tipo] ?? 6;
   const fw = Math.floor(img.naturalWidth / quadros);
   const fh = img.naturalHeight;
   const q = Math.min(quadros - 1, Math.max(0, Math.floor(progresso0a1 * quadros)));
+  const dw = Math.round(fw * escala);
+  const dh = Math.round(fh * escala);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
@@ -196,10 +220,10 @@ export function desenharFxNinja(
     0,
     fw,
     fh,
-    Math.round(x - fw / 2),
-    Math.round(y - fh / 2),
-    fw,
-    fh
+    Math.round(x - dw / 2),
+    Math.round(y - dh / 2),
+    dw,
+    dh
   );
   ctx.restore();
 }

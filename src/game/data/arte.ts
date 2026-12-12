@@ -618,10 +618,29 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
   },
 };
 
+export type TipoFxNinja =
+  | 'slash'
+  | 'magic'
+  | 'smoke'
+  | 'explosion'
+  | 'flam'
+  | 'ice'
+  | 'thunder'
+  | 'water'
+  | 'rockSpike'
+  | 'plant';
+
 export const ARTE_FX = {
   slash: `${BASE_NINJA}/FX/Slash/SpriteSheetSlash01.png`,
   magic: `${BASE_NINJA}/FX/Magic/Circle/SpriteSheetSpark.png`,
   smoke: `${BASE_NINJA}/FX/Smoke/Smoke/SpriteSheet.png`,
+  explosion: `${BASE_NINJA}/FX/Elemental/Explosion/SpriteSheet.png`,
+  flam: `${BASE_NINJA}/FX/Elemental/Flam/SpriteSheet.png`,
+  ice: `${BASE_NINJA}/FX/Elemental/Ice/SpriteSheet.png`,
+  thunder: `${BASE_NINJA}/FX/Elemental/Thunder/SpriteSheet.png`,
+  water: `${BASE_NINJA}/FX/Elemental/Water/SpriteSheet.png`,
+  rockSpike: `${BASE_NINJA}/FX/Elemental/RockSpike/SpriteSheet.png`,
+  plant: `${BASE_NINJA}/FX/Elemental/Plant/SpriteSheet.png`,
   tilesetNature: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetNature.png`,
 };
 
