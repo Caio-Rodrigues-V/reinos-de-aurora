@@ -1,3 +1,8 @@
+import {
+  entregarContrato,
+  garantirQuadroDoDia,
+  progressoContrato,
+} from '../game/contracts';
 import { obterTodasHabilidadesClasse } from '../game/data/classes';
 import { CATALOGO_ITENS, ROTULOS_RARIDADE } from '../game/data/items';
 import { MAPAS, type DefinicaoMonstro } from '../game/data/maps';
@@ -14,6 +19,7 @@ import type { SaveJogo } from '../game/save';
 
 export type SubAbaEnciclopedia =
   | 'missoes'
+  | 'quadro'
   | 'diario'
   | 'calculadora'
   | 'monstros'
@@ -42,6 +48,7 @@ export function criarEstadoEnciclopediaUi(): EstadoEnciclopediaUi {
 
 const SUB_ABAS: Array<{ id: SubAbaEnciclopedia; label: string }> = [
   { id: 'missoes', label: 'Missões' },
+  { id: 'quadro', label: 'Quadro' },
   { id: 'diario', label: 'Diário de Caça' },
   { id: 'calculadora', label: 'Calculadora' },
   { id: 'monstros', label: 'Monstros' },
@@ -126,8 +133,13 @@ export function renderizarEnciclopedia(
     const list = document.createElement('div');
     list.className = 'slots-list';
     for (const m of CATALOGO_MISSOES.filter((x) => x.trilha === trilhaAtual)) {
+      const chefes = save.estadoCaca.chefesDerrotados ?? save.chefesDerrotados ?? {};
       const jaResgatada = save.missoesConcluidas.includes(m.id);
-      const concluida = m.verificarConcluida(save.personagem, save.diarioAbates);
+      const concluida = m.verificarConcluida(
+        save.personagem,
+        save.diarioAbates,
+        chefes
+      );
 
       const card = document.createElement('div');
       card.className = jaResgatada
@@ -159,7 +171,8 @@ export function renderizarEnciclopedia(
             save.personagem,
             save.diarioAbates,
             save.missoesConcluidas,
-            m.id
+            m.id,
+            chefes
           );
           ui.mensagem = res.mensagem;
           ui.erro = !res.sucesso;
@@ -168,6 +181,64 @@ export function renderizarEnciclopedia(
         card.appendChild(btnResgatar);
       }
 
+      list.appendChild(card);
+    }
+    panel.appendChild(list);
+  } else if (ui.subAba === 'quadro') {
+    const agoraMs = Date.now();
+    save.quadroContratos = garantirQuadroDoDia(
+      save.personagem,
+      save.quadroContratos,
+      save.isVip,
+      agoraMs
+    );
+
+    const resumo = document.createElement('div');
+    resumo.className = 'tooltip-box';
+    resumo.innerHTML = `
+      <div class="tooltip-title">Quadro de Caça Diário (${save.quadroContratos.dataDia})</div>
+      <div>Selos de Caça: <strong>${save.personagem.selosCaca ?? 0}</strong> · Renova às 00:00 (Brasília). VIP recebe 4 contratos.</div>
+    `;
+    panel.appendChild(resumo);
+
+    const list = document.createElement('div');
+    list.className = 'slots-list';
+    for (const c of save.quadroContratos.contratos) {
+      const prog = progressoContrato(save.personagem, c);
+      const pronto = !c.entregue && prog >= c.quantidadeNecessaria;
+      const card = document.createElement('div');
+      card.className = c.entregue
+        ? 'map-card'
+        : pronto
+          ? 'map-card selected'
+          : 'map-card';
+      const descObj =
+        c.tipo === 'abate'
+          ? `Abater ${c.quantidadeNecessaria}x ${c.monstroNome}`
+          : `Entregar ${c.quantidadeNecessaria}x ${c.itemNome}`;
+      card.innerHTML = `
+        <div class="map-head">
+          <strong>${descObj}</strong>
+          <span class="risk-badge ${
+            c.entregue ? 'risk-safe' : pronto ? 'risk-warn' : 'risk-danger'
+          }">${c.entregue ? 'Entregue' : `${prog}/${c.quantidadeNecessaria}`}</span>
+        </div>
+        <p class="map-desc">Recompensa: +${c.recompensaXpBase} XP Base · +${c.recompensaCoroas} Coroas · +${c.recompensaSelos} Selo de Caça</p>
+      `;
+      if (!c.entregue) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn';
+        btn.disabled = !pronto;
+        btn.textContent = pronto ? 'Entregar' : 'Em andamento';
+        btn.addEventListener('click', () => {
+          const res = entregarContrato(save.personagem, save.quadroContratos!, c.id);
+          ui.mensagem = res.mensagem;
+          ui.erro = !res.sucesso;
+          aoAtualizar();
+        });
+        card.appendChild(btn);
+      }
       list.appendChild(card);
     }
     panel.appendChild(list);

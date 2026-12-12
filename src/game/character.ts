@@ -71,6 +71,9 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
     renascimentos: 0,
     almasEstelares: 0,
     transcendido: false,
+    selosCaca: 0,
+    titulo: null,
+    buffsTemporarios: {},
   };
 
   adicionarItemMochila(personagem, 'pocao-hp-menor', 15);
@@ -270,6 +273,19 @@ export function resetarAtributos(personagem: Personagem): ResultadoAcao {
   return {
     sucesso: true,
     mensagem: `Atributos resetados gratuitamente (+${pontosRecuperados} pontos).`,
+  };
+}
+
+export function resetarAtributosForcado(personagem: Personagem): ResultadoAcao {
+  const pontosRecuperados = calcularPontosTotaisGastos(personagem.atributos);
+  personagem.atributos = { ...ATRIBUTOS_INICIAIS };
+  personagem.pontosAtributoLivres += pontosRecuperados;
+  personagem.hp = Math.min(personagem.hp, calcularHpMaximo(personagem));
+  personagem.sp = Math.min(personagem.sp, calcularSpMaximo(personagem));
+
+  return {
+    sucesso: true,
+    mensagem: `Atributos resetados (+${pontosRecuperados} pontos recuperados).`,
   };
 }
 

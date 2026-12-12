@@ -6,6 +6,7 @@ import {
 import { criarConfiguracaoBotPadrao, type ConfiguracaoBot } from './bot';
 import { criarPersonagem, ganharXpBase, ganharXpClasse } from './character';
 import { criarEstadoCaca, type EstadoCaca } from './combat';
+import type { EstadoQuadroContratos } from './contracts';
 import { xpNecessariaBase, xpNecessariaClasse } from './data/attributes';
 import { buscarMapaPorId } from './data/maps';
 import type { TrilhaMissao } from './missions';
@@ -44,6 +45,8 @@ export interface SaveJogo {
   analise: EstadoAnalise;
   modoDormir: EstadoModoDormir | null;
   diarioAbates: Record<string, number>;
+  chefesDerrotados?: Record<string, number>;
+  quadroContratos?: EstadoQuadroContratos;
   trilhaMissao: TrilhaMissao | null;
   missoesConcluidas: string[];
 }
@@ -61,6 +64,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     analise: criarEstadoAnalise(),
     modoDormir: null,
     diarioAbates: {},
+    chefesDerrotados: {},
     trilhaMissao: null,
     missoesConcluidas: [],
   };
@@ -92,6 +96,9 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
     personagem.xpClasse ?? 0,
     Math.max(0, personagem.xpClasseProximo - 1)
   );
+  personagem.selosCaca = personagem.selosCaca ?? 0;
+  personagem.titulo = personagem.titulo ?? null;
+  personagem.buffsTemporarios = personagem.buffsTemporarios ?? {};
 
   const vipExpiresAtMs =
     typeof obj.vipExpiresAtMs === 'number' ? obj.vipExpiresAtMs : null;
@@ -101,6 +108,8 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   const estadoCaca = obj.estadoCaca;
   estadoCaca.abatesPorMapa = estadoCaca.abatesPorMapa ?? {};
   estadoCaca.avisoChefe = estadoCaca.avisoChefe ?? null;
+  estadoCaca.chefesDerrotados =
+    estadoCaca.chefesDerrotados ?? obj.chefesDerrotados ?? {};
   estadoCaca.jogadorAnteriorX =
     estadoCaca.jogadorAnteriorX ?? estadoCaca.jogadorX ?? 512;
   estadoCaca.jogadorAnteriorY =

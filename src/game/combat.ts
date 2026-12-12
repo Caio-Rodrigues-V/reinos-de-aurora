@@ -7,6 +7,10 @@ import {
 import type { ConfiguracaoBot } from './bot';
 import { registrarCartaObtida } from './cards';
 import { ganharXpBase, ganharXpClasse } from './character';
+import {
+  registrarAbateContrato,
+  type EstadoQuadroContratos,
+} from './contracts';
 import { buscarCartaPorMonstroId } from './data/cards';
 import { buscarHabilidadeClasse } from './data/classes';
 import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
@@ -775,6 +779,7 @@ function aplicarSobrevivenciaESuporte(
       (i) =>
         i.itemId === 'pocao-hp-menor' ||
         i.itemId === 'pocao-hp-media' ||
+        i.itemId === 'pocao-hp-grande' ||
         i.itemId === 'frasco-verde'
     );
     if (pocaoHp && usarConsumivel(personagem, pocaoHp.uid).sucesso) {
@@ -868,7 +873,8 @@ export function processarTickCombate(
   analise?: EstadoAnalise,
   agoraMs = Date.now(),
   diarioAbates?: Record<string, number>,
-  isVip = false
+  isVip = false,
+  quadroContratos?: EstadoQuadroContratos
 ): void {
   estado.tickAtual += 1;
   estado.eventosVisuais = (estado.eventosVisuais ?? [])
@@ -1295,6 +1301,8 @@ export function processarTickCombate(
     );
     const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
     const bonusVipXp = isVip ? 30 : 0;
+    const buffXpAtivo = (personagem.buffsTemporarios?.xpAteMs ?? 0) > agoraMs;
+    const multPergaminhoXp = buffXpAtivo ? 1.5 : 1;
     const multAlmas =
       1 +
       (bonusXpAlmasPercent(personagem.almasEstelares ?? 0) +
@@ -1302,10 +1310,10 @@ export function processarTickCombate(
         bonusVipXp) /
         100;
     const xpBaseGanho = Math.floor(
-      alvo.definicao.xpBase * mult * multAlmas * multNivel
+      alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp
     );
     const xpClasseGanho = Math.floor(
-      alvo.definicao.xpClasse * mult * multAlmas * multNivel
+      alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp
     );
     const coroasGanhas = alvo.definicao.coroas * mult;
 
@@ -1317,6 +1325,7 @@ export function processarTickCombate(
     if (diarioAbates) {
       registrarAbateDiario(diarioAbates, alvo.definicao.id);
     }
+    registrarAbateContrato(quadroContratos, alvo.definicao.id);
     registrarAbateProvaClasse(personagem, alvo.definicao.id);
 
     if (analise) {
@@ -1408,8 +1417,16 @@ export function processarTickCombate(
       personagem.abatesSemCarta = personagem.abatesSemCarta ?? {};
       const semCarta = personagem.abatesSemCarta[alvo.definicao.id] ?? 0;
       const multPity = Math.min(8, 2 ** Math.floor(semCarta / 2500));
+      const buffCartaAtivo =
+        (personagem.buffsTemporarios?.cartaAteMs ?? 0) > agoraMs;
+      const multPergaminhoCarta = buffCartaAtivo ? 2 : 1;
       const chanceCarta =
-        cartaMonstro.chanceDropPercent * multNivel * multDropVip * mult * multPity;
+        cartaMonstro.chanceDropPercent *
+        multNivel *
+        multDropVip *
+        mult *
+        multPity *
+        multPergaminhoCarta;
       const rCarta = proximoRng(estado.seed);
       estado.seed = rCarta.proximaSeed;
       if (rCarta.valor * 100 < chanceCarta) {

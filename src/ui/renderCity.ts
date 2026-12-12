@@ -1,4 +1,5 @@
 import type { EstadoCaca } from '../game/combat';
+import { ITENS_LOJA_SELOS, comprarComSelos } from '../game/contracts';
 import {
   ITENS_LOJA_CIDADE,
   ROTULOS_RARIDADE,
@@ -237,6 +238,60 @@ export function renderizarCidade(
   feedback.className = ui.erro ? 'feedback error' : 'feedback';
   feedback.textContent = ui.mensagem;
   forgePanel.appendChild(feedback);
+
+  // NPC Mestre de Caça (Selos)
+  const sealTitle = document.createElement('div');
+  sealTitle.className = 'panel-header';
+  sealTitle.style.marginTop = '12px';
+  sealTitle.innerHTML = `<h2>Mestre de Caça (Selos)</h2><span class="points-pill">Selos: ${
+    personagem.selosCaca ?? 0
+  }</span>`;
+  forgePanel.appendChild(sealTitle);
+
+  const agoraMs = Date.now();
+  const xpMin = Math.max(
+    0,
+    Math.ceil(((personagem.buffsTemporarios?.xpAteMs ?? 0) - agoraMs) / 60000)
+  );
+  const cartaMin = Math.max(
+    0,
+    Math.ceil(((personagem.buffsTemporarios?.cartaAteMs ?? 0) - agoraMs) / 60000)
+  );
+  if (xpMin > 0 || cartaMin > 0) {
+    const buffsBox = document.createElement('div');
+    buffsBox.className = 'tooltip-box';
+    buffsBox.textContent = `Buffs ativos: ${
+      xpMin > 0 ? `+50% XP (${xpMin}m) ` : ''
+    }${cartaMin > 0 ? `+100% Carta (${cartaMin}m)` : ''}`;
+    forgePanel.appendChild(buffsBox);
+  }
+
+  const sealList = document.createElement('div');
+  sealList.className = 'slots-list';
+  for (const item of ITENS_LOJA_SELOS) {
+    const row = document.createElement('div');
+    row.className = 'slot-row';
+    row.innerHTML = `
+      <div class="slot-meta">
+        <strong>${item.nome} · ${item.custoSelos} Selo(s)</strong>
+        <span>${item.descricao}</span>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn';
+    btn.textContent = 'Trocar';
+    btn.disabled = (personagem.selosCaca ?? 0) < item.custoSelos;
+    btn.addEventListener('click', () => {
+      const res = comprarComSelos(personagem, item.id, Date.now());
+      ui.mensagem = res.mensagem;
+      ui.erro = !res.sucesso;
+      aoAtualizar();
+    });
+    row.appendChild(btn);
+    sealList.appendChild(row);
+  }
+  forgePanel.appendChild(sealList);
 
   grid.appendChild(forgePanel);
   container.appendChild(grid);

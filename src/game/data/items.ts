@@ -92,6 +92,17 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
     descricao: 'Recupera 120 de HP instantaneamente.',
     curaHp: 120,
   },
+  'pocao-hp-grande': {
+    id: 'pocao-hp-grande',
+    nome: 'Poção Grande de HP',
+    categoria: 'consumivel',
+    raridade: 'raro',
+    peso: 2,
+    valorCompra: 140,
+    valorVenda: 55,
+    descricao: 'Recupera 320 de HP instantaneamente.',
+    curaHp: 320,
+  },
   'pocao-sp-menor': {
     id: 'pocao-sp-menor',
     nome: 'Poção de SP',

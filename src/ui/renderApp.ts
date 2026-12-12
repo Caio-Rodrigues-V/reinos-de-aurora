@@ -10,6 +10,7 @@ import {
   processarTickCombate,
   selecionarMapa,
 } from '../game/combat';
+import { garantirQuadroDoDia } from '../game/contracts';
 import { ICONES_HUD_NINJA, obterArteClasse } from '../game/data/arte';
 import { DEFINICOES_CLASSES } from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
@@ -1088,6 +1089,12 @@ export function montarAplicacao(
       const cartaTickAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
       const passos = debugAtivo && estadoDebugUi.velocidade10x ? 10 : 1;
       const agoraMs = Date.now();
+      save.quadroContratos = garantirQuadroDoDia(
+        save.personagem,
+        save.quadroContratos,
+        save.isVip,
+        agoraMs
+      );
       for (let i = 0; i < passos; i += 1) {
         processarTickCombate(
           save.personagem,
@@ -1096,8 +1103,15 @@ export function montarAplicacao(
           save.analise,
           agoraMs + i * DURACAO_TICK_MS,
           save.diarioAbates,
-          save.isVip
+          save.isVip,
+          save.quadroContratos
         );
+      }
+      if (save.estadoCaca.chefesDerrotados) {
+        save.chefesDerrotados = {
+          ...(save.chefesDerrotados ?? {}),
+          ...save.estadoCaca.chefesDerrotados,
+        };
       }
 
       for (const ev of save.estadoCaca.eventosVisuais ?? []) {

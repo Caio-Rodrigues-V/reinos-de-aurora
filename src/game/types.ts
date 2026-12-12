@@ -117,4 +117,10 @@ export interface Personagem {
   renascimentos: number;
   almasEstelares: number;
   transcendido: boolean;
+  selosCaca?: number;
+  titulo?: string | null;
+  buffsTemporarios?: {
+    xpAteMs?: number;
+    cartaAteMs?: number;
+  };
 }
