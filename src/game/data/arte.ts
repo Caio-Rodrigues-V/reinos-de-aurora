@@ -14,10 +14,12 @@ export interface ArteMapaNinja {
   tilesetChao: string;
   tileChaoX: number;
   tileChaoY: number;
+  tilesetDetalhe?: string;
   tileDetalheX?: number;
   tileDetalheY?: number;
   filtroEscuro: string;
-  props: Array<{ x: number; y: number; w: number; h: number }>;
+  particulas?: 'estrelas' | 'brasas';
+  props: Array<{ x: number; y: number; w: number; h: number; tileset?: string }>;
 }
 
 const BASE_NINJA = '/assets/ninja';
@@ -260,6 +262,180 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
       { x: 0, y: 176, w: 16, h: 16 }, // pedra
       { x: 16, y: 176, w: 16, h: 16 }, // pedra 2
       { x: 32, y: 0, w: 16, h: 16 }, // arvore seca
+    ],
+  },
+  'desfiladeiro-da-bruma': {
+    tilesetChao: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetRelief.png`,
+    tileChaoX: 32,
+    tileChaoY: 16,
+    tileDetalheX: 16,
+    tileDetalheY: 64,
+    filtroEscuro: 'rgba(28, 42, 72, 0.36)',
+    props: [
+      {
+        x: 64,
+        y: 0,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
+      },
+      {
+        x: 0,
+        y: 16,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
+      },
+      {
+        x: 80,
+        y: 16,
+        w: 16,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
+      },
+      {
+        x: 0,
+        y: 0,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetReliefDetail.png`,
+      },
+    ],
+  },
+  'pantano-de-cinza': {
+    tilesetChao: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetField.png`,
+    tileChaoX: 16,
+    tileChaoY: 112,
+    tilesetDetalhe: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWater.png`,
+    tileDetalheX: 16,
+    tileDetalheY: 112,
+    filtroEscuro: 'rgba(22, 54, 34, 0.42)',
+    props: [
+      {
+        x: 16,
+        y: 112,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWater.png`,
+      },
+      {
+        x: 224,
+        y: 128,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWater.png`,
+      },
+      { x: 16, y: 128, w: 16, h: 16 },
+      { x: 32, y: 0, w: 16, h: 16 },
+    ],
+  },
+  'cidadela-de-vidro': {
+    tilesetChao: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetTemple.png`,
+    tileChaoX: 32,
+    tileChaoY: 80,
+    tileDetalheX: 128,
+    tileDetalheY: 16,
+    filtroEscuro: 'rgba(68, 38, 92, 0.36)',
+    props: [
+      {
+        x: 288,
+        y: 64,
+        w: 32,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetTowers.png`,
+      },
+      {
+        x: 320,
+        y: 64,
+        w: 32,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetTowers.png`,
+      },
+      {
+        x: 0,
+        y: 0,
+        w: 16,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetTemple.png`,
+      },
+      {
+        x: 16,
+        y: 192,
+        w: 32,
+        h: 48,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetTemple.png`,
+      },
+    ],
+  },
+  'forja-vulcanica': {
+    tilesetChao: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetVolcano.png`,
+    tileChaoX: 32,
+    tileChaoY: 16,
+    tileDetalheX: 224,
+    tileDetalheY: 32,
+    filtroEscuro: 'rgba(96, 22, 14, 0.38)',
+    particulas: 'brasas',
+    props: [
+      {
+        x: 32,
+        y: 80,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetVolcano.png`,
+      },
+      {
+        x: 32,
+        y: 64,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetVolcano.png`,
+      },
+      {
+        x: 80,
+        y: 80,
+        w: 32,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetVolcano.png`,
+      },
+      {
+        x: 128,
+        y: 80,
+        w: 32,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetVolcano.png`,
+      },
+    ],
+  },
+  'pico-estelar': {
+    tilesetChao: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetFloorB.png`,
+    tileChaoX: 16,
+    tileChaoY: 16,
+    tileDetalheX: 0,
+    tileDetalheY: 80,
+    filtroEscuro: 'rgba(18, 28, 66, 0.44)',
+    particulas: 'estrelas',
+    props: [
+      {
+        x: 256,
+        y: 192,
+        w: 32,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWorldMap.png`,
+      },
+      {
+        x: 400,
+        y: 224,
+        w: 16,
+        h: 16,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWorldMap.png`,
+      },
+      {
+        x: 320,
+        y: 192,
+        w: 32,
+        h: 32,
+        tileset: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetWorldMap.png`,
+      },
     ],
   },
 };

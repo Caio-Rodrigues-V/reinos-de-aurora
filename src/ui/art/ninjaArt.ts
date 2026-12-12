@@ -51,6 +51,10 @@ export function iniciarArteNinja(aoCarregar?: () => void): void {
   }
   for (const mp of Object.values(ARTE_MAPAS)) {
     carregarImagem(mp.tilesetChao);
+    if (mp.tilesetDetalhe) carregarImagem(mp.tilesetDetalhe);
+    for (const p of mp.props) {
+      if (p.tileset) carregarImagem(p.tileset);
+    }
   }
   carregarImagem(ARTE_FX.tilesetNature);
   carregarImagem(ARTE_FX.slash);
@@ -201,10 +205,21 @@ export function obterFundoMapaNinja(
   altura: number
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  const cfg = ARTE_MAPAS[mapa.id] ?? ARTE_MAPAS['campos-de-aurora'];
+  const cfg = ARTE_MAPAS[mapa.id];
+  if (!cfg) {
+    console.warn(`[Arte] Mapa sem arte configurada: ${mapa.id}`);
+    return null;
+  }
   const imgChao = carregarImagem(cfg.tilesetChao);
+  const imgDetalhe = cfg.tilesetDetalhe
+    ? carregarImagem(cfg.tilesetDetalhe)
+    : imgChao;
   const imgNature = carregarImagem(ARTE_FX.tilesetNature);
-  if (!imgChao || !imgNature) return null;
+  if (!imgChao || !imgDetalhe || !imgNature) return null;
+
+  for (const p of cfg.props) {
+    if (p.tileset && !carregarImagem(p.tileset)) return null;
+  }
 
   const chave = `${mapa.id}:${largura}x${altura}`;
   const emCache = cacheFundos.get(chave);
@@ -227,7 +242,7 @@ export function obterFundoMapaNinja(
         cfg.tileDetalheY !== undefined &&
         Math.abs(hash) % 13 === 0;
       ctx.drawImage(
-        imgChao,
+        usarDetalhe ? imgDetalhe : imgChao,
         usarDetalhe ? cfg.tileDetalheX! : cfg.tileChaoX,
         usarDetalhe ? cfg.tileDetalheY! : cfg.tileChaoY,
         16,
@@ -240,7 +255,7 @@ export function obterFundoMapaNinja(
     }
   }
 
-  // Decoração determinística com TilesetNature
+  // Decoração determinística com props do bioma
   let seed = 1337;
   for (let i = 0; i < mapa.id.length; i += 1) {
     seed = (seed * 31 + mapa.id.charCodeAt(i)) >>> 0;
@@ -255,8 +270,9 @@ export function obterFundoMapaNinja(
     seed = ry.proximaSeed;
     const r = proximoRng(seed);
     seed = r.proximaSeed;
+    const imgProp = p.tileset ? carregarImagem(p.tileset) ?? imgNature : imgNature;
     ctx.drawImage(
-      imgNature,
+      imgProp,
       p.x,
       p.y,
       p.w,

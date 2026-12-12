@@ -4,6 +4,7 @@ import {
   type EstadoCaca,
   type EventoVisualCombate,
 } from '../../game/combat';
+import { ARTE_MAPAS } from '../../game/data/arte';
 import { buscarMapaPorId } from '../../game/data/maps';
 import type { Personagem } from '../../game/types';
 import { obterCorMonstro, obterVisualClasse } from '../sprites';
@@ -342,6 +343,26 @@ export class RenderizadorMapa60fps {
     } else {
       ctx.fillStyle = '#0d0b12';
       ctx.fillRect(0, 0, viewMundoW, viewMundoH);
+    }
+
+    const particulaTipo = ARTE_MAPAS[mapaAtual.id]?.particulas;
+    if (particulaTipo) {
+      ctx.save();
+      const t = agoraMs / 1000;
+      for (let i = 0; i < 18; i += 1) {
+        const px = ((i * 73 + Math.floor(t * (particulaTipo === 'brasas' ? 8 : 3))) % viewMundoW);
+        const py =
+          particulaTipo === 'brasas'
+            ? viewMundoH - (((i * 41 + Math.floor(t * 14)) % viewMundoH))
+            : ((i * 53 + Math.floor(Math.sin(t + i) * 4)) % viewMundoH);
+        const alpha = 0.35 + 0.35 * Math.sin(t * 2 + i);
+        ctx.fillStyle =
+          particulaTipo === 'brasas'
+            ? `rgba(255, 132, 46, ${alpha.toFixed(2)})`
+            : `rgba(195, 225, 255, ${alpha.toFixed(2)})`;
+        ctx.fillRect(px, py, 1.5, 1.5);
+      }
+      ctx.restore();
     }
 
     // Atualiza golpes e aplica dano/FX no meio

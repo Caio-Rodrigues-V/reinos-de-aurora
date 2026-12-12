@@ -6,7 +6,9 @@ import {
 import type { ConfiguracaoBot } from '../game/bot';
 import { ganharXpBase, ganharXpClasse } from '../game/character';
 import type { EstadoCaca } from '../game/combat';
+import { MAPAS } from '../game/data/maps';
 import type { Personagem } from '../game/types';
+import { desenharMiniaturaMapaNinja } from './art/ninjaArt';
 
 export interface EstadoDebugUi {
   velocidade10x: boolean;
@@ -164,6 +166,35 @@ export function renderizarPainelDebug(
   msg.className = 'feedback';
   msg.textContent = ui.mensagem;
   panel.appendChild(msg);
+
+  // Galeria de miniaturas de todos os mapas para conferência visual
+  const galeriaTitulo = document.createElement('h3');
+  galeriaTitulo.textContent = 'Conferência visual dos mapas';
+  galeriaTitulo.style.marginTop = '12px';
+  panel.appendChild(galeriaTitulo);
+
+  const galeria = document.createElement('div');
+  galeria.style.display = 'grid';
+  galeria.style.gridTemplateColumns = 'repeat(auto-fill, minmax(150px, 1fr))';
+  galeria.style.gap = '8px';
+  for (const mapa of MAPAS) {
+    const card = document.createElement('div');
+    card.className = 'map-card';
+    card.style.padding = '6px';
+    const cv = document.createElement('canvas');
+    cv.width = 160;
+    cv.height = 90;
+    cv.style.width = '100%';
+    cv.style.imageRendering = 'pixelated';
+    desenharMiniaturaMapaNinja(cv, mapa);
+    const lbl = document.createElement('div');
+    lbl.style.fontSize = '12px';
+    lbl.style.marginTop = '4px';
+    lbl.innerHTML = `<strong>${mapa.nome}</strong> (Nv.${mapa.nivelMinimo})`;
+    card.append(cv, lbl);
+    galeria.appendChild(card);
+  }
+  panel.appendChild(galeria);
 
   container.appendChild(panel);
 }
