@@ -232,7 +232,10 @@ export function renderizarEnciclopedia(
 
     const skillsAtivas = obterTodasHabilidadesClasse(
       save.personagem.classe
-    ).filter((h) => h.tipo === 'ativa' && h.multiplicadorDano > 0);
+    ).filter(
+      (h) =>
+        (h.tipo === 'ativa' || h.tipo === 'area') && h.multiplicadorDano > 0
+    );
     const selSkill = document.createElement('select');
     selSkill.className = 'name-input';
     selSkill.style.width = '100%';

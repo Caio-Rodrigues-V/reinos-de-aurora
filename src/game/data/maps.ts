@@ -7,6 +7,7 @@ export interface DropTabela {
 export interface DefinicaoMonstro {
   id: string;
   nome: string;
+  sprite?: string;
   nivel: number;
   hpMaximo: number;
   ataque: number;
@@ -18,11 +19,19 @@ export interface DefinicaoMonstro {
   tabelaDrops: DropTabela[];
 }
 
+export interface PropMapa {
+  id: string;
+  peso: number;
+}
+
 export interface DefinicaoMapa {
   id: string;
   nome: string;
   nivelMinimo: number;
   descricao: string;
+  tile: string;
+  filtroCor?: string;
+  props: PropMapa[];
   monstros: DefinicaoMonstro[];
 }
 
@@ -32,10 +41,17 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Campos de Aurora',
     nivelMinimo: 1,
     descricao: 'Planície ensolarada com criaturas dóceis para iniciantes.',
+    tile: 'campos-de-aurora',
+    props: [
+      { id: 'flor', peso: 4 },
+      { id: 'pedra', peso: 2 },
+      { id: 'arbusto', peso: 3 },
+    ],
     monstros: [
       {
         id: 'gelinho',
         nome: 'Gelinho',
+        sprite: 'gelinho',
         nivel: 1,
         hpMaximo: 42,
         ataque: 7,
@@ -52,6 +68,7 @@ export const MAPAS: DefinicaoMapa[] = [
       {
         id: 'cogumini',
         nome: 'Cogumíni',
+        sprite: 'cogumini',
         nivel: 3,
         hpMaximo: 64,
         ataque: 11,
@@ -68,6 +85,7 @@ export const MAPAS: DefinicaoMapa[] = [
       {
         id: 'besouro-lixa',
         nome: 'Besouro-Lixa',
+        sprite: 'besouro-lixa',
         nivel: 5,
         hpMaximo: 95,
         ataque: 16,
@@ -88,10 +106,17 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Bosque Nebuloso',
     nivelMinimo: 8,
     descricao: 'Mata fechada onde feras rápidas emboscam viajantes.',
+    tile: 'bosque-nebuloso',
+    props: [
+      { id: 'arbusto', peso: 4 },
+      { id: 'cogumelo-sombrio', peso: 3 },
+      { id: 'pedra', peso: 2 },
+    ],
     monstros: [
       {
         id: 'lobo-cinza',
         nome: 'Lobo-Cinza',
+        sprite: 'lobo-cinza',
         nivel: 9,
         hpMaximo: 155,
         ataque: 25,
@@ -108,6 +133,7 @@ export const MAPAS: DefinicaoMapa[] = [
       {
         id: 'vespa-fagulha',
         nome: 'Vespa-Fagulha',
+        sprite: 'vespa-fagulha',
         nivel: 11,
         hpMaximo: 185,
         ataque: 31,
@@ -124,6 +150,7 @@ export const MAPAS: DefinicaoMapa[] = [
       {
         id: 'esporo-sombrio',
         nome: 'Esporo-Sombrio',
+        sprite: 'esporo-sombrio',
         nivel: 13,
         hpMaximo: 230,
         ataque: 36,
@@ -144,10 +171,16 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Ruínas de Solis',
     nivelMinimo: 18,
     descricao: 'Templo antigo guardado por constructos e morcegos de rubi.',
+    tile: 'ruinas-de-solis',
+    props: [
+      { id: 'coluna', peso: 3 },
+      { id: 'pedra', peso: 4 },
+    ],
     monstros: [
       {
         id: 'morcego-rubi',
         nome: 'Morcego-Rubi',
+        sprite: 'morcego-rubi',
         nivel: 19,
         hpMaximo: 360,
         ataque: 52,
@@ -164,6 +197,7 @@ export const MAPAS: DefinicaoMapa[] = [
       {
         id: 'golem-de-barro',
         nome: 'Golem de Barro',
+        sprite: 'golem-de-barro',
         nivel: 22,
         hpMaximo: 520,
         ataque: 64,
@@ -180,6 +214,7 @@ export const MAPAS: DefinicaoMapa[] = [
       {
         id: 'sentinela-quebrada',
         nome: 'Sentinela Quebrada',
+        sprite: 'sentinela-quebrada',
         nivel: 25,
         hpMaximo: 640,
         ataque: 76,
@@ -200,6 +235,12 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Desfiladeiro da Bruma',
     nivelMinimo: 30,
     descricao: 'Abismo gelado para aventureiros experientes e equipados.',
+    tile: 'campos-de-aurora',
+    filtroCor: 'rgba(43, 143, 192, 0.35)',
+    props: [
+      { id: 'pedra', peso: 4 },
+      { id: 'coluna', peso: 2 },
+    ],
     monstros: [
       {
         id: 'serpe-de-cinzas',
@@ -256,6 +297,13 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Pântano de Cinza',
     nivelMinimo: 42,
     descricao: 'Brejo sombrio onde criaturas anfíbias e espectros rondam.',
+    tile: 'campos-de-aurora',
+    filtroCor: 'rgba(106, 63, 168, 0.35)',
+    props: [
+      { id: 'cogumelo-sombrio', peso: 4 },
+      { id: 'arbusto', peso: 2 },
+      { id: 'pedra', peso: 2 },
+    ],
     monstros: [
       {
         id: 'sapo-nevoa',
@@ -296,6 +344,12 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Cidadela de Vidro',
     nivelMinimo: 56,
     descricao: 'Fortaleza translúcida protegida por guardiões de quartzo.',
+    tile: 'campos-de-aurora',
+    filtroCor: 'rgba(111, 216, 247, 0.28)',
+    props: [
+      { id: 'coluna', peso: 4 },
+      { id: 'pedra', peso: 2 },
+    ],
     monstros: [
       {
         id: 'gargula-quartzo',
@@ -336,6 +390,12 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Forja Vulcânica',
     nivelMinimo: 70,
     descricao: 'Cratera ardente habitada por elementais e feras de magma.',
+    tile: 'campos-de-aurora',
+    filtroCor: 'rgba(232, 80, 91, 0.35)',
+    props: [
+      { id: 'pedra', peso: 5 },
+      { id: 'coluna', peso: 2 },
+    ],
     monstros: [
       {
         id: 'cao-magma',
@@ -376,6 +436,13 @@ export const MAPAS: DefinicaoMapa[] = [
     nome: 'Pico Estelar',
     nivelMinimo: 85,
     descricao: 'Topo mais alto do continente, lar das feras celestes até nível 99.',
+    tile: 'campos-de-aurora',
+    filtroCor: 'rgba(44, 58, 138, 0.42)',
+    props: [
+      { id: 'flor', peso: 2 },
+      { id: 'coluna', peso: 3 },
+      { id: 'pedra', peso: 2 },
+    ],
     monstros: [
       {
         id: 'grifo-aurora',

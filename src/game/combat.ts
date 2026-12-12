@@ -9,6 +9,7 @@ import { registrarCartaObtida } from './cards';
 import { ganharXpBase, ganharXpClasse } from './character';
 import { buscarCartaPorMonstroId } from './data/cards';
 import { buscarHabilidadeClasse } from './data/classes';
+import { COR_ELEMENTO } from './data/skills';
 import {
   MAPAS,
   buscarMapaPorId,
@@ -77,6 +78,7 @@ export interface EventoVisualCombate {
   x: number;
   y: number;
   texto: string;
+  cor?: string;
   ticksRestantes: number;
 }
 
@@ -187,7 +189,8 @@ function emitirEventoVisual(
   tipo: EventoVisualCombate['tipo'],
   x: number,
   y: number,
-  texto: string
+  texto: string,
+  cor?: string
 ): void {
   estado.eventosVisuais.push({
     id: estado.proximoUid++,
@@ -195,6 +198,7 @@ function emitirEventoVisual(
     x,
     y,
     texto,
+    cor,
     ticksRestantes: 5,
   });
   if (estado.eventosVisuais.length > 18) {
@@ -823,7 +827,14 @@ export function processarTickCombate(
         if ((estado.recargaHabilidades[habId] ?? 0) > 0) continue;
 
         const defHab = buscarHabilidadeClasse(personagem.classe, habId);
-        if (!defHab || defHab.tipo !== 'ativa') continue;
+        if (
+          !defHab ||
+          (defHab.tipo !== 'ativa' &&
+            defHab.tipo !== 'area' &&
+            defHab.tipo !== 'cura')
+        ) {
+          continue;
+        }
         if (personagem.sp - defHab.custoSp < reservaMinimaSp) continue;
 
         if (defHab.curaHpBase && personagem.hp >= stats.hpMaximo * 0.85) {
@@ -863,7 +874,8 @@ export function processarTickCombate(
             'skill',
             alvo.x,
             alvo.y - 16,
-            `${danoSkill}`
+            `${danoSkill}`,
+            COR_ELEMENTO[defHab.elemento]
           );
           if (modCartas.rouboHpPercent > 0) {
             const roubo = Math.max(

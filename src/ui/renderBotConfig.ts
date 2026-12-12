@@ -226,7 +226,8 @@ export function renderizarConfiguracaoBot(
       personagem.classe
     ).filter(
       (h) =>
-        h.tipo === 'ativa' && (personagem.habilidadesAprendidas[h.id] ?? 0) > 0
+        (h.tipo === 'ativa' || h.tipo === 'area' || h.tipo === 'cura') &&
+        (personagem.habilidadesAprendidas[h.id] ?? 0) > 0
     );
 
     for (let i = 0; i < 5; i += 1) {

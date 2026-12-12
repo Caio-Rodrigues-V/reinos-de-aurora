@@ -18,6 +18,7 @@ import {
   type OrdenacaoMochila,
 } from '../game/inventory';
 import type { ItemNaMochila, Personagem } from '../game/types';
+import { criarHtmlIconeItem } from './art/icons';
 
 export interface EstadoMochilaUi {
   categoria: 'todos' | CategoriaItem;
@@ -85,7 +86,10 @@ export function renderizarMochila(
       const meta = document.createElement('div');
       meta.className = 'slot-meta';
       meta.innerHTML = `
-        <strong>${ROTULOS_SLOTS[slot]}: <span class="rarity-${item.raridade}">${refinoTxt}${item.nome}</span></strong>
+        <strong style="display:flex;align-items:center;gap:6px">${criarHtmlIconeItem(
+          item.itemId,
+          item.raridade
+        )} ${ROTULOS_SLOTS[slot]}: <span class="rarity-${item.raridade}">${refinoTxt}${item.nome}</span></strong>
         <span>${raridadeTxt} · ${cartasTxt} · ${def?.descricao ?? ''}</span>
       `;
 
@@ -213,7 +217,10 @@ export function renderizarMochila(
       const meta = document.createElement('div');
       meta.className = 'slot-meta';
       meta.innerHTML = `
-        <strong><span class="rarity-${item.raridade}">${refinoTxt}${item.nome}</span>${qtdTxt}</strong>
+        <strong style="display:flex;align-items:center;gap:6px">${criarHtmlIconeItem(
+          item.itemId,
+          item.raridade
+        )} <span class="rarity-${item.raridade}">${refinoTxt}${item.nome}</span>${qtdTxt}</strong>
         <span>${ROTULOS_RARIDADE[item.raridade]} · Peso ${
           item.pesoUnitario * item.quantidade
         }${infoExtras} · Venda: ${

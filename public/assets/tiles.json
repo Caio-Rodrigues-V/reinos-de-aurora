@@ -1,0 +1,15 @@
+{
+  "tamanho": 16,
+  "tiles": {
+    "campos-de-aurora": { "x": 0, "y": 0, "w": 16, "h": 16 },
+    "bosque-nebuloso": { "x": 16, "y": 0, "w": 16, "h": 16 },
+    "ruinas-de-solis": { "x": 32, "y": 0, "w": 16, "h": 16 }
+  },
+  "props": {
+    "flor": { "x": 48, "y": 0, "w": 16, "h": 16 },
+    "pedra": { "x": 64, "y": 0, "w": 16, "h": 16 },
+    "arbusto": { "x": 80, "y": 0, "w": 16, "h": 16 },
+    "coluna": { "x": 96, "y": 0, "w": 16, "h": 16 },
+    "cogumelo-sombrio": { "x": 112, "y": 0, "w": 16, "h": 16 }
+  }
+}

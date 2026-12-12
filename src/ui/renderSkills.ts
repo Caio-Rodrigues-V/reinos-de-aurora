@@ -3,6 +3,7 @@ import {
   CATALOGO_CLASSES,
   obterTodasHabilidadesClasse,
 } from '../game/data/classes';
+import { COR_ELEMENTO } from '../game/data/skills';
 import { calcularEstatisticas } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
 import {
@@ -20,9 +21,11 @@ import {
   iniciarProvaClasse,
   obterOpcoesEvolucaoClasse,
   podeIniciarProvaClasse,
+  requisitosHabilidadeAtendidos,
   type RascunhoHabilidades,
 } from '../game/skills';
-import type { Personagem } from '../game/types';
+import type { ClasseId, Personagem } from '../game/types';
+import { criarHtmlIconeSkill } from './art/skillIcons';
 
 export interface EstadoSkillsUi {
   rascunho: RascunhoHabilidades | null;
@@ -71,51 +74,98 @@ export function renderizarHabilidades(
   const skillsList = document.createElement('div');
   skillsList.className = 'slots-list';
 
-  for (const hab of obterTodasHabilidadesClasse(personagem.classe)) {
-    const nivelReal = personagem.habilidadesAprendidas[hab.id] ?? 0;
-    const nivelRasc = rascunho.niveis[hab.id] ?? 0;
+  // Agrupa em colunas/etapas da árvore (1ª classe -> 2ª classe -> Transcendida)
+  const todasSkills = obterTodasHabilidadesClasse(personagem.classe);
+  const grupos = Array.from(new Set(todasSkills.map((h) => h.classe)));
 
-    const row = document.createElement('div');
-    row.className = 'slot-row';
+  const treeColumns = document.createElement('div');
+  treeColumns.className = 'skill-tree-cols';
 
-    const tipoTag = hab.tipo === 'passiva' ? 'Passiva' : `Ativa · ${hab.custoSp} SP`;
-    const meta = document.createElement('div');
-    meta.className = 'slot-meta';
-    meta.innerHTML = `
-      <strong>${hab.nome} (Nv. ${nivelRasc}/${hab.nivelMaximo})</strong>
-      <span>${tipoTag} · ${hab.descricao}</span>
-    `;
+  for (const grupoClasse of grupos) {
+    const col = document.createElement('div');
+    col.className = 'skill-tree-col';
+    const nomeGrupo =
+      CATALOGO_CLASSES[grupoClasse as ClasseId]?.nome ?? grupoClasse;
+    col.innerHTML = `<div class="skill-col-title">${nomeGrupo}</div>`;
 
-    const btns = document.createElement('div');
-    btns.className = 'slot-buttons';
+    for (const hab of todasSkills.filter((h) => h.classe === grupoClasse)) {
+      const nivelReal = personagem.habilidadesAprendidas[hab.id] ?? 0;
+      const nivelRasc = rascunho.niveis[hab.id] ?? 0;
+      const req = requisitosHabilidadeAtendidos(
+        personagem.classe,
+        rascunho.niveis,
+        hab.id
+      );
 
-    const btnMenos = document.createElement('button');
-    btnMenos.type = 'button';
-    btnMenos.className = 'btn';
-    btnMenos.textContent = '-';
-    btnMenos.disabled = nivelRasc <= nivelReal;
-    btnMenos.addEventListener('click', () => {
-      decrementarRascunhoHabilidade(personagem, rascunho, hab.id);
-      aoAtualizar();
-    });
+      const row = document.createElement('div');
+      row.className = req.atendidos ? 'slot-row' : 'slot-row skill-locked';
+      if (!req.atendidos) {
+        row.style.opacity = '0.55';
+      }
 
-    const btnMais = document.createElement('button');
-    btnMais.type = 'button';
-    btnMais.className = 'btn btn-plus';
-    btnMais.style.width = '30px';
-    btnMais.style.height = '30px';
-    btnMais.textContent = '+';
-    btnMais.disabled =
-      rascunho.pontosRestantes <= 0 || nivelRasc >= hab.nivelMaximo;
-    btnMais.addEventListener('click', () => {
-      incrementarRascunhoHabilidade(personagem, rascunho, hab.id);
-      aoAtualizar();
-    });
+      const recargaSeg = Math.round((hab.recargaTicks / 4) * 10) / 10;
+      const corEl = COR_ELEMENTO[hab.elemento];
+      const reqTexto =
+        hab.requisitos && hab.requisitos.length > 0
+          ? ` · Req: ${hab.requisitos
+              .map((r) => `${r.id} Nv.${r.nivel}`)
+              .join(', ')}`
+          : '';
+      const infoDetalhe = `${hab.tipo.toUpperCase()} · <span style="color:${corEl}">${
+        hab.elemento
+      }</span> · ${hab.custoSp} SP · ${recargaSeg}s${reqTexto}`;
 
-    btns.append(btnMenos, btnMais);
-    row.append(meta, btns);
-    skillsList.appendChild(row);
+      const meta = document.createElement('div');
+      meta.className = 'slot-meta';
+      meta.title = `${hab.nome}\nTipo: ${hab.tipo} | Elemento: ${hab.elemento}\nSP: ${hab.custoSp} | Recarga: ${recargaSeg}s\n${hab.descricao}${
+        req.faltando.length > 0 ? `\nFalta: ${req.faltando.join(', ')}` : ''
+      }`;
+      meta.innerHTML = `
+        <strong style="display:flex;align-items:center;gap:8px">
+          ${criarHtmlIconeSkill(personagem.classe, hab.tipo, hab.elemento)}
+          <span>${hab.nome} (${nivelRasc}/${hab.nivelMaximo})</span>
+        </strong>
+        <span>${infoDetalhe}</span>
+        <span>${hab.descricao}</span>
+      `;
+
+      const btns = document.createElement('div');
+      btns.className = 'slot-buttons';
+
+      const btnMenos = document.createElement('button');
+      btnMenos.type = 'button';
+      btnMenos.className = 'btn';
+      btnMenos.textContent = '-';
+      btnMenos.disabled = nivelRasc <= nivelReal;
+      btnMenos.addEventListener('click', () => {
+        decrementarRascunhoHabilidade(personagem, rascunho, hab.id);
+        aoAtualizar();
+      });
+
+      const btnMais = document.createElement('button');
+      btnMais.type = 'button';
+      btnMais.className = 'btn btn-plus';
+      btnMais.style.width = '30px';
+      btnMais.style.height = '30px';
+      btnMais.textContent = '+';
+      btnMais.disabled =
+        !req.atendidos ||
+        rascunho.pontosRestantes <= 0 ||
+        nivelRasc >= hab.nivelMaximo;
+      btnMais.addEventListener('click', () => {
+        incrementarRascunhoHabilidade(personagem, rascunho, hab.id);
+        aoAtualizar();
+      });
+
+      btns.append(btnMenos, btnMais);
+      row.append(meta, btns);
+      col.appendChild(row);
+    }
+
+    treeColumns.appendChild(col);
   }
+
+  skillsList.appendChild(treeColumns);
   skillsPanel.appendChild(skillsList);
 
   // Prévia do rascunho nas estatísticas

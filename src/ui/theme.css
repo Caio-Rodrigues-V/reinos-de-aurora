@@ -1,0 +1,195 @@
+:root {
+  --fundo: #11162a;
+  --painel: #1a2140;
+  --borda: #2c3760;
+  --texto: #e8ecf8;
+  --texto-fraco: #9aa6c8;
+  --destaque: #5fd3f5;
+  --ouro: #ffd75e;
+  --perigo: #e8505b;
+
+  --classe-aprendiz: #b07a4c;
+  --classe-espadachim: #e8505b;
+  --classe-arcanista: #b57cf0;
+  --classe-batedor: #8fdc5a;
+  --classe-trapaceiro: #9aa3b5;
+  --classe-clerigo: #ffd75e;
+  --classe-mercador: #f59e3d;
+
+  --bg: var(--fundo);
+  --panel: var(--painel);
+  --panel-soft: #151b36;
+  --border: var(--borda);
+  --text: var(--texto);
+  --muted: var(--texto-fraco);
+  --accent: var(--destaque);
+  --xp: var(--ouro);
+  --warn: var(--perigo);
+  --hp: var(--perigo);
+  --sp: #5b78e0;
+  --ok: #8fdc5a;
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: 'Nunito Sans', system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+.topbar h1,
+.name-input {
+  font-family: 'Pixelify Sans', system-ui, sans-serif;
+}
+
+.topbar,
+.panel,
+.vital-card,
+.attr-row,
+.slot-row,
+.map-card,
+.monster-box,
+.tooltip-box,
+.hotbar,
+.combat-log,
+.name-input,
+.map-canvas {
+  border-width: 2px;
+  border-radius: 4px;
+}
+
+.btn {
+  border-width: 2px;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 var(--borda);
+  transform: translateY(0);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+}
+
+.btn:active:not(:disabled) {
+  box-shadow: 0 0 0 var(--borda);
+  transform: translateY(2px);
+}
+
+.bar-track {
+  height: 10px;
+  border: 2px solid var(--borda);
+  border-radius: 4px;
+  background: #0d1122;
+}
+
+.bar-fill {
+  border-radius: 0;
+  background-image: none;
+}
+
+.bar-hp {
+  background-color: var(--perigo);
+}
+.bar-sp {
+  background-color: #5b78e0;
+}
+.bar-xp {
+  background-color: var(--ouro);
+}
+.bar-job {
+  background-color: #8fdc5a;
+}
+
+.rarity-comum {
+  color: #d3d8e2;
+}
+.rarity-incomum {
+  color: #8fdc5a;
+}
+.rarity-raro {
+  color: #6fd8f7;
+}
+.rarity-lendario {
+  color: #ffd75e;
+}
+
+.portrait-box {
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--borda);
+  border-radius: 4px;
+  background: #11162a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.portrait-canvas {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.class-pill {
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.item-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.item-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.map-thumb {
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--borda);
+  border-radius: 4px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.skill-tree-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.skill-tree-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(17, 22, 42, 0.55);
+  border: 2px solid var(--borda);
+  border-radius: 4px;
+  padding: 8px;
+}
+
+.skill-col-title {
+  font-family: 'Pixelify Sans', system-ui, sans-serif;
+  font-size: 0.95rem;
+  color: var(--destaque);
+  border-bottom: 2px solid var(--borda);
+  padding-bottom: 4px;
+}

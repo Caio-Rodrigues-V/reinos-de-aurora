@@ -30,6 +30,25 @@ export function criarRascunhoHabilidades(
   };
 }
 
+export function requisitosHabilidadeAtendidos(
+  classe: ClasseId,
+  niveis: Record<string, number>,
+  habilidadeId: string
+): { atendidos: boolean; faltando: string[] } {
+  const def = buscarHabilidadeClasse(classe, habilidadeId);
+  if (!def?.requisitos || def.requisitos.length === 0) {
+    return { atendidos: true, faltando: [] };
+  }
+  const faltando: string[] = [];
+  for (const req of def.requisitos) {
+    if ((niveis[req.id] ?? 0) < req.nivel) {
+      const reqDef = buscarHabilidadeClasse(classe, req.id);
+      faltando.push(`${reqDef?.nome ?? req.id} Nv. ${req.nivel}`);
+    }
+  }
+  return { atendidos: faltando.length === 0, faltando };
+}
+
 export function incrementarRascunhoHabilidade(
   personagem: Personagem,
   rascunho: RascunhoHabilidades,
@@ -37,6 +56,9 @@ export function incrementarRascunhoHabilidade(
 ): boolean {
   const def = buscarHabilidadeClasse(personagem.classe, habilidadeId);
   if (!def || rascunho.pontosRestantes <= 0) return false;
+  if (!requisitosHabilidadeAtendidos(personagem.classe, rascunho.niveis, habilidadeId).atendidos) {
+    return false;
+  }
   const atual = rascunho.niveis[habilidadeId] ?? 0;
   if (atual >= def.nivelMaximo) return false;
   rascunho.niveis[habilidadeId] = atual + 1;

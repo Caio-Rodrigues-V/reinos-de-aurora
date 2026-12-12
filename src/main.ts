@@ -1,4 +1,5 @@
 import './ui/styles.css';
+import './ui/theme.css';
 import { montarAplicacao } from './ui/renderApp';
 import { carregarSaveLocal } from './ui/storage';
 

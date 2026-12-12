@@ -13,6 +13,7 @@ import {
   venderTodosMateriais,
 } from '../game/inventory';
 import type { ItemNaMochila, Personagem } from '../game/types';
+import { criarHtmlIconeItem } from './art/icons';
 
 export interface EstadoCidadeUi {
   itemRefinoUid: number | null;
@@ -82,7 +83,10 @@ export function renderizarCidade(
     const meta = document.createElement('div');
     meta.className = 'slot-meta';
     meta.innerHTML = `
-      <strong><span class="rarity-${def.raridade}">${def.nome}</span> · ${def.valorCompra} Coroas</strong>
+      <strong style="display:flex;align-items:center;gap:6px">${criarHtmlIconeItem(
+        def.id,
+        def.raridade
+      )} <span class="rarity-${def.raridade}">${def.nome}</span> · ${def.valorCompra} Coroas</strong>
       <span>${def.descricao}</span>
     `;
 

@@ -95,10 +95,17 @@ import {
   tocarSomNivel,
 } from './sound';
 import {
+  desenharMiniaturaMapa,
+  desenharSprite,
+  iniciarAtlas,
+  obterFundoMapaOffscreen,
+  resolverSpriteClasse,
+} from './art/atlas';
+import { corDaClasse } from './art/skillIcons';
+import {
   TEMAS_MAPAS,
   obterCorMonstro,
   obterVisualClasse,
-  tentarCarregarSpritesheet,
 } from './sprites';
 import { apagarSaveLocal, salvarJogoLocal } from './storage';
 import {
@@ -122,6 +129,7 @@ type AbaAtiva =
   | 'vip'
   | 'conta'
   | 'ficha'
+  | 'creditos'
   | 'debug';
 
 export function montarAplicacao(
@@ -165,8 +173,16 @@ export function montarAplicacao(
   const estadoDebugUi: EstadoDebugUi = criarEstadoDebugUi();
 
   let ultimoEventoSomId = 0;
-  tentarCarregarSpritesheet('monsters');
-  tentarCarregarSpritesheet('classes');
+  const flashMonstroAteMs = new Map<number, number>();
+  const hpAnteriorMonstros = new Map<number, number>();
+  const monstrosMorrendo: Array<{
+    uid: number;
+    spriteId: string;
+    x: number;
+    y: number;
+    morreuEmMs: number;
+  }> = [];
+  iniciarAtlas(() => render());
 
   function despacharAcaoServidor(acao: AcaoJogo): void {
     if (!estadoNuvemUi.usuario || !estadoNuvemUi.personagemAtivoId) return;
@@ -230,37 +246,33 @@ export function montarAplicacao(
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const agoraMs = Date.now();
+    const mapaAtual = buscarMapaPorId(estadoCaca.mapaAtualId);
     const tema =
       TEMAS_MAPAS[estadoCaca.mapaAtualId] ?? TEMAS_MAPAS['campos-de-aurora'];
 
     ctx.clearRect(0, 0, MAPA_LARGURA, MAPA_ALTURA);
+    ctx.imageSmoothingEnabled = false;
 
-    // Fundo temático por mapa
-    const grad = ctx.createLinearGradient(0, 0, 0, MAPA_ALTURA);
-    grad.addColorStop(0, tema.fundoPrincipal);
-    grad.addColorStop(1, tema.fundoSecundario);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, MAPA_LARGURA, MAPA_ALTURA);
-
-    // Grade sutil
-    ctx.strokeStyle = tema.grade;
-    ctx.lineWidth = 1;
-    for (let x = 40; x < MAPA_LARGURA; x += 40) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, MAPA_ALTURA);
-      ctx.stroke();
-    }
-    for (let y = 40; y < MAPA_ALTURA; y += 40) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(MAPA_LARGURA, y);
-      ctx.stroke();
+    // Fundo com tiles repetidos + props (canvas offscreen cacheado)
+    const fundoOff = obterFundoMapaOffscreen(
+      mapaAtual,
+      MAPA_LARGURA,
+      MAPA_ALTURA
+    );
+    if (fundoOff) {
+      ctx.drawImage(fundoOff, 0, 0);
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 0, MAPA_ALTURA);
+      grad.addColorStop(0, tema.fundoPrincipal);
+      grad.addColorStop(1, tema.fundoSecundario);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, MAPA_LARGURA, MAPA_ALTURA);
     }
 
     // Raio de coleta
     if (configBot.coleta.coletarDoChao && !estadoCaca.emCidade) {
-      ctx.strokeStyle = 'rgba(77, 208, 225, 0.16)';
+      ctx.strokeStyle = 'rgba(95, 211, 245, 0.22)';
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.arc(
@@ -276,60 +288,88 @@ export function montarAplicacao(
 
     // Loot no chão
     for (const loot of estadoCaca.lootsNoChao) {
-      ctx.fillStyle = '#f5b942';
-      ctx.beginPath();
-      ctx.arc(loot.x, loot.y, 5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = '#ffd75e';
+      ctx.fillRect(Math.round(loot.x) - 4, Math.round(loot.y) - 4, 8, 8);
+      ctx.strokeStyle = '#1a1426';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(Math.round(loot.x) - 4, Math.round(loot.y) - 4, 8, 8);
 
-      ctx.fillStyle = '#fde68a';
-      ctx.font = '10px system-ui, sans-serif';
+      ctx.fillStyle = '#fbf6ea';
+      ctx.font = '10px "Nunito Sans", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(loot.nome, loot.x, loot.y - 8);
     }
 
-    // Monstros vivos (placeholders coloridos por monstro)
+    // Monstros morrendo (fade de 300ms)
+    for (let i = monstrosMorrendo.length - 1; i >= 0; i -= 1) {
+      const dm = monstrosMorrendo[i];
+      const dec = agoraMs - dm.morreuEmMs;
+      if (dec >= 300) {
+        monstrosMorrendo.splice(i, 1);
+        continue;
+      }
+      const alpha = 1 - dec / 300;
+      desenharSprite(ctx, dm.spriteId, dm.x, dm.y, {
+        alpha,
+        agoraMs,
+      });
+    }
+
+    // Monstros vivos (sprites 16x16 com fallback para bolinha colorida)
     for (const m of estadoCaca.monstrosNoMapa) {
       if (!m.vivo) continue;
       const ehAlvo = m.uid === estadoCaca.alvoMonstroUid;
+      const flashBranco = (flashMonstroAteMs.get(m.uid) ?? 0) > agoraMs;
 
       if (m.isElite) {
-        ctx.strokeStyle = '#f5b942';
+        ctx.strokeStyle = '#ffd75e';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(m.x, m.y, 15, 0, Math.PI * 2);
+        ctx.arc(m.x, m.y, 26, 0, Math.PI * 2);
         ctx.stroke();
       }
 
       if (ehAlvo) {
-        ctx.strokeStyle = '#4dd0e1';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#5fd3f5';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(m.x, m.y, 18, 0, Math.PI * 2);
+        ctx.arc(m.x, m.y, 28, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      ctx.fillStyle = obterCorMonstro(m.definicao.id, m.isElite);
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, 10, 0, Math.PI * 2);
-      ctx.fill();
+      const spriteId = m.definicao.sprite ?? m.definicao.id;
+      const desenhou = desenharSprite(ctx, spriteId, m.x, m.y, {
+        flipX: m.x < estadoCaca.jogadorX,
+        flashBranco,
+        agoraMs,
+      });
+
+      if (!desenhou) {
+        ctx.fillStyle = flashBranco
+          ? '#fbf6ea'
+          : obterCorMonstro(m.definicao.id, m.isElite);
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Barra de HP
-      const w = 32;
+      const w = 36;
       const pct = Math.max(0, m.hpAtual / m.hpMaximo);
-      ctx.fillStyle = '#070b14';
-      ctx.fillRect(m.x - w / 2, m.y - 20, w, 4);
-      ctx.fillStyle = m.isElite ? '#f5b942' : '#e55353';
-      ctx.fillRect(m.x - w / 2, m.y - 20, w * pct, 4);
+      ctx.fillStyle = '#11162a';
+      ctx.fillRect(m.x - w / 2 - 1, m.y - 34, w + 2, 6);
+      ctx.fillStyle = m.isElite ? '#ffd75e' : '#e8505b';
+      ctx.fillRect(m.x - w / 2, m.y - 33, w * pct, 4);
 
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '10px system-ui, sans-serif';
+      ctx.fillStyle = '#e8ecf8';
+      ctx.font = 'bold 11px "Nunito Sans", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(m.definicao.nome, m.x, m.y + 21);
+      ctx.fillText(m.definicao.nome, m.x, m.y + 36);
     }
 
     // Animação curta de ataque
     if (estadoCaca.tickAtual - (estadoCaca.ultimoAtaqueTick ?? -10) <= 1) {
-      ctx.strokeStyle = '#fde047';
+      ctx.strokeStyle = '#ffd75e';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(estadoCaca.jogadorX, estadoCaca.jogadorY);
@@ -337,47 +377,73 @@ export function montarAplicacao(
       ctx.stroke();
     }
 
-    // Personagem por classe
-    const visualClasse = obterVisualClasse(personagem.classe);
-    ctx.fillStyle = estadoCaca.emCidade
-      ? '#94a3b8'
-      : estadoCaca.sentado
-        ? '#f5b942'
-        : visualClasse.cor;
-    desenharFormaClasse(
+    // Personagem com sprite da classe
+    const spriteClasseId = resolverSpriteClasse(personagem.classe);
+    const desenhouPlayer = desenharSprite(
       ctx,
+      spriteClasseId,
       estadoCaca.jogadorX,
       estadoCaca.jogadorY,
-      visualClasse.forma
+      {
+        flipX: estadoCaca.ultimoAlvoX < estadoCaca.jogadorX,
+        alpha: estadoCaca.emCidade ? 0.65 : 1,
+        agoraMs,
+      }
     );
 
-    ctx.fillStyle = '#eef2ff';
-    ctx.font = 'bold 11px system-ui, sans-serif';
+    if (!desenhouPlayer) {
+      const visualClasse = obterVisualClasse(personagem.classe);
+      ctx.fillStyle = estadoCaca.emCidade
+        ? '#9aa6c8'
+        : estadoCaca.sentado
+          ? '#ffd75e'
+          : visualClasse.cor;
+      desenharFormaClasse(
+        ctx,
+        estadoCaca.jogadorX,
+        estadoCaca.jogadorY,
+        visualClasse.forma
+      );
+    }
+
+    ctx.fillStyle = '#fbf6ea';
+    ctx.font = 'bold 12px "Pixelify Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
       estadoCaca.sentado ? `${personagem.nome} (Sentado)` : personagem.nome,
       estadoCaca.jogadorX,
-      estadoCaca.jogadorY - 17
+      estadoCaca.jogadorY - 34
     );
 
-    // Números de dano flutuando
+    // Partículas elementais + números de dano flutuando (600ms)
     for (const ev of estadoCaca.eventosVisuais ?? []) {
-      const deslocamentoY = (5 - ev.ticksRestantes) * 5;
-      ctx.globalAlpha = Math.max(0.25, ev.ticksRestantes / 5);
+      const deslocamentoY = (5 - ev.ticksRestantes) * 6;
+      ctx.globalAlpha = Math.max(0.2, ev.ticksRestantes / 5);
+
+      if (ev.tipo === 'skill' && ev.cor) {
+        ctx.fillStyle = ev.cor;
+        for (let p = 0; p < 4; p += 1) {
+          const ang = (p * Math.PI) / 2 + (5 - ev.ticksRestantes) * 0.5;
+          const px = ev.x + Math.cos(ang) * (8 + (5 - ev.ticksRestantes) * 3);
+          const py =
+            ev.y + 10 + Math.sin(ang) * (8 + (5 - ev.ticksRestantes) * 3);
+          ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+        }
+      }
+
       ctx.font =
         ev.tipo === 'critico' || ev.tipo === 'nivel'
-          ? 'bold 14px system-ui, sans-serif'
-          : 'bold 12px system-ui, sans-serif';
+          ? 'bold 18px "Pixelify Sans", system-ui, sans-serif'
+          : 'bold 14px "Pixelify Sans", system-ui, sans-serif';
       ctx.fillStyle =
-        ev.tipo === 'critico'
-          ? '#fde047'
-          : ev.tipo === 'skill'
-            ? '#38bdf8'
-            : ev.tipo === 'cura'
-              ? '#3ddc97'
-              : ev.tipo === 'nivel'
-                ? '#c084fc'
-                : '#ffffff';
+        ev.cor ??
+        (ev.tipo === 'critico'
+          ? '#ffd75e'
+          : ev.tipo === 'cura'
+            ? '#8fdc5a'
+            : ev.tipo === 'nivel'
+              ? '#b57cf0'
+              : '#fbf6ea');
       ctx.textAlign = 'center';
       ctx.fillText(ev.texto, ev.x, ev.y - deslocamentoY);
       ctx.globalAlpha = 1;
@@ -436,6 +502,22 @@ export function montarAplicacao(
     const summary = document.createElement('div');
     summary.className = 'char-summary';
 
+    const portraitBox = document.createElement('div');
+    portraitBox.className = 'portrait-box';
+    const portraitCanvas = document.createElement('canvas');
+    portraitCanvas.width = 64;
+    portraitCanvas.height = 64;
+    portraitCanvas.className = 'portrait-canvas';
+    const pCtx = portraitCanvas.getContext('2d');
+    if (pCtx) {
+      desenharSprite(pCtx, resolverSpriteClasse(personagem.classe), 32, 32, {
+        escala: 4,
+        sombra: false,
+      });
+    }
+    portraitBox.appendChild(portraitCanvas);
+    summary.appendChild(portraitBox);
+
     const nameInput = document.createElement('input');
     nameInput.id = 'input-nome-personagem';
     nameInput.className = 'name-input';
@@ -450,8 +532,9 @@ export function montarAplicacao(
     summary.appendChild(nameInput);
 
     const badgeClasse = document.createElement('span');
-    badgeClasse.className = 'badge';
-    badgeClasse.innerHTML = `Classe: <strong>${classe.nome}</strong>`;
+    badgeClasse.className = 'class-pill';
+    badgeClasse.style.color = corDaClasse(personagem.classe);
+    badgeClasse.textContent = classe.nome;
     summary.appendChild(badgeClasse);
 
     const badgeCoroas = document.createElement('span');
@@ -601,6 +684,16 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabCreditos = document.createElement('button');
+    btnTabCreditos.type = 'button';
+    btnTabCreditos.className =
+      abaAtiva === 'creditos' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabCreditos.textContent = 'Créditos';
+    btnTabCreditos.addEventListener('click', () => {
+      abaAtiva = 'creditos';
+      render();
+    });
+
     navTabs.append(
       btnTabCaca,
       btnTabBot,
@@ -614,7 +707,8 @@ export function montarAplicacao(
       btnTabAnalise,
       btnTabVip,
       btnTabConta,
-      btnTabFicha
+      btnTabFicha,
+      btnTabCreditos
     );
 
     if (debugAtivo) {
@@ -893,6 +987,19 @@ export function montarAplicacao(
           render();
         }
       );
+    } else if (abaAtiva === 'creditos') {
+      const credPanel = document.createElement('section');
+      credPanel.className = 'panel';
+      credPanel.innerHTML = `
+        <div class="panel-header"><h2>Créditos — Reinos de Aurora</h2></div>
+        <div class="tooltip-box">
+          <div class="tooltip-title">Arte, Sprites, Ícones e Tipografia</div>
+          <div>Sprites 16x16 de classes, monstros e tiles: arte original de Reinos de Aurora (paleta de 26 cores, contorno #1a1426).</div>
+          <div>Ícones de itens e habilidades: ícones vetoriais gerados para o projeto com colorização por raridade e elemento.</div>
+          <div>Fontes: Pixelify Sans e Nunito Sans (Google Fonts).</div>
+        </div>
+      `;
+      contentHost.appendChild(credPanel);
     } else if (abaAtiva === 'debug' && debugAtivo) {
       renderizarPainelDebug(
         contentHost,
@@ -1096,6 +1203,12 @@ export function montarAplicacao(
         <span class="risk-badge ${classeRisco}">${risco}</span>
       `;
 
+      const thumb = document.createElement('canvas');
+      thumb.width = 240;
+      thumb.height = 68;
+      thumb.className = 'map-thumb';
+      desenharMiniaturaMapa(thumb, mapa);
+
       const desc = document.createElement('p');
       desc.className = 'map-desc';
       desc.textContent = `${mapa.descricao} Monstros: ${monstrosResumo}.`;
@@ -1115,7 +1228,7 @@ export function montarAplicacao(
         render();
       });
 
-      card.append(head, desc, btnSelect);
+      card.append(head, thumb, desc, btnSelect);
       mapsList.appendChild(card);
     }
 
@@ -1140,6 +1253,29 @@ export function montarAplicacao(
         save.diarioAbates,
         save.isVip
       );
+    }
+
+    // Detecta dano e morte de monstros para flash branco (100ms) e fade (300ms)
+    for (const m of save.estadoCaca.monstrosNoMapa) {
+      const prevHp = hpAnteriorMonstros.get(m.uid);
+      if (prevHp !== undefined && m.hpAtual < prevHp) {
+        if (m.vivo) {
+          flashMonstroAteMs.set(m.uid, agoraMs + 100);
+        } else {
+          monstrosMorrendo.push({
+            uid: m.uid,
+            spriteId: m.definicao.sprite ?? m.definicao.id,
+            x: m.x,
+            y: m.y,
+            morreuEmMs: agoraMs,
+          });
+        }
+      }
+      if (m.vivo) {
+        hpAnteriorMonstros.set(m.uid, m.hpAtual);
+      } else {
+        hpAnteriorMonstros.delete(m.uid);
+      }
     }
 
     for (const ev of save.estadoCaca.eventosVisuais ?? []) {
