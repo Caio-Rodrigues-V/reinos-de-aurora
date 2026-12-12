@@ -7,6 +7,7 @@ import {
   type ModoAtaqueBot,
 } from '../game/bot';
 import { definirBotLigado, type EstadoCaca } from '../game/combat';
+import { CATALOGO_CLASSES } from '../game/data/classes';
 import { MAPAS, buscarMapaPorId } from '../game/data/maps';
 import type { Personagem } from '../game/types';
 
@@ -213,20 +214,39 @@ export function renderizarConfiguracaoBot(
 
     const rotWrap = document.createElement('div');
     rotWrap.className = 'bot-field';
-    rotWrap.innerHTML = `<strong>Rotação de até 5 habilidades</strong><span class="bot-hint">Slots preparados para habilidades de classe (Etapa 6).</span>`;
+    rotWrap.innerHTML = `<strong>Rotação de até 5 habilidades</strong><span class="bot-hint">Escolha habilidades ativas aprendidas para a rotação.</span>`;
     const slotsRot = document.createElement('div');
     slotsRot.className = 'bot-checklist';
+
+    const ativasAprendidas = CATALOGO_CLASSES[personagem.classe].habilidades.filter(
+      (h) =>
+        h.tipo === 'ativa' && (personagem.habilidadesAprendidas[h.id] ?? 0) > 0
+    );
+
     for (let i = 0; i < 5; i += 1) {
-      const inp = document.createElement('input');
-      inp.type = 'text';
-      inp.className = 'name-input';
-      inp.style.width = '100%';
-      inp.placeholder = `Slot ${i + 1}: Nenhuma habilidade definida`;
-      inp.value = ui.rascunho.ataque.rotacaoHabilidades[i] ?? '';
-      inp.addEventListener('input', () => {
-        ui.rascunho.ataque.rotacaoHabilidades[i] = inp.value;
+      const sel = document.createElement('select');
+      sel.className = 'name-input';
+      sel.style.width = '100%';
+
+      const optVazio = document.createElement('option');
+      optVazio.value = '';
+      optVazio.textContent = `Slot ${i + 1}: (Vazio)`;
+      sel.appendChild(optVazio);
+
+      for (const hab of ativasAprendidas) {
+        const opt = document.createElement('option');
+        opt.value = hab.id;
+        opt.textContent = `${hab.nome} (Nv. ${
+          personagem.habilidadesAprendidas[hab.id]
+        } · ${hab.custoSp} SP)`;
+        opt.selected = ui.rascunho.ataque.rotacaoHabilidades[i] === hab.id;
+        sel.appendChild(opt);
+      }
+
+      sel.addEventListener('change', () => {
+        ui.rascunho.ataque.rotacaoHabilidades[i] = sel.value;
       });
-      slotsRot.appendChild(inp);
+      slotsRot.appendChild(sel);
     }
     rotWrap.appendChild(slotsRot);
     content.appendChild(rotWrap);

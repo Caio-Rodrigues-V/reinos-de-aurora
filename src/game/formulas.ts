@@ -1,6 +1,47 @@
 import { DEFINICOES_CLASSES } from './data/attributes';
+import { buscarHabilidadeClasse } from './data/classes';
 import { buscarDefinicaoItem } from './data/items';
 import type { Atributos, EstatisticasDerivadas, Personagem } from './types';
+
+interface BonusPassivosSkills {
+  ataqueFisico: number;
+  ataqueMagico: number;
+  defesaFisica: number;
+  esquiva: number;
+  critico: number;
+  velocidadeAtaque: number;
+  hpMaximo: number;
+}
+
+function somarPassivosHabilidades(personagem: Personagem): BonusPassivosSkills {
+  const soma: BonusPassivosSkills = {
+    ataqueFisico: 0,
+    ataqueMagico: 0,
+    defesaFisica: 0,
+    esquiva: 0,
+    critico: 0,
+    velocidadeAtaque: 0,
+    hpMaximo: 0,
+  };
+
+  for (const [habId, nivel] of Object.entries(
+    personagem.habilidadesAprendidas ?? {}
+  )) {
+    if (nivel <= 0) continue;
+    const def = buscarHabilidadeClasse(personagem.classe, habId);
+    const p = def?.bonusPassivo;
+    if (!p) continue;
+    soma.ataqueFisico += (p.ataqueFisicoPorNivel ?? 0) * nivel;
+    soma.ataqueMagico += (p.ataqueMagicoPorNivel ?? 0) * nivel;
+    soma.defesaFisica += (p.defesaFisicaPorNivel ?? 0) * nivel;
+    soma.esquiva += (p.esquivaPorNivel ?? 0) * nivel;
+    soma.critico += (p.criticoPorNivel ?? 0) * nivel;
+    soma.velocidadeAtaque += (p.velocidadeAtaquePorNivel ?? 0) * nivel;
+    soma.hpMaximo += (p.hpMaximoPorNivel ?? 0) * nivel;
+  }
+
+  return soma;
+}
 
 interface BonusEquipamentos {
   atributos: Atributos;
@@ -79,10 +120,12 @@ function atributosEfetivos(personagem: Personagem): {
 
 export function calcularAtaqueFisico(personagem: Personagem): number {
   const { atributos, ataqueEquip } = atributosEfetivos(personagem);
+  const passivo = somarPassivosHabilidades(personagem).ataqueFisico;
   const { forca, destreza, sorte } = atributos;
   return (
     12 +
     ataqueEquip +
+    passivo +
     personagem.nivelBase * 2 +
     forca * 3 +
     Math.floor((forca * forca) / 45) +
@@ -93,10 +136,12 @@ export function calcularAtaqueFisico(personagem: Personagem): number {
 
 export function calcularAtaqueMagico(personagem: Personagem): number {
   const { atributos, ataqueEquip } = atributosEfetivos(personagem);
+  const passivo = somarPassivosHabilidades(personagem).ataqueMagico;
   const { inteligencia, destreza, sorte } = atributos;
   return (
     10 +
     Math.floor(ataqueEquip * 0.6) +
+    passivo +
     personagem.nivelBase * 2 +
     inteligencia * 3 +
     Math.floor((inteligencia * inteligencia) / 42) +
@@ -117,8 +162,10 @@ export function calcularPrecisao(personagem: Personagem): number {
 
 export function calcularEsquiva(personagem: Personagem): number {
   const { agilidade, sorte } = atributosEfetivos(personagem).atributos;
+  const passivo = somarPassivosHabilidades(personagem).esquiva;
   return (
     18 +
+    passivo +
     Math.floor(personagem.nivelBase * 1.3) +
     agilidade * 2 +
     Math.floor(sorte * 0.4)
@@ -127,16 +174,19 @@ export function calcularEsquiva(personagem: Personagem): number {
 
 export function calcularCritico(personagem: Personagem): number {
   const { sorte, destreza } = atributosEfetivos(personagem).atributos;
-  const bruto = 2 + sorte * 0.45 + destreza * 0.08;
+  const passivo = somarPassivosHabilidades(personagem).critico;
+  const bruto = 2 + passivo + sorte * 0.45 + destreza * 0.08;
   return Math.min(85, Math.round(bruto * 10) / 10);
 }
 
 export function calcularDefesaFisica(personagem: Personagem): number {
   const { atributos, defesaEquip } = atributosEfetivos(personagem);
+  const passivo = somarPassivosHabilidades(personagem).defesaFisica;
   const { vitalidade, forca } = atributos;
   return (
     4 +
     defesaEquip +
+    passivo +
     Math.floor(personagem.nivelBase * 0.6) +
     Math.floor(vitalidade * 1.35) +
     Math.floor(forca * 0.25)
@@ -157,16 +207,23 @@ export function calcularDefesaMagica(personagem: Personagem): number {
 
 export function calcularVelocidadeAtaque(personagem: Personagem): number {
   const { agilidade, destreza } = atributosEfetivos(personagem).atributos;
+  const passivo = somarPassivosHabilidades(personagem).velocidadeAtaque;
   const velocidade =
-    1.0 + agilidade * 0.022 + destreza * 0.01 + personagem.nivelBase * 0.003;
+    1.0 +
+    passivo +
+    agilidade * 0.022 +
+    destreza * 0.01 +
+    personagem.nivelBase * 0.003;
   return Math.min(4.5, Math.round(velocidade * 100) / 100);
 }
 
 export function calcularHpMaximo(personagem: Personagem): number {
   const { vitalidade } = atributosEfetivos(personagem).atributos;
+  const passivo = somarPassivosHabilidades(personagem).hpMaximo;
   const classe = DEFINICOES_CLASSES[personagem.classe];
   const base =
     65 +
+    passivo +
     personagem.nivelBase * 18 +
     Math.floor(Math.pow(personagem.nivelBase, 1.35) * 1.8) +
     vitalidade * 14;

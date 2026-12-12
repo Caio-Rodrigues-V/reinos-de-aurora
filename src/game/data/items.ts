@@ -1,4 +1,5 @@
 import type { Atributos } from '../types';
+import type { TipoArma } from './classes';
 
 export type RaridadeItem = 'comum' | 'incomum' | 'raro' | 'lendario';
 export type CategoriaItem = 'consumivel' | 'equipamento' | 'material';
@@ -33,6 +34,7 @@ export interface DefinicaoItem {
   curaHp?: number;
   curaSp?: number;
   slotEquipamento?: TipoSlotCatalogo;
+  tipoArma?: TipoArma;
   ataqueBonus?: number;
   defesaBonus?: number;
   bonusAtributos?: Partial<Atributos>;
@@ -284,6 +286,7 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
     valorVenda: 45,
     descricao: 'Lâmina simples equilibrada para iniciantes.',
     slotEquipamento: 'arma',
+    tipoArma: 'espada',
     ataqueBonus: 12,
     bonusAtributos: { forca: 1 },
     slotsCarta: 1,
@@ -397,6 +400,7 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
     valorVenda: 95,
     descricao: 'Adaga serrilhada de ataque rápido.',
     slotEquipamento: 'arma',
+    tipoArma: 'adaga',
     ataqueBonus: 20,
     bonusAtributos: { agilidade: 2, destreza: 1 },
     slotsCarta: 2,
@@ -452,6 +456,7 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
     valorVenda: 420,
     descricao: 'Espada solar das ruínas antigas.',
     slotEquipamento: 'arma',
+    tipoArma: 'espada',
     ataqueBonus: 42,
     bonusAtributos: { forca: 4, destreza: 2 },
     slotsCarta: 3,
@@ -480,6 +485,7 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
     valorVenda: 850,
     descricao: 'Arma lendária forjada no abismo.',
     slotEquipamento: 'arma',
+    tipoArma: 'espada',
     ataqueBonus: 75,
     bonusAtributos: { forca: 6, agilidade: 3, sorte: 3 },
     slotsCarta: 4,

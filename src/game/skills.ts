@@ -1,0 +1,209 @@
+import type { ConfiguracaoBot } from './bot';
+import { xpNecessariaClasse } from './data/attributes';
+import {
+  CATALOGO_CLASSES,
+  buscarHabilidadeClasse,
+} from './data/classes';
+import { buscarDefinicaoItem } from './data/items';
+import { calcularHpMaximo, calcularSpMaximo } from './formulas';
+import {
+  consumirItemPorId,
+  contarItemPorId,
+  desequiparSlot,
+} from './inventory';
+import type { ClasseId, Personagem } from './types';
+
+export interface RascunhoHabilidades {
+  niveis: Record<string, number>;
+  pontosRestantes: number;
+}
+
+export function criarRascunhoHabilidades(
+  personagem: Personagem
+): RascunhoHabilidades {
+  return {
+    niveis: { ...personagem.habilidadesAprendidas },
+    pontosRestantes: personagem.pontosHabilidadeLivres,
+  };
+}
+
+export function incrementarRascunhoHabilidade(
+  personagem: Personagem,
+  rascunho: RascunhoHabilidades,
+  habilidadeId: string
+): boolean {
+  const def = buscarHabilidadeClasse(personagem.classe, habilidadeId);
+  if (!def || rascunho.pontosRestantes <= 0) return false;
+  const atual = rascunho.niveis[habilidadeId] ?? 0;
+  if (atual >= def.nivelMaximo) return false;
+  rascunho.niveis[habilidadeId] = atual + 1;
+  rascunho.pontosRestantes -= 1;
+  return true;
+}
+
+export function decrementarRascunhoHabilidade(
+  personagem: Personagem,
+  rascunho: RascunhoHabilidades,
+  habilidadeId: string
+): boolean {
+  const minPermitido = personagem.habilidadesAprendidas[habilidadeId] ?? 0;
+  const atual = rascunho.niveis[habilidadeId] ?? 0;
+  if (atual <= minPermitido) return false;
+  rascunho.niveis[habilidadeId] = atual - 1;
+  rascunho.pontosRestantes += 1;
+  return true;
+}
+
+export function aplicarRascunhoHabilidades(
+  personagem: Personagem,
+  rascunho: RascunhoHabilidades
+): { sucesso: boolean; mensagem: string } {
+  personagem.habilidadesAprendidas = { ...rascunho.niveis };
+  personagem.pontosHabilidadeLivres = rascunho.pontosRestantes;
+  personagem.hp = Math.min(personagem.hp, calcularHpMaximo(personagem));
+  personagem.sp = Math.min(personagem.sp, calcularSpMaximo(personagem));
+  return { sucesso: true, mensagem: 'Habilidades aplicadas com sucesso.' };
+}
+
+export function podeIniciarProvaClasse(personagem: Personagem): {
+  pode: boolean;
+  motivo: string;
+} {
+  if (personagem.classe !== 'aprendiz') {
+    return { pode: false, motivo: 'Você já escolheu sua 1ª classe.' };
+  }
+  if (personagem.nivelClasse < 10) {
+    return {
+      pode: false,
+      motivo: `Precisa alcançar Nível de Classe 10 (atual: ${personagem.nivelClasse}).`,
+    };
+  }
+  if (personagem.pontosHabilidadeLivres > 0) {
+    return {
+      pode: false,
+      motivo: `Gaste todos os pontos de habilidade antes da prova (${personagem.pontosHabilidadeLivres} sobrando).`,
+    };
+  }
+  return { pode: true, motivo: 'Pronto para iniciar a prova de classe!' };
+}
+
+export function iniciarProvaClasse(
+  personagem: Personagem,
+  classeAlvoId: ClasseId
+): { sucesso: boolean; mensagem: string } {
+  const checagem = podeIniciarProvaClasse(personagem);
+  if (!checagem.pode) {
+    return { sucesso: false, mensagem: checagem.motivo };
+  }
+  const def = CATALOGO_CLASSES[classeAlvoId];
+  if (!def || !def.prova || classeAlvoId === 'aprendiz') {
+    return { sucesso: false, mensagem: 'Classe inválida para prova.' };
+  }
+
+  personagem.provaClasseAtiva = {
+    classeAlvoId,
+    abatesAtual: 0,
+  };
+  return {
+    sucesso: true,
+    mensagem: `Prova iniciada para ${def.nome}: derrote ${def.prova.quantidadeAbates}x ${def.prova.monstroNome} e entregue ${def.prova.quantidadeItem}x ${def.prova.itemNome}.`,
+  };
+}
+
+export function registrarAbateProvaClasse(
+  personagem: Personagem,
+  monstroId: string
+): void {
+  const prova = personagem.provaClasseAtiva;
+  if (!prova) return;
+  const def = CATALOGO_CLASSES[prova.classeAlvoId]?.prova;
+  if (!def || def.monstroId !== monstroId) return;
+  if (prova.abatesAtual < def.quantidadeAbates) {
+    prova.abatesAtual += 1;
+  }
+}
+
+export function concluirProvaClasse(
+  personagem: Personagem
+): { sucesso: boolean; mensagem: string } {
+  const prova = personagem.provaClasseAtiva;
+  if (!prova) {
+    return { sucesso: false, mensagem: 'Nenhuma prova ativa.' };
+  }
+
+  const classeDef = CATALOGO_CLASSES[prova.classeAlvoId];
+  if (!classeDef?.prova) {
+    return { sucesso: false, mensagem: 'Prova inválida.' };
+  }
+
+  if (prova.abatesAtual < classeDef.prova.quantidadeAbates) {
+    return {
+      sucesso: false,
+      mensagem: `Faltam abates: ${prova.abatesAtual}/${classeDef.prova.quantidadeAbates} ${classeDef.prova.monstroNome}.`,
+    };
+  }
+
+  const qtdItem = contarItemPorId(personagem, classeDef.prova.itemId);
+  if (qtdItem < classeDef.prova.quantidadeItem) {
+    return {
+      sucesso: false,
+      mensagem: `Faltam itens: ${qtdItem}/${classeDef.prova.quantidadeItem} ${classeDef.prova.itemNome}.`,
+    };
+  }
+
+  consumirItemPorId(
+    personagem,
+    classeDef.prova.itemId,
+    classeDef.prova.quantidadeItem
+  );
+
+  personagem.classe = classeDef.id;
+  personagem.nivelClasse = 1;
+  personagem.xpClasse = 0;
+  personagem.xpClasseProximo = xpNecessariaClasse(1);
+  personagem.pontosHabilidadeLivres = 0;
+  personagem.habilidadesAprendidas = {};
+  personagem.provaClasseAtiva = null;
+
+  // Desequipa arma se não for permitida na nova classe
+  const arma = personagem.equipamentos.arma;
+  if (arma) {
+    const defArma = buscarDefinicaoItem(arma.itemId);
+    const tipo = defArma?.tipoArma;
+    if (tipo && !classeDef.armasPermitidas.includes(tipo)) {
+      desequiparSlot(personagem, 'arma');
+    }
+  }
+
+  personagem.hp = calcularHpMaximo(personagem);
+  personagem.sp = calcularSpMaximo(personagem);
+
+  return {
+    sucesso: true,
+    mensagem: `Parabéns! Você se tornou ${classeDef.nome} (Classe Nv. 1)!`,
+  };
+}
+
+export function aplicarPerfilSugeridoClasse(
+  personagem: Personagem,
+  configBot: ConfiguracaoBot
+): { sucesso: boolean; mensagem: string } {
+  const sugestao = CATALOGO_CLASSES[personagem.classe].perfilBotSugerido;
+  if (!sugestao) {
+    return {
+      sucesso: false,
+      mensagem: 'Aprendiz não possui perfil avançado sugerido.',
+    };
+  }
+
+  configBot.ataque.modo = sugestao.modo;
+  configBot.ataque.rotacaoHabilidades = [...sugestao.rotacaoHabilidades];
+  configBot.ataque.reservaSpBuffs = sugestao.reservaSpBuffs;
+  configBot.sobrevivencia.pocaoHpPercent = sugestao.pocaoHpPercent;
+  configBot.sobrevivencia.pocaoSpPercent = sugestao.pocaoSpPercent;
+
+  return {
+    sucesso: true,
+    mensagem: `Perfil sugerido de ${CATALOGO_CLASSES[personagem.classe].nome} aplicado ao bot.`,
+  };
+}

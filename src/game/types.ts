@@ -12,7 +12,19 @@ export type AtributoId =
   | 'destreza'
   | 'sorte';
 
-export type ClasseId = 'aprendiz';
+export type ClasseId =
+  | 'aprendiz'
+  | 'espadachim'
+  | 'arcanista'
+  | 'batedor'
+  | 'trapaceiro'
+  | 'clerigo'
+  | 'mercador';
+
+export interface ProvaClasseAtiva {
+  classeAlvoId: ClasseId;
+  abatesAtual: number;
+}
 
 export type Atributos = Record<AtributoId, number>;
 
@@ -68,6 +80,8 @@ export interface Personagem {
   atributos: Atributos;
   pontosAtributoLivres: number;
   pontosHabilidadeLivres: number;
+  habilidadesAprendidas: Record<string, number>;
+  provaClasseAtiva: ProvaClasseAtiva | null;
   slotsDistribuicao: [SlotDistribuicao, SlotDistribuicao, SlotDistribuicao];
   mochila: ItemNaMochila[];
   equipamentos: EquipamentosPersonagem;

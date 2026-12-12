@@ -54,6 +54,8 @@ export function criarPersonagem(nome = 'Viajante'): Personagem {
     atributos: { ...ATRIBUTOS_INICIAIS },
     pontosAtributoLivres: PONTOS_INICIAIS_ATRIBUTO,
     pontosHabilidadeLivres: 0,
+    habilidadesAprendidas: {},
+    provaClasseAtiva: null,
     slotsDistribuicao: [
       { id: 1, atributos: null, salvoEm: null },
       { id: 2, atributos: null, salvoEm: null },

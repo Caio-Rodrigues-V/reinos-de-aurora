@@ -1,5 +1,6 @@
 import type { ConfiguracaoBot } from './bot';
 import { ganharXpBase, ganharXpClasse } from './character';
+import { buscarHabilidadeClasse } from './data/classes';
 import {
   MAPAS,
   buscarMapaPorId,
@@ -17,6 +18,7 @@ import {
   venderTodosMateriais,
 } from './inventory';
 import { proximoRng, rngInteiro } from './rng';
+import { registrarAbateProvaClasse } from './skills';
 import type { Personagem } from './types';
 
 export type SeloRisco = 'Seguro' | 'Cuidado' | 'Arriscado';
@@ -79,6 +81,7 @@ export interface EstadoCaca {
   pesoMaximo: number;
   acumuladorAtaqueJogador: number;
   tickAtual: number;
+  recargaHabilidades: Record<string, number>;
   acaoAtualBot: string;
   contadoresSessao: ContadoresSessaoBot;
   logCombate: string[];
@@ -123,6 +126,7 @@ export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
     pesoMaximo: 200,
     acumuladorAtaqueJogador: 0,
     tickAtual: 0,
+    recargaHabilidades: {},
     acaoAtualBot: 'Descansando na cidade',
     contadoresSessao: {
       abates: 0,
@@ -520,6 +524,11 @@ export function processarTickCombate(
   configBot: ConfiguracaoBot
 ): void {
   estado.tickAtual += 1;
+  for (const habId of Object.keys(estado.recargaHabilidades)) {
+    if (estado.recargaHabilidades[habId] > 0) {
+      estado.recargaHabilidades[habId] -= 1;
+    }
+  }
   estado.pocoesHp = contarPocoesHp(personagem);
   estado.pocoesSp = contarPocoesSp(personagem);
   estado.pesoAtual = calcularPesoAtual(personagem);
@@ -712,6 +721,61 @@ export function processarTickCombate(
   while (estado.acumuladorAtaqueJogador >= 1 && alvo.hpAtual > 0) {
     estado.acumuladorAtaqueJogador -= 1;
 
+    let usouHabilidade = false;
+    if (configBot.ataque.modo !== 'so_basico') {
+      const reservaMinimaSp = Math.floor(
+        (stats.spMaximo * configBot.ataque.reservaSpBuffs) / 100
+      );
+
+      for (const habId of configBot.ataque.rotacaoHabilidades) {
+        if (!habId) continue;
+        const nivel = personagem.habilidadesAprendidas?.[habId] ?? 0;
+        if (nivel <= 0) continue;
+        if ((estado.recargaHabilidades[habId] ?? 0) > 0) continue;
+
+        const defHab = buscarHabilidadeClasse(personagem.classe, habId);
+        if (!defHab || defHab.tipo !== 'ativa') continue;
+        if (personagem.sp - defHab.custoSp < reservaMinimaSp) continue;
+
+        if (defHab.curaHpBase && personagem.hp >= stats.hpMaximo * 0.85) {
+          continue;
+        }
+
+        personagem.sp -= defHab.custoSp;
+        estado.recargaHabilidades[habId] = defHab.recargaTicks;
+        usouHabilidade = true;
+
+        if (defHab.curaHpBase) {
+          const cura = defHab.curaHpBase + (nivel - 1) * 20;
+          personagem.hp = Math.min(stats.hpMaximo, personagem.hp + cura);
+          registrarLog(estado, `${defHab.nome} recuperou ${cura} HP.`);
+        } else {
+          const baseAtk = defHab.usaAtaqueMagico
+            ? stats.ataqueMagico
+            : stats.ataqueFisico;
+          const mult = defHab.multiplicadorDano + (nivel - 1) * 0.12;
+          const danoSkill = Math.max(
+            1,
+            Math.floor(baseAtk * mult - alvo.definicao.defesa * 0.5)
+          );
+          alvo.hpAtual = Math.max(0, alvo.hpAtual - danoSkill);
+          registrarLog(
+            estado,
+            `${defHab.nome} causou ${danoSkill} em ${alvo.definicao.nome}!`
+          );
+        }
+        break;
+      }
+    }
+
+    if (usouHabilidade) {
+      continue;
+    }
+
+    if (configBot.ataque.modo === 'so_habilidades') {
+      continue;
+    }
+
     const rAcerto = proximoRng(estado.seed);
     estado.seed = rAcerto.proximaSeed;
     const chanceAcerto = Math.max(
@@ -754,6 +818,7 @@ export function processarTickCombate(
     personagem.coroas += coroasGanhas;
     estado.totalAbates += 1;
     estado.contadoresSessao.abates += 1;
+    registrarAbateProvaClasse(personagem, alvo.definicao.id);
 
     if (!alvo.isElite) {
       estado.monstrosComunsMortos += 1;

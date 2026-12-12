@@ -36,8 +36,13 @@ import {
   renderizarMochila,
   type EstadoMochilaUi,
 } from './renderInventory';
+import {
+  criarEstadoSkillsUi,
+  renderizarHabilidades,
+  type EstadoSkillsUi,
+} from './renderSkills';
 
-type AbaAtiva = 'caca' | 'bot' | 'mochila' | 'cidade' | 'ficha';
+type AbaAtiva = 'caca' | 'bot' | 'mochila' | 'cidade' | 'skills' | 'ficha';
 
 export function montarAplicacao(
   container: HTMLElement,
@@ -57,6 +62,7 @@ export function montarAplicacao(
   );
   const estadoMochilaUi: EstadoMochilaUi = criarEstadoMochilaUi();
   const estadoCidadeUi: EstadoCidadeUi = criarEstadoCidadeUi();
+  const estadoSkillsUi: EstadoSkillsUi = criarEstadoSkillsUi();
 
   function desenharMapa2D(canvas: HTMLCanvasElement): void {
     const ctx = canvas.getContext('2d');
@@ -286,6 +292,16 @@ export function montarAplicacao(
       render();
     });
 
+    const btnTabSkills = document.createElement('button');
+    btnTabSkills.type = 'button';
+    btnTabSkills.className =
+      abaAtiva === 'skills' ? 'btn btn-tab active' : 'btn btn-tab';
+    btnTabSkills.textContent = `Habilidades (${personagem.pontosHabilidadeLivres})`;
+    btnTabSkills.addEventListener('click', () => {
+      abaAtiva = 'skills';
+      render();
+    });
+
     const btnTabFicha = document.createElement('button');
     btnTabFicha.type = 'button';
     btnTabFicha.className = abaAtiva === 'ficha' ? 'btn btn-tab active' : 'btn btn-tab';
@@ -295,7 +311,14 @@ export function montarAplicacao(
       render();
     });
 
-    navTabs.append(btnTabCaca, btnTabBot, btnTabMochila, btnTabCidade, btnTabFicha);
+    navTabs.append(
+      btnTabCaca,
+      btnTabBot,
+      btnTabMochila,
+      btnTabCidade,
+      btnTabSkills,
+      btnTabFicha
+    );
     summary.appendChild(navTabs);
 
     topbar.appendChild(summary);
@@ -335,6 +358,14 @@ export function montarAplicacao(
         personagem,
         estadoCaca,
         estadoCidadeUi,
+        render
+      );
+    } else if (abaAtiva === 'skills') {
+      renderizarHabilidades(
+        contentHost,
+        personagem,
+        configBot,
+        estadoSkillsUi,
         render
       );
     } else if (abaAtiva === 'bot') {

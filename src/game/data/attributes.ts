@@ -1,4 +1,5 @@
 import type { AtributoId, Atributos, ClasseId } from '../types';
+import { CATALOGO_CLASSES } from './classes';
 
 export interface DefinicaoAtributo {
   id: AtributoId;
@@ -75,13 +76,13 @@ export interface DefinicaoClasse {
 }
 
 export const DEFINICOES_CLASSES: Record<ClasseId, DefinicaoClasse> = {
-  aprendiz: {
-    id: 'aprendiz',
-    nome: 'Aprendiz',
-    nivelClasseMaximo: 10,
-    multiplicadorHp: 1.0,
-    multiplicadorSp: 1.0,
-  },
+  aprendiz: CATALOGO_CLASSES.aprendiz,
+  espadachim: CATALOGO_CLASSES.espadachim,
+  arcanista: CATALOGO_CLASSES.arcanista,
+  batedor: CATALOGO_CLASSES.batedor,
+  trapaceiro: CATALOGO_CLASSES.trapaceiro,
+  clerigo: CATALOGO_CLASSES.clerigo,
+  mercador: CATALOGO_CLASSES.mercador,
 };
 
 export function xpNecessariaBase(nivelBase: number): number {

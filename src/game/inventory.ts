@@ -1,3 +1,4 @@
+import { CATALOGO_CLASSES } from './data/classes';
 import {
   ORDEM_RARIDADE,
   buscarDefinicaoItem,
@@ -180,6 +181,16 @@ export function equiparItem(
   const def = buscarDefinicaoItem(item.itemId);
   if (!def || def.categoria !== 'equipamento' || !def.slotEquipamento) {
     return { sucesso: false, mensagem: 'Este item não pode ser equipado.' };
+  }
+
+  if (def.slotEquipamento === 'arma' && def.tipoArma) {
+    const classeDef = CATALOGO_CLASSES[personagem.classe];
+    if (!classeDef.armasPermitidas.includes(def.tipoArma)) {
+      return {
+        sucesso: false,
+        mensagem: `${classeDef.nome} não pode equipar armas do tipo ${def.tipoArma}.`,
+      };
+    }
   }
 
   let slotAlvo: SlotEquipamento;
