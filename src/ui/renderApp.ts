@@ -141,6 +141,11 @@ import {
   type EstadoMercadoRankingUi,
 } from './renderMarketRanking';
 import {
+  criarTrocaDireta,
+  type EstadoTrocaDireta,
+} from '../game/trade';
+import { renderizarJanelaTroca } from './renderTrade';
+import {
   carregarConfiguracoesLocais,
   type ConfiguracoesJogador,
 } from '../game/settings';
@@ -206,6 +211,7 @@ type JanelaAtiva =
   | 'mapas'
   | 'mercado'
   | 'social'
+  | 'troca'
   | 'configuracoes'
   | 'mais';
 
@@ -228,6 +234,7 @@ const TITULOS_JANELAS: Record<JanelaAtiva, string> = {
   mapas: 'Mapas de Caça',
   mercado: 'Mercado & Ranking',
   social: 'Grupo, Clã & Chat',
+  troca: 'Troca Direta',
   configuracoes: 'Configurações',
   mais: 'Mais Opções',
 };
@@ -264,6 +271,9 @@ export function montarAplicacao(
   let configJogador: ConfiguracoesJogador = carregarConfiguracoesLocais();
   const estadoConfigUi = criarEstadoConfigUi();
   let grupoAtivo: GrupoAtivo | null = null;
+  let trocaAtiva: EstadoTrocaDireta | null = null;
+  let trocaMsg = '';
+  let trocaErro = false;
   let ultimoFrameDesenhoMs = 0;
 
   function convidarParaGrupo(nick: string): void {
@@ -864,6 +874,17 @@ export function montarAplicacao(
     } else if (janelaAtiva === 'social') {
       renderizarSocial(body, save, estadoSocialUi, render, {
         aoConvidarGrupo: convidarParaGrupo,
+        aoIniciarTroca: (nickAlvo) => {
+          trocaAtiva = criarTrocaDireta(
+            personagem.nome,
+            nickAlvo,
+            estadoCaca.mapaAtualId
+          );
+          trocaMsg = '';
+          trocaErro = false;
+          janelaAtiva = 'troca';
+          render();
+        },
         grupoAtivo,
         aoSairGrupo: () => {
           grupoAtivo = null;
@@ -871,6 +892,29 @@ export function montarAplicacao(
           render();
         },
       });
+    } else if (janelaAtiva === 'troca' && trocaAtiva) {
+      renderizarJanelaTroca(
+        body,
+        personagem,
+        trocaAtiva,
+        trocaMsg,
+        trocaErro,
+        (msg, err) => {
+          if (msg !== undefined) trocaMsg = msg;
+          if (err !== undefined) trocaErro = err;
+          render();
+        },
+        () => {
+          trocaMsg = 'Confirmado! Aguardando confirmação do servidor/outro jogador.';
+          trocaErro = false;
+          render();
+        },
+        () => {
+          trocaAtiva = null;
+          janelaAtiva = null;
+          render();
+        }
+      );
     } else if (janelaAtiva === 'configuracoes') {
       renderizarConfiguracoes(
         body,

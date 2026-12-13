@@ -142,6 +142,7 @@ export function renderizarSocial(
   callbacks?: {
     aoVerPerfil?: (nick: string) => void;
     aoConvidarGrupo?: (nick: string) => void;
+    aoIniciarTroca?: (nick: string) => void;
     grupoAtivo?: GrupoAtivo | null;
     aoSairGrupo?: () => void;
   }
@@ -296,6 +297,13 @@ export function renderizarSocial(
           fn: () => {
             ui.nickMenuAberto = null;
             callbacks?.aoConvidarGrupo?.(alvo);
+          },
+        },
+        {
+          label: 'Trocar',
+          fn: () => {
+            ui.nickMenuAberto = null;
+            callbacks?.aoIniciarTroca?.(alvo);
           },
         },
         {

@@ -7,6 +7,12 @@ import { criarPersonagem } from '../character';
 import { parsearComandoChat, validarMensagemChat, validarNick } from '../chatFilter';
 import { bonusXpGrupoPercent, podeCurarAliado } from '../party';
 import {
+  adicionarItemTroca,
+  confirmarTrocaLado,
+  criarTrocaDireta,
+  executarTrocaDireta,
+} from '../trade';
+import {
   criarEstadoCaca,
   moverJogadorParaCelula,
   processarTickCombate,
@@ -325,5 +331,53 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(podeCurarAliado('clerigo')).toBe(true);
     expect(podeCurarAliado('sacerdote')).toBe(true);
     expect(podeCurarAliado('espadachim')).toBe(false);
+  });
+
+  it('C8: troca direta bloqueia item travado, destrava ao editar e troca em 2 etapas', () => {
+    const saveA = criarSavePadrao();
+    const saveB = criarSavePadrao();
+    saveA.personagem.nome = 'Alice';
+    saveB.personagem.nome = 'Bruno';
+    saveA.personagem.coroas = 500;
+    saveB.personagem.coroas = 200;
+    saveA.personagem.mochila.push({
+      uid: 9001,
+      itemId: 'pocao-hp-menor',
+      nome: 'Poção Menor',
+      categoria: 'consumivel',
+      raridade: 'comum',
+      quantidade: 1,
+      pesoUnitario: 1,
+      nivelRefino: 0,
+      slotsCarta: 0,
+      cartasEncaixadas: [],
+      travado: true,
+    });
+    saveA.personagem.mochila.push({
+      uid: 9002,
+      itemId: 'gota-gelada',
+      nome: 'Gota Gelada',
+      categoria: 'material',
+      raridade: 'comum',
+      quantidade: 1,
+      pesoUnitario: 1,
+      nivelRefino: 0,
+      slotsCarta: 0,
+      cartasEncaixadas: [],
+    });
+
+    const itemTravado = saveA.personagem.mochila.find((i) => i.uid === 9001)!;
+    const itemLivre = saveA.personagem.mochila.find((i) => i.uid === 9002)!;
+    const troca = criarTrocaDireta('Alice', 'Bruno', 'campos-de-aurora');
+    expect(adicionarItemTroca(troca, 'A', itemTravado).sucesso).toBe(false);
+    expect(adicionarItemTroca(troca, 'A', itemLivre).sucesso).toBe(true);
+
+    troca.ladoA.travado = true;
+    troca.ladoB.travado = true;
+    expect(confirmarTrocaLado(troca, 'A').sucesso).toBe(true);
+    expect(confirmarTrocaLado(troca, 'B').sucesso).toBe(true);
+    const res = executarTrocaDireta(saveA, saveB, troca);
+    expect(res.sucesso).toBe(true);
+    expect(saveB.personagem.mochila.some((i) => i.uid === 9002)).toBe(true);
   });
 });

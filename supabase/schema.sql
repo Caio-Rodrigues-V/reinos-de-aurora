@@ -132,6 +132,21 @@ create policy "reports_insert_own"
   on public.reports for insert
   with check (auth.uid() = reporter_user_id);
 
+-- C8: Log de trocas diretas entre jogadores
+create table if not exists public.trade_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_a uuid references auth.users(id) on delete set null,
+  user_b uuid references auth.users(id) on delete set null,
+  payload jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.trade_logs enable row level security;
+
+create policy "trade_logs_participants"
+  on public.trade_logs for select
+  using (auth.uid() = user_a or auth.uid() = user_b);
+
 -- Usuário só exclui os próprios personagens
 create policy "characters_delete_own"
   on public.characters
