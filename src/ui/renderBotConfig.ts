@@ -205,6 +205,19 @@ export function renderizarConfiguracaoBot(
     labelChefe.append(cbChefe, txtChefe);
     list.appendChild(labelChefe);
 
+    const labelRaide = document.createElement('label');
+    labelRaide.className = 'bot-check-row';
+    const cbRaide = document.createElement('input');
+    cbRaide.type = 'checkbox';
+    cbRaide.checked = ui.rascunho.modoRaide !== false;
+    cbRaide.addEventListener('change', () => {
+      ui.rascunho.modoRaide = cbRaide.checked;
+    });
+    const txtRaide = document.createElement('span');
+    txtRaide.textContent = 'Modo raide (sai de áreas vermelhas e foca adds)';
+    labelRaide.append(cbRaide, txtRaide);
+    list.appendChild(labelRaide);
+
     content.appendChild(list);
 
     // Modo Farmar Item

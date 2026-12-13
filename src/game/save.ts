@@ -13,6 +13,7 @@ import { buscarMapaPorId } from './data/maps';
 import type { TrilhaMissao } from './missions';
 import type { EstadoMasmorras } from './data/dungeons';
 import { criarEstadoMasmorrasPadrao } from './dungeons';
+import { criarEstadoRaidePadrao, type EstadoRaideSemanal } from './raids';
 import { criarEstadoTorrePadrao, type EstadoTorre } from './tower';
 import type { ItemNaMochila, Personagem } from './types';
 
@@ -58,6 +59,7 @@ export interface SaveJogo {
   missoesConcluidas: string[];
   torre?: EstadoTorre;
   masmorras?: EstadoMasmorras;
+  raideSemanal?: EstadoRaideSemanal;
 }
 
 export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
@@ -80,6 +82,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     missoesConcluidas: [],
     torre: criarEstadoTorrePadrao(agoraMs),
     masmorras: criarEstadoMasmorrasPadrao(agoraMs),
+    raideSemanal: criarEstadoRaidePadrao(agoraMs),
   };
 }
 

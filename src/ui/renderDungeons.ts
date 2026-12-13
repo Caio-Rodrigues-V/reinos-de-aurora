@@ -7,6 +7,11 @@ import {
 } from '../game/dungeons';
 import type { EstadoMasmorras } from '../game/data/dungeons';
 import { contarItemPorId } from '../game/inventory';
+import {
+  RAIDE_COLOSSO_ECLIPSE,
+  garantirSemanaRaide,
+  type EstadoRaideSemanal,
+} from '../game/raids';
 import type { Personagem } from '../game/types';
 
 export function renderizarMasmorras(
@@ -18,7 +23,9 @@ export function renderizarMasmorras(
   mensagem: string,
   erro: boolean,
   aoAtualizar: (msg?: string, err?: boolean) => void,
-  aoEntrarMasmorra: (masmorraId: string, membros: number) => void
+  aoEntrarMasmorra: (masmorraId: string, membros: number) => void,
+  raideSemanal?: EstadoRaideSemanal,
+  aoEntrarRaide?: (membros: number) => void
 ): void {
   container.innerHTML = '';
   garantirDiaMasmorras(estadoMasmorras);
@@ -104,5 +111,56 @@ export function renderizarMasmorras(
   }
 
   panel.appendChild(list);
+
+  if (raideSemanal) {
+    garantirSemanaRaide(raideSemanal);
+    const raidHeader = document.createElement('div');
+    raidHeader.className = 'panel-header';
+    raidHeader.style.marginTop = '12px';
+    raidHeader.innerHTML = `<h2>Raide Semanal (Reset Seg 00:00)</h2><span class="points-pill">${
+      raideSemanal.bauSemanalResgatado ? 'Baú semanal: Resgatado ✓' : 'Baú semanal: Disponível!'
+    }</span>`;
+    panel.appendChild(raidHeader);
+
+    const raidBox = document.createElement('div');
+    raidBox.className = 'slot-row';
+    raidBox.innerHTML = `
+      <div class="slot-meta">
+        <strong>${RAIDE_COLOSSO_ECLIPSE.nome} (Nv. ${RAIDE_COLOSSO_ECLIPSE.nivelMinimo}+)</strong>
+        <span>3 Fases · Grupo 1–6 (solo muito difícil) · Set Épico do Eclipse</span>
+      </div>
+    `;
+    const btnRaid = document.createElement('button');
+    btnRaid.type = 'button';
+    btnRaid.className = 'btn btn-tab active';
+    btnRaid.textContent =
+      personagem.nivelBase >= RAIDE_COLOSSO_ECLIPSE.nivelMinimo
+        ? 'Entrar na Raide'
+        : `Nv. ${RAIDE_COLOSSO_ECLIPSE.nivelMinimo}`;
+    btnRaid.disabled = personagem.nivelBase < RAIDE_COLOSSO_ECLIPSE.nivelMinimo;
+    btnRaid.addEventListener('click', () => {
+      aoEntrarRaide?.(Math.min(6, Math.max(1, membrosGrupo)));
+    });
+    raidBox.appendChild(btnRaid);
+    panel.appendChild(raidBox);
+
+    if (raideSemanal.rankingSemanal.length > 0) {
+      const rankR = document.createElement('div');
+      rankR.className = 'tooltip-box';
+      rankR.style.marginTop = '6px';
+      rankR.innerHTML = `
+        <div class="tooltip-title">Ranking da Semana</div>
+        ${raideSemanal.rankingSemanal
+          .slice(0, 5)
+          .map(
+            (r, i) =>
+              `<div style="font-size:11px">#${i + 1} ${r.nome} (${r.membros} jog.) — ${r.tempoSeg}s</div>`
+          )
+          .join('')}
+      `;
+      panel.appendChild(rankR);
+    }
+  }
+
   container.appendChild(panel);
 }

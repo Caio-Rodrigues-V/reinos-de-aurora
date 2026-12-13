@@ -11,6 +11,7 @@ import {
   criarEstadoMasmorrasPadrao,
   tentarIniciarMasmorra,
 } from '../dungeons';
+import { concluirRaideSemanal, criarEstadoRaidePadrao } from '../raids';
 import {
   adicionarItemTroca,
   confirmarTrocaLado,
@@ -399,5 +400,18 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(
       tentarIniciarMasmorra(p, est, 'toca-dos-gelinhos', false, 2).sucesso
     ).toBe(true);
+  });
+
+  it('R2: raide semanal entrega 1 peça épica garantida por semana e registra ranking', () => {
+    const p = criarPersonagem('Raider');
+    const raide = criarEstadoRaidePadrao();
+    const r1 = concluirRaideSemanal(p, raide, 145, 4, 12345);
+    expect(raide.bauSemanalResgatado).toBe(true);
+    expect(r1.recompensas[0]).toContain('Baú Semanal');
+    expect(raide.rankingSemanal.length).toBe(1);
+
+    const r2 = concluirRaideSemanal(p, raide, 120, 4, r1.proximaSeed);
+    expect(r2.recompensas[0]).toContain('Fragmento Estelar');
+    expect(raide.rankingSemanal[0].tempoSeg).toBe(120);
   });
 });

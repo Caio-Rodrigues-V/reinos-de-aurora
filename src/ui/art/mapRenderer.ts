@@ -1251,6 +1251,27 @@ export class RenderizadorMapa60fps {
       ctx.restore();
     }
 
+    if (estado.raideAtiva && estado.raideAtiva.areasPerigo.length > 0) {
+      ctx.save();
+      for (const area of estado.raideAtiva.areasPerigo) {
+        const ax = area.x - camRenderX;
+        const ay = area.y - camRenderY;
+        const prog = 1 - area.ticksRestantes / Math.max(1, area.ticksTotal);
+        ctx.fillStyle = 'rgba(232, 80, 91, 0.25)';
+        ctx.beginPath();
+        ctx.arc(ax, ay, area.raio, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ff4d5a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 77, 90, 0.35)';
+        ctx.beginPath();
+        ctx.arc(ax, ay, Math.max(2, area.raio * prog), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     if (estado.emTorre) {
       const tochas = [
         [MAPA_LARGURA / 2 - 120, MAPA_ALTURA / 2 - 90],

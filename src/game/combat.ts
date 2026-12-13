@@ -25,6 +25,11 @@ import {
   concederBauMasmorra,
 } from './dungeons';
 import {
+  RAIDE_COLOSSO_ECLIPSE,
+  concluirRaideSemanal,
+  type EstadoRaideSemanal,
+} from './raids';
+import {
   MAPAS,
   buscarMapaPorId,
   obterElementoMonstro,
@@ -232,6 +237,21 @@ export interface EstadoCaca {
     ticksRestantes: number;
     ticksDecorridos: number;
     membrosGrupo: number;
+  } | null;
+  raideAtiva?: {
+    raideId: string;
+    fase: 1 | 2 | 3;
+    ticksDecorridos: number;
+    membrosGrupo: number;
+    addsInvocados: boolean;
+    areasPerigo: Array<{
+      id: number;
+      x: number;
+      y: number;
+      raio: number;
+      ticksRestantes: number;
+      ticksTotal: number;
+    }>;
   } | null;
   bonusGrupoXpPercent?: number;
   modoRapido?: boolean;
@@ -1023,6 +1043,83 @@ export function sairMasmorra(
   estado.emCidade = true;
   estado.alvoMonstroUid = null;
   estado.alvoLootUid = null;
+  estado.caminhoJogador = [];
+}
+
+export function entrarRaide(
+  personagem: Personagem,
+  estado: EstadoCaca,
+  membrosGrupo = 1
+): void {
+  const stats = calcularEstatisticas(personagem);
+  personagem.hp = stats.hpMaximo;
+  personagem.sp = stats.spMaximo;
+  estado.emCidade = false;
+  estado.emTorre = false;
+  estado.masmorraAtiva = null;
+  estado.cacando = true;
+  estado.sentado = false;
+  estado.raideAtiva = {
+    raideId: RAIDE_COLOSSO_ECLIPSE.id,
+    fase: 1,
+    ticksDecorridos: 0,
+    membrosGrupo: Math.min(6, Math.max(1, membrosGrupo)),
+    addsInvocados: false,
+    areasPerigo: [],
+  };
+  estado.monstrosNoMapa = [
+    {
+      uid: estado.proximoUid++,
+      definicao: {
+        id: 'chefe-pico',
+        nome: RAIDE_COLOSSO_ECLIPSE.nome,
+        nivel: 95,
+        hpMaximo: RAIDE_COLOSSO_ECLIPSE.hpBase,
+        ataque: RAIDE_COLOSSO_ECLIPSE.ataqueBase,
+        defesa: RAIDE_COLOSSO_ECLIPSE.defesaBase,
+        esquiva: 25,
+        xpBase: 50000,
+        xpClasse: 35000,
+        coroas: 15000,
+        tabelaDrops: [],
+      },
+      x: MAPA_LARGURA / 2,
+      y: MAPA_ALTURA / 2 - 48,
+      anteriorX: MAPA_LARGURA / 2,
+      anteriorY: MAPA_ALTURA / 2 - 48,
+      andando: false,
+      caminho: [],
+      acumuladorMovMs: 0,
+      ticksAteVagar: 30,
+      hpAtual: RAIDE_COLOSSO_ECLIPSE.hpBase,
+      hpMaximo: RAIDE_COLOSSO_ECLIPSE.hpBase,
+      isElite: false,
+      isChefe: true,
+      vivo: true,
+      ticksRespawnRestantes: 0,
+      acumuladorAtaque: 0,
+    },
+  ];
+  estado.lootsNoChao = [];
+  estado.jogadorX = MAPA_LARGURA / 2;
+  estado.jogadorY = MAPA_ALTURA / 2 + 52;
+  estado.jogadorAnteriorX = estado.jogadorX;
+  estado.jogadorAnteriorY = estado.jogadorY;
+  estado.caminhoJogador = [];
+  registrarLog(estado, `[RAIDE] ${RAIDE_COLOSSO_ECLIPSE.nome} despertou! Fase 1/3.`);
+}
+
+export function sairRaide(
+  personagem: Personagem,
+  estado: EstadoCaca
+): void {
+  estado.raideAtiva = null;
+  const stats = calcularEstatisticas(personagem);
+  personagem.hp = stats.hpMaximo;
+  personagem.sp = stats.spMaximo;
+  estado.cacando = false;
+  estado.emCidade = true;
+  estado.alvoMonstroUid = null;
   estado.caminhoJogador = [];
 }
 
@@ -1863,7 +1960,8 @@ export function processarTickCombate(
   isVip = false,
   quadroContratos?: EstadoQuadroContratos,
   torre?: EstadoTorre | null,
-  masmorras?: EstadoMasmorras | null
+  masmorras?: EstadoMasmorras | null,
+  raideSemanal?: EstadoRaideSemanal | null
 ): void {
   estado.tickAtual += 1;
   estado.eventosVisuais = (estado.eventosVisuais ?? [])
@@ -1956,6 +2054,98 @@ export function processarTickCombate(
       sairMasmorra(personagem, estado);
       return;
     }
+  } else if (estado.raideAtiva) {
+    const rd = estado.raideAtiva;
+    rd.ticksDecorridos += 1;
+    const chefe = estado.monstrosNoMapa.find((m) => m.isChefe && m.vivo);
+    if (chefe) {
+      const pct = chefe.hpAtual / Math.max(1, chefe.hpMaximo);
+      if (pct <= 0.4 && rd.fase < 3) {
+        rd.fase = 3;
+        if (!rd.addsInvocados) {
+          rd.addsInvocados = true;
+          for (let k = 0; k < 4; k += 1) {
+            const ang = (k * Math.PI) / 2;
+            const ax = MAPA_LARGURA / 2 + Math.cos(ang) * 70;
+            const ay = MAPA_ALTURA / 2 + Math.sin(ang) * 55;
+            estado.monstrosNoMapa.push({
+              uid: estado.proximoUid++,
+              definicao: {
+                id: 'sentinela-quebrada',
+                nome: 'Cristal do Eclipse',
+                nivel: 90,
+                hpMaximo: 8000,
+                ataque: 180,
+                defesa: 40,
+                esquiva: 10,
+                xpBase: 0,
+                xpClasse: 0,
+                coroas: 0,
+                tabelaDrops: [],
+              },
+              x: ax,
+              y: ay,
+              anteriorX: ax,
+              anteriorY: ay,
+              andando: false,
+              caminho: [],
+              acumuladorMovMs: 0,
+              ticksAteVagar: 40,
+              hpAtual: 8000,
+              hpMaximo: 8000,
+              isElite: false,
+              vivo: true,
+              ticksRespawnRestantes: 0,
+              acumuladorAtaque: 0,
+            });
+          }
+          registrarLog(estado, '[RAIDE] Fase 3: 4 Cristais do Eclipse surgiram e curam o chefe!');
+        }
+      } else if (pct <= 0.7 && rd.fase < 2) {
+        rd.fase = 2;
+        registrarLog(estado, '[RAIDE] Fase 2: Fuja dos círculos vermelhos!');
+      }
+
+      if (rd.fase >= 2 && rd.ticksDecorridos % 80 === 0) {
+        rd.areasPerigo.push({
+          id: estado.proximoUid++,
+          x: estado.jogadorX,
+          y: estado.jogadorY,
+          raio: 36,
+          ticksRestantes: 40,
+          ticksTotal: 40,
+        });
+      }
+      if (rd.fase === 3 && rd.ticksDecorridos % 40 === 0) {
+        const addsVivos = estado.monstrosNoMapa.filter(
+          (m) => m.vivo && !m.isChefe
+        ).length;
+        if (addsVivos > 0) {
+          chefe.hpAtual = Math.min(
+            chefe.hpMaximo,
+            chefe.hpAtual + Math.floor(chefe.hpMaximo * 0.015 * addsVivos)
+          );
+        }
+      }
+    }
+
+    for (let i = rd.areasPerigo.length - 1; i >= 0; i -= 1) {
+      const area = rd.areasPerigo[i];
+      area.ticksRestantes -= 1;
+      if (area.ticksRestantes <= 0) {
+        if (distancia(estado.jogadorX, estado.jogadorY, area.x, area.y) <= area.raio) {
+          const danoAoe = Math.max(50, Math.floor(stats.hpMaximo * 0.45));
+          personagem.hp = Math.max(0, personagem.hp - danoAoe);
+          emitirEventoVisual(estado, {
+            tipo: 'dano_recebido',
+            x: estado.jogadorX,
+            y: estado.jogadorY - 14,
+            texto: `-${danoAoe} AOE`,
+          });
+        }
+        rd.areasPerigo.splice(i, 1);
+      }
+    }
   } else {
     atualizarRespawnsMapa(estado, mapa);
     atualizarEventoMapa(estado, mapa);
@@ -1974,6 +2164,29 @@ export function processarTickCombate(
         isVip,
         quadroContratos
       );
+    }
+  }
+  if (estado.raideAtiva) {
+    const chefeVivo = estado.monstrosNoMapa.some((m) => m.isChefe && m.vivo);
+    if (!chefeVivo) {
+      const tempoSeg = Math.max(1, Math.round(estado.raideAtiva.ticksDecorridos / 20));
+      const resR = raideSemanal
+        ? concluirRaideSemanal(
+            personagem,
+            raideSemanal,
+            tempoSeg,
+            estado.raideAtiva.membrosGrupo,
+            estado.seed,
+            agoraMs
+          )
+        : { recompensas: [], proximaSeed: estado.seed };
+      estado.seed = resR.proximaSeed;
+      registrarLog(
+        estado,
+        `[RAIDE] ${RAIDE_COLOSSO_ECLIPSE.nome} derrotado em ${tempoSeg}s! ${resR.recompensas.join(' · ')}`
+      );
+      sairRaide(personagem, estado);
+      return;
     }
   }
   if (estado.masmorraAtiva) {
@@ -2167,21 +2380,45 @@ export function processarTickCombate(
   }
 
   // 2) Escolher ou manter alvo no mapa conforme filtro de Caçada
+  if (estado.raideAtiva && configBot.modoRaide !== false) {
+    const areaEmCima = estado.raideAtiva.areasPerigo.find(
+      (a) => distancia(estado.jogadorX, estado.jogadorY, a.x, a.y) <= a.raio + 4
+    );
+    if (areaEmCima) {
+      const dx = estado.jogadorX - areaEmCima.x || 1;
+      const dy = estado.jogadorY - areaEmCima.y || 0;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const safeX = Math.max(24, Math.min(MAPA_LARGURA - 24, areaEmCima.x + (dx / d) * (areaEmCima.raio + 24)));
+      const safeY = Math.max(24, Math.min(MAPA_ALTURA - 24, areaEmCima.y + (dy / d) * (areaEmCima.raio + 24)));
+      estado.acaoAtualBot = 'Desviando de área vermelha';
+      avancarPassoAStarJogador(estado, safeX, safeY);
+      processarMovimentoJogador(estado);
+      return;
+    }
+  }
+
   const idsPermitidos =
-    estado.emTorre || estado.masmorraAtiva
+    estado.emTorre || estado.masmorraAtiva || estado.raideAtiva
       ? new Set(estado.monstrosNoMapa.map((m) => m.definicao.id))
       : alvoFarmMonstroId
       ? new Set([alvoFarmMonstroId])
       : new Set(
           configBot.alvosPorMapa[mapa.id] ?? mapa.monstros.map((m) => m.id)
         );
+  const addRaideVivo =
+    estado.raideAtiva && configBot.modoRaide !== false
+      ? estado.monstrosNoMapa.find((m) => m.vivo && !m.isChefe)
+      : undefined;
   const priorizarChefe = configBot.cacarChefe !== false;
-  const chefeVivo = priorizarChefe
-    ? estado.monstrosNoMapa.find((m) => m.vivo && m.isChefe)
-    : undefined;
+  const chefeVivo =
+    !addRaideVivo && priorizarChefe
+      ? estado.monstrosNoMapa.find((m) => m.vivo && m.isChefe)
+      : undefined;
 
-  let alvo = chefeVivo
-    ? chefeVivo
+  let alvo = addRaideVivo
+    ? addRaideVivo
+    : chefeVivo
+      ? chefeVivo
     : estado.monstrosNoMapa.find(
         (m) =>
           m.uid === estado.alvoMonstroUid &&
@@ -2514,6 +2751,10 @@ export function processarTickCombate(
   }
 
   if (personagem.hp <= 0) {
+    if (estado.raideAtiva) {
+      registrarLog(estado, '[RAIDE] Grupo derrotado na Raide Semanal.');
+      sairRaide(personagem, estado);
+    }
     if (estado.masmorraAtiva) {
       registrarLog(estado, '[MASMORRA] Você caiu na masmorra, mas manteve o que coletou!');
       sairMasmorra(personagem, estado);

@@ -18,6 +18,7 @@ export interface RegraSuporteBot {
 export interface ConfiguracaoBotDados {
   alvosPorMapa: Record<string, string[]>;
   cacarChefe?: boolean;
+  modoRaide?: boolean;
   farmarItem?: {
     ativo: boolean;
     itemId: string;
@@ -76,6 +77,7 @@ export function clonarDadosBot(
       Object.entries(dados.alvosPorMapa).map(([k, v]) => [k, [...v]])
     ),
     cacarChefe: dados.cacarChefe ?? true,
+    modoRaide: dados.modoRaide ?? true,
     farmarItem: dados.farmarItem
       ? { ...dados.farmarItem }
       : { ativo: false, itemId: '', quantidadeAlvo: 10 },
@@ -110,6 +112,7 @@ export function criarConfiguracaoBotPadrao(): ConfiguracaoBot {
     ligado: false,
     alvosPorMapa,
     cacarChefe: true,
+    modoRaide: true,
     farmarItem: { ativo: false, itemId: '', quantidadeAlvo: 10 },
     ataque: {
       modo: 'habilidades_e_basico',

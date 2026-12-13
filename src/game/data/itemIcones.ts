@@ -137,6 +137,12 @@ export const ICONE_ITEM: Record<string, string> = {
   'sangue-cristalizado': `${BASE}/Resource/GemRed.png`,
   'nucleo-brasa-viva': `${BASE}/Resource/GemYellow.png`,
   'fragmento-stelar-puro': `${BASE}/Resource/GemPurple.png`,
+
+  // Set do Eclipse (Raide Semanal)
+  'elmo-eclipse-raid': `${BASE}/Equipment/Helmet/HelmetSamuraiDark.png`,
+  'armadura-eclipse-raid': `${BASE}/Equipment/Armor/ArmorSamuraiBlack.png`,
+  'capa-eclipse-raid': `${BASE}/Equipment/Cloth/CapeDark.png`,
+  'bota-eclipse-raid': `${BASE}/Equipment/Shoes/ShoesBlack.png`,
 };
 
 export function iconeItem(itemId: string): string {

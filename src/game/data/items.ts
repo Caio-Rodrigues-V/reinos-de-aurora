@@ -1325,6 +1325,12 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
   'sangue-cristalizado': { id: 'sangue-cristalizado', nome: 'Sangue Cristalizado', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 550, descricao: 'Material exclusivo da Cripta Carmesim para equipamentos de conjunto.' },
   'nucleo-brasa-viva': { id: 'nucleo-brasa-viva', nome: 'Núcleo de Brasa Viva', categoria: 'material', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 820, descricao: 'Material exclusivo da Fornalha Profunda para equipamentos de conjunto.' },
   'fragmento-stelar-puro': { id: 'fragmento-stelar-puro', nome: 'Fragmento Estelar Puro', categoria: 'material', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 1200, descricao: 'Material exclusivo do Santuário Estelar para equipamentos de conjunto.' },
+
+  // R2: Set épico da Raide Semanal (Colosso do Eclipse)
+  'elmo-eclipse-raid': { id: 'elmo-eclipse-raid', nome: 'Elmo do Eclipse', categoria: 'equipamento', raridade: 'epico', peso: 6, valorCompra: 0, valorVenda: 4500, descricao: 'Peça do Set do Eclipse (Raide Semanal).', slotEquipamento: 'cabeca', defesaBonus: 58, bonusAtributos: { vitalidade: 9, forca: 7 }, slotsCarta: 3 },
+  'armadura-eclipse-raid': { id: 'armadura-eclipse-raid', nome: 'Armadura do Eclipse', categoria: 'equipamento', raridade: 'epico', peso: 12, valorCompra: 0, valorVenda: 6500, descricao: 'Peça do Set do Eclipse (Raide Semanal).', slotEquipamento: 'armadura', defesaBonus: 95, bonusAtributos: { vitalidade: 12, resistencia: 0 } as never, slotsCarta: 3 },
+  'capa-eclipse-raid': { id: 'capa-eclipse-raid', nome: 'Manto do Eclipse', categoria: 'equipamento', raridade: 'epico', peso: 4, valorCompra: 0, valorVenda: 4200, descricao: 'Peça do Set do Eclipse (Raide Semanal).', slotEquipamento: 'capa', defesaBonus: 48, bonusAtributos: { agilidade: 9, sorte: 8 }, slotsCarta: 3 },
+  'bota-eclipse-raid': { id: 'bota-eclipse-raid', nome: 'Botas do Eclipse', categoria: 'equipamento', raridade: 'epico', peso: 5, valorCompra: 0, valorVenda: 4200, descricao: 'Peça do Set do Eclipse (Raide Semanal).', slotEquipamento: 'botas', defesaBonus: 44, bonusAtributos: { agilidade: 10, destreza: 7 }, slotsCarta: 3 },
 };
 
 export interface ReceitaFerreiro {

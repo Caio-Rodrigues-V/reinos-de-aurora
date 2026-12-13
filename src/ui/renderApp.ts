@@ -9,10 +9,12 @@ import {
   avancarAndarTorreAgora,
   entrarArenaTorre,
   entrarMasmorra,
+  entrarRaide,
   moverJogadorParaCelula,
   processarTickCombate,
   sairArenaTorre,
   sairMasmorra,
+  sairRaide,
   selecionarMapa,
   usarHabilidadeAtalho,
   usarIscaNoAlvoAtual,
@@ -148,6 +150,7 @@ import {
 } from '../game/trade';
 import { renderizarJanelaTroca } from './renderTrade';
 import { criarEstadoMasmorrasPadrao } from '../game/dungeons';
+import { criarEstadoRaidePadrao } from '../game/raids';
 import { renderizarMasmorras } from './renderDungeons';
 import { renderizarPerfilJogador } from './renderProfile';
 import {
@@ -819,6 +822,7 @@ export function montarAplicacao(
       );
     } else if (janelaAtiva === 'masmorras') {
       if (!save.masmorras) save.masmorras = criarEstadoMasmorrasPadrao();
+      if (!save.raideSemanal) save.raideSemanal = criarEstadoRaidePadrao();
       renderizarMasmorras(
         body,
         personagem,
@@ -836,6 +840,14 @@ export function montarAplicacao(
           janelaAtiva = null;
           npcAtivoCidade = null;
           entrarMasmorra(personagem, estadoCaca, masmorraId, membros);
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+        },
+        save.raideSemanal,
+        (membros) => {
+          janelaAtiva = null;
+          npcAtivoCidade = null;
+          entrarRaide(personagem, estadoCaca, membros);
           renderizadorMapa.limparParaNovoMapa();
           render();
         }
@@ -2068,6 +2080,28 @@ export function montarAplicacao(
       });
     }
 
+    if (estadoCaca.raideAtiva) {
+      const rd = estadoCaca.raideAtiva;
+      const segR = Math.floor(rd.ticksDecorridos / 20);
+      const raideHud = document.createElement('div');
+      raideHud.id = 'hud-raide-wrap';
+      raideHud.className = 'hud-box hud-alert-banner';
+      raideHud.style.borderColor = '#e8505b';
+      raideHud.innerHTML = `
+        <div class="panel-header" style="gap:10px">
+          <strong style="color:#ff8f8f">Raide · Colosso do Eclipse (Fase ${rd.fase}/3)</strong>
+          <span style="font-size:11px;color:#ffd75e">${segR}s</span>
+          <button type="button" class="btn" id="btn-sair-raide" style="font-size:11px;padding:2px 8px">Sair</button>
+        </div>
+      `;
+      viewport.appendChild(raideHud);
+      raideHud.querySelector('#btn-sair-raide')?.addEventListener('click', () => {
+        sairRaide(personagem, estadoCaca);
+        renderizadorMapa.limparParaNovoMapa();
+        render();
+      });
+    }
+
     // Destaque de carta / resumo dormir / retorno offline / login diário
     if (estadoCaca.destaqueCarta) {
       const defCarta = buscarCartaPorId(estadoCaca.destaqueCarta.cartaId);
@@ -2729,7 +2763,8 @@ export function montarAplicacao(
           save.isVip,
           save.quadroContratos,
           save.torre,
-          save.masmorras
+          save.masmorras,
+          save.raideSemanal
         );
       }
       if (save.estadoCaca.chefesDerrotados) {
