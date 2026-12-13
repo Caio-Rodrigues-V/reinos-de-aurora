@@ -64,6 +64,7 @@ import {
   desenharMiniaturaMapaNinja,
   iniciarArteNinja,
 } from './art/ninjaArt';
+import { criarEstadoTorrePadrao } from '../game/tower';
 import {
   criarEstadoAnaliseUi,
   renderizarAnalise,
@@ -526,6 +527,7 @@ export function montarAplicacao(
         }
       );
     } else if (janelaAtiva === 'cidade') {
+      if (!save.torre) save.torre = criarEstadoTorrePadrao();
       renderizarCidade(
         body,
         personagem,
@@ -533,7 +535,9 @@ export function montarAplicacao(
         estadoCidadeUi,
         render,
         save.isVip,
-        cacarAqui
+        cacarAqui,
+        save.torre,
+        save.diarioAbates
       );
     } else if (janelaAtiva === 'mapas') {
       const mapsList = document.createElement('div');

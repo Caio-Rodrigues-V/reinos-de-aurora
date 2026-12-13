@@ -20,6 +20,14 @@ import {
   chanceRealDropJogador,
   melhoresFontesItem,
 } from '../game/drops';
+import {
+  desafiarAndarTorre,
+  garantirDiaTorre,
+  iniciarEntradaTorre,
+  limiteEntradasTorre,
+  simularOndaTorre,
+  type EstadoTorre,
+} from '../game/tower';
 import type { ItemNaMochila, Personagem } from '../game/types';
 import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
 
@@ -46,7 +54,9 @@ export function renderizarCidade(
   ui: EstadoCidadeUi,
   aoAtualizar: () => void,
   isVip = false,
-  aoCacarAqui?: (mapaId: string, monstroId: string) => void
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void,
+  torre?: EstadoTorre,
+  diarioAbates?: Record<string, number>
 ): void {
   container.innerHTML = '';
 
@@ -451,6 +461,73 @@ export function renderizarCidade(
     sealList.appendChild(row);
   }
   forgePanel.appendChild(sealList);
+
+  // Torre Infinita
+  if (torre) {
+    garantirDiaTorre(torre);
+    const limiteTorre = limiteEntradasTorre(isVip);
+    const onda = simularOndaTorre(torre.andarAtual);
+    const torreHeader = document.createElement('div');
+    torreHeader.className = 'panel-header';
+    torreHeader.style.marginTop = '12px';
+    torreHeader.innerHTML = `<h2>Torre Infinita</h2><span class="points-pill">Entradas hoje: ${torre.entradasUsadasHoje}/${limiteTorre} · Recorde: Andar ${torre.andarMaximo}</span>`;
+    forgePanel.appendChild(torreHeader);
+
+    const torreBox = document.createElement('div');
+    torreBox.className = 'slot-row';
+    torreBox.innerHTML = `
+      <div class="slot-meta">
+        <strong>Andar ${torre.andarAtual}${onda.ehChefe ? ' [Chefe]' : ''} · ${onda.nomeOnda}</strong>
+        <span>Recompensas: Selos, Minérios${onda.ehChefe ? ' e Pedra de Encanto' : ''}</span>
+      </div>
+    `;
+    const btnTorre = document.createElement('button');
+    btnTorre.type = 'button';
+    btnTorre.className = 'btn btn-tab active';
+    if (!torre.emAndamento) {
+      btnTorre.textContent = 'Entrar na Torre';
+      btnTorre.disabled = torre.entradasUsadasHoje >= limiteTorre;
+      btnTorre.addEventListener('click', () => {
+        const res = iniciarEntradaTorre(torre, isVip);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+    } else {
+      btnTorre.textContent = `Desafiar Andar ${torre.andarAtual}`;
+      btnTorre.addEventListener('click', () => {
+        const res = desafiarAndarTorre(
+          personagem,
+          torre,
+          estadoCaca.seed,
+          diarioAbates
+        );
+        estadoCaca.seed = res.proximaSeed;
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.vitoria;
+        aoAtualizar();
+      });
+    }
+    torreBox.appendChild(btnTorre);
+    forgePanel.appendChild(torreBox);
+
+    if (torre.rankingLocal.length > 0) {
+      const rankBox = document.createElement('div');
+      rankBox.className = 'tooltip-box';
+      rankBox.style.marginTop = '6px';
+      rankBox.innerHTML = `
+        <div class="tooltip-title">Ranking Local da Torre</div>
+        ${torre.rankingLocal
+          .slice(0, 5)
+          .map(
+            (r, i) =>
+              `<div style="font-size:11px">#${i + 1} ${r.nome} — Andar ${r.andarMaximo}</div>`
+          )
+          .join('')}
+      `;
+      forgePanel.appendChild(rankBox);
+    }
+  }
 
   grid.appendChild(forgePanel);
   container.appendChild(grid);

@@ -11,6 +11,7 @@ import type { EstadoLoginDiario } from './dailyLogin';
 import { xpNecessariaBase, xpNecessariaClasse } from './data/attributes';
 import { buscarMapaPorId } from './data/maps';
 import type { TrilhaMissao } from './missions';
+import { criarEstadoTorrePadrao, type EstadoTorre } from './tower';
 import type { ItemNaMochila, Personagem } from './types';
 
 export const SAVE_VERSION = 1;
@@ -53,6 +54,7 @@ export interface SaveJogo {
   loginDiario?: EstadoLoginDiario;
   trilhaMissao: TrilhaMissao | null;
   missoesConcluidas: string[];
+  torre?: EstadoTorre;
 }
 
 export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
@@ -73,6 +75,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     tutorialPasso: 0,
     trilhaMissao: null,
     missoesConcluidas: [],
+    torre: criarEstadoTorrePadrao(agoraMs),
   };
 }
 
