@@ -504,12 +504,17 @@ export class RenderizadorMapa60fps {
           ctx.fill();
           ctx.globalAlpha = 1;
           ctx.fillRect(sx - 2, sy - 2, 4, 4);
-          ctx.font = 'bold 6px "NinjaPixel", "Nunito Sans", sans-serif';
+          ctx.save();
+          ctx.translate(sx, sy - 6);
+          ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+          ctx.font = '700 11px "Nunito", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#0d0b12';
-          ctx.fillText(loot.nome, sx + 0.5, sy - 5.5);
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#000000';
+          ctx.strokeText(loot.nome, 0, 0);
           ctx.fillStyle = '#fbf6ea';
-          ctx.fillText(loot.nome, sx, sy - 6);
+          ctx.fillText(loot.nome, 0, 0);
           ctx.restore();
         },
       });
@@ -641,12 +646,18 @@ export class RenderizadorMapa60fps {
           ctx.fillStyle = m.isElite ? '#ffd75e' : '#e8505b';
           ctx.fillRect(sx - w / 2, sy - 12.5, w * pct, 2);
 
-          ctx.font = 'bold 6px "NinjaPixel", "Nunito Sans", sans-serif';
+          ctx.save();
+          ctx.translate(sx, sy + 11);
+          ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+          ctx.font = '700 11px "Nunito", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#0d0b12';
-          ctx.fillText(m.definicao.nome, sx + 0.5, sy + 11.5);
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#000000';
+          ctx.strokeText(m.definicao.nome, 0, 0);
           ctx.fillStyle = '#e8ecf8';
-          ctx.fillText(m.definicao.nome, sx, sy + 11);
+          ctx.fillText(m.definicao.nome, 0, 0);
+          ctx.restore();
         },
       });
     }
@@ -730,15 +741,21 @@ export class RenderizadorMapa60fps {
           ctx.fill();
         }
 
-        ctx.font = 'bold 6px "NinjaPixel", "Nunito Sans", sans-serif';
-        ctx.textAlign = 'center';
         const nomeExibido = estado.sentado
           ? `${personagem.nome} (Sentado)`
           : personagem.nome;
-        ctx.fillStyle = '#0d0b12';
-        ctx.fillText(nomeExibido, jx + 0.5, jy - 12.5);
+        ctx.save();
+        ctx.translate(jx, jy - 13);
+        ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+        ctx.font = '700 12px "Nunito", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#000000';
+        ctx.strokeText(nomeExibido, 0, 0);
         ctx.fillStyle = '#fbf6ea';
-        ctx.fillText(nomeExibido, jx, jy - 13);
+        ctx.fillText(nomeExibido, 0, 0);
+        ctx.restore();
 
         if (agoraMs < this.skillAteMs && this.skillTexto) {
           const rest = (this.skillAteMs - agoraMs) / 800;

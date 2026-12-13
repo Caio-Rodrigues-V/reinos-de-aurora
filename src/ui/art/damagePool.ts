@@ -90,7 +90,7 @@ export class PoolNumerosDano {
       const fontSize = Math.max(7, Math.round(tamanhoBase * escala));
 
       ctx.globalAlpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
-      ctx.font = `bold ${fontSize}px "NinjaPixel", "Nunito Sans", sans-serif`;
+      ctx.font = `bold ${fontSize}px "Pixelify Sans", "Nunito", sans-serif`;
 
       ctx.strokeStyle = '#0d0b12';
       ctx.lineWidth = 2;

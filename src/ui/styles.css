@@ -23,7 +23,9 @@ body {
   margin: 0;
   background: radial-gradient(circle at top, #17213a 0%, var(--bg) 65%);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
   min-height: 100dvh;
 }
 
@@ -741,18 +743,13 @@ body {
   font-weight: 600;
 }
 
-@font-face {
-  font-family: 'NinjaPixel';
-  src: url('/assets/ninja/Ui/Font/NormalFont.ttf') format('truetype');
-  font-display: swap;
-}
-
 .game-viewport {
   position: fixed;
   inset: 0;
   overflow: hidden;
   background: #0d0b12;
-  font-family: 'Pixelify Sans', 'Nunito Sans', system-ui, sans-serif;
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  line-height: 1.35;
 }
 
 .hud-box,

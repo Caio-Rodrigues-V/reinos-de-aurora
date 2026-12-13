@@ -1,4 +1,20 @@
 @font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/nunito-latin-ext.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/nunito-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF, U+FFFD;
+}
+
+@font-face {
   font-family: 'Pixelify Sans';
   src: url('/fonts/PixelifySans.ttf') format('truetype');
   font-weight: 400 700;
@@ -47,7 +63,18 @@ input,
 select,
 button,
 .name-input {
-  font-family: 'Pixelify Sans', 'Nunito Sans', system-ui, -apple-system, sans-serif;
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  line-height: 1.35;
+}
+
+body,
+.game-window-body,
+.tooltip-box,
+input,
+select,
+button,
+.name-input {
+  font-size: 13px;
 }
 
 body {
@@ -56,10 +83,10 @@ body {
 }
 
 .game-window-header strong,
-.topbar h1 {
-  font-family: 'NinjaPixel', 'Pixelify Sans', sans-serif;
-  word-spacing: 0.35em;
-  letter-spacing: 0.03em;
+.topbar h1,
+.hud-name-input {
+  font-family: 'Pixelify Sans', 'Nunito', sans-serif;
+  letter-spacing: 0.02em;
 }
 
 .topbar,
@@ -211,8 +238,8 @@ body {
 }
 
 .skill-col-title {
-  font-family: 'Pixelify Sans', 'Nunito Sans', sans-serif;
-  font-weight: 800;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
   font-size: 0.95rem;
   color: var(--destaque);
   border-bottom: 2px solid var(--borda);

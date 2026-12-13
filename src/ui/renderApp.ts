@@ -737,7 +737,7 @@ export function montarAplicacao(
         credCard.className = 'tooltip-box';
         credCard.innerHTML = `
           <div class="tooltip-title">Créditos — Reinos de Aurora</div>
-          <div>Sprites, tilesets, efeitos, áudio e fonte: Ninja Adventure Asset Pack (CC0) &amp; Pixelify Sans (OFL).</div>
+          <div>Sprites, tilesets, efeitos e áudio: Ninja Adventure Asset Pack (CC0). Fontes: Nunito &amp; Pixelify Sans (OFL).</div>
           <div>Motor e lógica: Reinos de Aurora (TypeScript + Vite + Canvas 2D).</div>
         `;
         subHost.appendChild(credCard);
