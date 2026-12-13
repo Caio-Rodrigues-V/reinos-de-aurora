@@ -746,6 +746,8 @@ export function montarAplicacao(
     }
   }
 
+  let ultimaJanelaRenderizada: JanelaAtiva | null = null;
+
   function render(): void {
     const { personagem, estadoCaca, configBot } = save;
     const elementoFocado = document.activeElement;
@@ -757,6 +759,14 @@ export function montarAplicacao(
     if (janelaAtiva !== null && editandoInput && idFocado !== 'input-nome-personagem') {
       return;
     }
+
+    const prevWinBody = container.querySelector(
+      '.game-window .game-window-body'
+    ) as HTMLElement | null;
+    const scrollPreservado =
+      janelaAtiva !== null && janelaAtiva === ultimaJanelaRenderizada && prevWinBody
+        ? prevWinBody.scrollTop
+        : 0;
 
     const stats = calcularEstatisticas(personagem);
     const classe = DEFINICOES_CLASSES[personagem.classe];
@@ -1466,6 +1476,13 @@ export function montarAplicacao(
     }
 
     container.appendChild(viewport);
+    if (scrollPreservado > 0) {
+      const novoWinBody = container.querySelector(
+        '.game-window .game-window-body'
+      ) as HTMLElement | null;
+      if (novoWinBody) novoWinBody.scrollTop = scrollPreservado;
+    }
+    ultimaJanelaRenderizada = janelaAtiva;
     renderizarToasts();
 
     document.getElementById('btn-trilha-historia')?.addEventListener('click', () => {
