@@ -10,13 +10,20 @@ import {
   type CategoriaItem,
   type RaridadeItem,
 } from '../game/data/items';
-import { MAPAS, type DefinicaoMonstro } from '../game/data/maps';
+import {
+  MAPAS,
+  obterElementoMonstro,
+  type DefinicaoMonstro,
+} from '../game/data/maps';
+import { COR_ELEMENTO } from '../game/data/skills';
 import {
   chanceRealDropJogador,
   indiceFontes,
   melhoresFontesItem,
 } from '../game/drops';
 import {
+  ROTULO_ELEMENTO,
+  fraquezaElemental,
   multiplicadorDiferencaNivel,
   simularDanoContraMonstro,
 } from '../game/formulas';
@@ -433,6 +440,13 @@ export function renderizarEnciclopedia(
               : pctNv >= 50
                 ? 'risk-warn'
                 : 'risk-danger';
+          const { elemento, nivel } = obterElementoMonstro(m);
+          const fraq = fraquezaElemental(elemento);
+          const elemHtml = `<span style="color:${COR_ELEMENTO[elemento]}">${ROTULO_ELEMENTO[elemento]} Nv.${nivel}</span>${
+            fraq
+              ? ` · <span style="color:${COR_ELEMENTO[fraq]}">Fraqueza: ${ROTULO_ELEMENTO[fraq]}</span>`
+              : ''
+          }`;
           const row = document.createElement('div');
           row.className = 'map-card';
           row.innerHTML = `
@@ -441,7 +455,7 @@ export function renderizarEnciclopedia(
               <span class="risk-badge ${classeNv}">${pctNv}% XP/Drop</span>
               <span class="map-req">${mapa.nome}</span>
             </div>
-            <p class="map-desc">HP ${m.hpMaximo} · ATQ ${m.ataque} · DEF ${m.defesa} · Esquiva ${m.esquiva} · ${m.xpBase} XP · ${m.coroas} Coroas</p>
+            <p class="map-desc">${elemHtml} · HP ${m.hpMaximo} · ATQ ${m.ataque} · DEF ${m.defesa} · Esquiva ${m.esquiva} · ${m.xpBase} XP · ${m.coroas} Coroas</p>
             <p class="map-desc">Drops (sua chance): ${drops}</p>
           `;
           list.appendChild(row);

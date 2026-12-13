@@ -1,5 +1,6 @@
 import type { Atributos } from '../types';
 import type { TipoArma } from './classes';
+import type { Elemento } from './skills';
 
 export type RaridadeItem = 'comum' | 'incomum' | 'raro' | 'epico' | 'lendario';
 export type CategoriaItem = 'consumivel' | 'equipamento' | 'material';
@@ -28,6 +29,7 @@ export interface DefinicaoItem {
   categoria: CategoriaItem;
   raridade: RaridadeItem;
   peso: number;
+  elemento?: Elemento;
   valorCompra: number;
   valorVenda: number;
   descricao: string;

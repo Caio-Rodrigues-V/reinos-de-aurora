@@ -8,6 +8,7 @@ import {
 } from './data/classes';
 import { buscarDefinicaoItem } from './data/items';
 import type { DefinicaoMonstro } from './data/maps';
+import type { Elemento } from './data/skills';
 import { calcularBonusDiario } from './journal';
 import type { Atributos, EstatisticasDerivadas, Personagem } from './types';
 
@@ -518,4 +519,60 @@ export function multiplicadorDiferencaNivel(
   if (dif >= -10) return 0.8;
   if (dif >= -20) return 0.5;
   return 0.2;
+}
+
+export const TABELA_ELEMENTAL: Record<Elemento, Record<Elemento, number>> = {
+  neutro: { neutro: 1, fogo: 1, agua: 1, terra: 1, vento: 1, sagrado: 1, sombra: 1, veneno: 1 },
+  fogo: { neutro: 1, fogo: 0.5, agua: 0.5, terra: 0.85, vento: 1.25, sagrado: 1, sombra: 1.15, veneno: 1.5 },
+  agua: { neutro: 1, fogo: 1.5, agua: 0.5, terra: 1.2, vento: 0.75, sagrado: 1, sombra: 1, veneno: 1.1 },
+  terra: { neutro: 1, fogo: 1.25, agua: 0.85, terra: 0.5, vento: 1.5, sagrado: 1, sombra: 1, veneno: 1.15 },
+  vento: { neutro: 1, fogo: 0.85, agua: 1.5, terra: 0.5, vento: 0.5, sagrado: 1, sombra: 1, veneno: 1.1 },
+  sagrado: { neutro: 1, fogo: 1, agua: 1, terra: 1, vento: 1, sagrado: 0.5, sombra: 1.5, veneno: 1.25 },
+  sombra: { neutro: 1, fogo: 1, agua: 1, terra: 1, vento: 1, sagrado: 1.5, sombra: 0.5, veneno: 0.85 },
+  veneno: { neutro: 1, fogo: 0.85, agua: 1.25, terra: 0.85, vento: 1.25, sagrado: 0.75, sombra: 0.75, veneno: 0.5 },
+};
+
+export const ROTULO_ELEMENTO: Record<Elemento, string> = {
+  neutro: 'Neutro',
+  fogo: 'Fogo',
+  agua: 'Água',
+  terra: 'Terra',
+  vento: 'Vento',
+  sagrado: 'Sagrado',
+  sombra: 'Sombra',
+  veneno: 'Veneno',
+};
+
+export function multiplicadorElemental(
+  atacante: Elemento,
+  defensor: Elemento,
+  nivelDefensor: 1 | 2 | 3 = 1
+): number {
+  const base = TABELA_ELEMENTAL[atacante]?.[defensor] ?? 1;
+  if (base === 1) return 1;
+  const fatorNivel = 1 + (nivelDefensor - 1) * 0.25;
+  if (base > 1) {
+    return Math.round((1 + (base - 1) * fatorNivel) * 100) / 100;
+  }
+  return Math.max(0.25, Math.round((1 - (1 - base) * fatorNivel) * 100) / 100);
+}
+
+export function fraquezaElemental(defensor: Elemento): Elemento | null {
+  if (defensor === 'neutro') return null;
+  let melhor: Elemento | null = null;
+  let maior = 1;
+  for (const el of Object.keys(TABELA_ELEMENTAL) as Elemento[]) {
+    const mult = TABELA_ELEMENTAL[el][defensor] ?? 1;
+    if (mult > maior) {
+      maior = mult;
+      melhor = el;
+    }
+  }
+  return melhor;
+}
+
+export function elementoAtaqueJogador(personagem: Personagem): Elemento {
+  const arma = personagem.equipamentos.arma;
+  if (!arma) return 'neutro';
+  return buscarDefinicaoItem(arma.itemId)?.elemento ?? 'neutro';
 }

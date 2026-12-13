@@ -29,10 +29,14 @@ import {
   PONTOS_INICIAIS_ATRIBUTO,
 } from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
-import { MAPAS } from '../game/data/maps';
+import { MAPAS, obterElementoMonstro } from '../game/data/maps';
 import { iconeSkill } from '../game/data/skillIcones';
-import { SKILLS } from '../game/data/skills';
-import { calcularEstatisticas } from '../game/formulas';
+import { COR_ELEMENTO, SKILLS } from '../game/data/skills';
+import {
+  ROTULO_ELEMENTO,
+  calcularEstatisticas,
+  fraquezaElemental,
+} from '../game/formulas';
 import { usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES } from '../game/missions';
 import {
@@ -1685,11 +1689,31 @@ export function montarAplicacao(
         if (hpTextT) hpTextT.textContent = `${alvoAtual.hpAtual}/${alvoAtual.hpMaximo}`;
         const elemT = document.getElementById('hud-target-elem');
         if (elemT) {
-          elemT.textContent = alvoAtual.isChefe
-            ? 'Chefe'
+          const { elemento, nivel } = obterElementoMonstro(alvoAtual.definicao);
+          const fraq = fraquezaElemental(elemento);
+          const prefixo = alvoAtual.isChefe
+            ? 'Chefe · '
             : alvoAtual.isElite
-              ? 'Elite'
-              : 'Neutro';
+              ? 'Elite · '
+              : '';
+          const statusTxt =
+            alvoAtual.statusAtivos && alvoAtual.statusAtivos.length > 0
+              ? ` · ${alvoAtual.statusAtivos
+                  .map((s) =>
+                    s.tipo === 'congelar'
+                      ? '❄'
+                      : s.tipo === 'atordoar'
+                        ? '⚡'
+                        : s.tipo === 'veneno'
+                          ? '☠'
+                          : '🩸'
+                  )
+                  .join('')}`
+              : '';
+          const fraqHtml = fraq
+            ? ` · <span style="color:${COR_ELEMENTO[fraq]}">Fraco: ${ROTULO_ELEMENTO[fraq]}</span>`
+            : '';
+          elemT.innerHTML = `${prefixo}<span style="color:${COR_ELEMENTO[elemento]}">${ROTULO_ELEMENTO[elemento]} ${nivel}</span>${fraqHtml}${statusTxt}`;
         }
       } else {
         targetPanel.style.display = 'none';

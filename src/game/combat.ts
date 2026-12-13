@@ -18,16 +18,19 @@ import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
 import {
   MAPAS,
   buscarMapaPorId,
+  obterElementoMonstro,
   type DefinicaoMapa,
   type DefinicaoMonstro,
 } from './data/maps';
-import { COR_ELEMENTO } from './data/skills';
+import { COR_ELEMENTO, type Elemento } from './data/skills';
 import { melhoresFontesItem } from './drops';
 import {
   atributosEfetivos,
   calcularEstatisticas,
   calcularModificadoresCartasCombate,
+  elementoAtaqueJogador,
   multiplicadorDiferencaNivel,
+  multiplicadorElemental,
 } from './formulas';
 import {
   adicionarItemMochila,
@@ -46,6 +49,14 @@ import { registrarAbateProvaClasse } from './skills';
 import type { Personagem } from './types';
 
 export type SeloRisco = 'Seguro' | 'Cuidado' | 'Arriscado';
+
+export type StatusEfeito = 'veneno' | 'atordoar' | 'congelar' | 'sangramento';
+
+export interface StatusAtivo {
+  tipo: StatusEfeito;
+  ticksRestantes: number;
+  danoPorSegundo?: number;
+}
 
 export interface MonstroNoMapa {
   uid: number;
@@ -66,6 +77,7 @@ export interface MonstroNoMapa {
   vivo: boolean;
   ticksRespawnRestantes: number;
   acumuladorAtaque: number;
+  statusAtivos?: StatusAtivo[];
 }
 
 export interface LootNoChao {
@@ -439,6 +451,91 @@ function processarMovimentoJogador(estado: EstadoCaca): void {
   }
 }
 
+export function monstroTemStatus(
+  m: MonstroNoMapa,
+  tipo: StatusEfeito
+): boolean {
+  return Boolean(m.statusAtivos?.some((s) => s.tipo === tipo && s.ticksRestantes > 0));
+}
+
+function aplicarStatusMonstro(
+  estado: EstadoCaca,
+  m: MonstroNoMapa,
+  tipo: StatusEfeito,
+  duracaoTicks: number,
+  danoPorSegundo = 0
+): void {
+  if (!m.statusAtivos) m.statusAtivos = [];
+  const existente = m.statusAtivos.find((s) => s.tipo === tipo);
+  if (existente) {
+    existente.ticksRestantes = Math.max(existente.ticksRestantes, duracaoTicks);
+    if (danoPorSegundo > 0) {
+      existente.danoPorSegundo = Math.max(existente.danoPorSegundo ?? 0, danoPorSegundo);
+    }
+  } else {
+    m.statusAtivos.push({ tipo, ticksRestantes: duracaoTicks, danoPorSegundo });
+    const rotulo =
+      tipo === 'veneno'
+        ? 'Envenenado!'
+        : tipo === 'congelar'
+          ? 'Congelado!'
+          : tipo === 'atordoar'
+            ? 'Atordoado!'
+            : 'Sangrando!';
+    emitirEventoVisual(estado, {
+      tipo: 'dano',
+      x: m.x,
+      y: m.y - 28,
+      texto: rotulo,
+      cor:
+        tipo === 'veneno'
+          ? '#ff94bd'
+          : tipo === 'congelar'
+            ? '#6fd8f7'
+            : tipo === 'atordoar'
+              ? '#ffd75e'
+              : '#ff6b6b',
+    });
+  }
+}
+
+function calcularMultElemContraMonstro(
+  elementoAtaque: Elemento,
+  m: MonstroNoMapa
+): number {
+  const { elemento, nivel } = obterElementoMonstro(m.definicao);
+  let mult = multiplicadorElemental(elementoAtaque, elemento, nivel);
+  if (elementoAtaque === 'vento' && monstroTemStatus(m, 'congelar')) {
+    mult *= 1.35;
+  }
+  return mult;
+}
+
+function tentarAplicarStatusSkill(
+  estado: EstadoCaca,
+  m: MonstroNoMapa,
+  defHab: DefinicaoHabilidade,
+  nivel: number,
+  danoBase: number
+): void {
+  const r = proximoRng(estado.seed);
+  estado.seed = r.proximaSeed;
+  const elem = defHab.elemento;
+  if (elem === 'agua' && r.valor < Math.min(0.45, 0.12 + nivel * 0.03)) {
+    aplicarStatusMonstro(estado, m, 'congelar', 60);
+  } else if (elem === 'terra' && r.valor < Math.min(0.4, 0.12 + nivel * 0.025)) {
+    aplicarStatusMonstro(estado, m, 'atordoar', 20);
+  } else if (elem === 'veneno' && r.valor < Math.min(0.6, 0.25 + nivel * 0.03)) {
+    aplicarStatusMonstro(estado, m, 'veneno', 100, Math.max(4, Math.floor(danoBase * 0.18)));
+  } else if (
+    elem === 'neutro' &&
+    !defHab.usaAtaqueMagico &&
+    r.valor < Math.min(0.35, 0.1 + nivel * 0.02)
+  ) {
+    aplicarStatusMonstro(estado, m, 'sangramento', 80, Math.max(4, Math.floor(danoBase * 0.15)));
+  }
+}
+
 function atualizarMonstrosVivos(estado: EstadoCaca): void {
   const jogCelX = pxParaCelula(estado.jogadorX, GRID_COLS);
   const jogCelY = pxParaCelula(estado.jogadorY, GRID_ROWS);
@@ -448,6 +545,36 @@ function atualizarMonstrosVivos(estado: EstadoCaca): void {
     m.anteriorY = m.y;
 
     if (!m.vivo) {
+      m.andando = false;
+      m.statusAtivos = undefined;
+      continue;
+    }
+
+    if (m.statusAtivos && m.statusAtivos.length > 0) {
+      for (const st of m.statusAtivos) {
+        st.ticksRestantes -= 1;
+        if (
+          (st.tipo === 'veneno' || st.tipo === 'sangramento') &&
+          st.ticksRestantes > 0 &&
+          st.ticksRestantes % 20 === 0 &&
+          (st.danoPorSegundo ?? 0) > 0 &&
+          m.hpAtual > 1
+        ) {
+          const dot = Math.min(m.hpAtual - 1, st.danoPorSegundo ?? 1);
+          m.hpAtual -= dot;
+          emitirEventoVisual(estado, {
+            tipo: 'dano',
+            x: m.x,
+            y: m.y - 20,
+            texto: `${dot}`,
+            cor: st.tipo === 'veneno' ? '#ff94bd' : '#ff6b6b',
+          });
+        }
+      }
+      m.statusAtivos = m.statusAtivos.filter((st) => st.ticksRestantes > 0);
+    }
+
+    if (monstroTemStatus(m, 'atordoar') || monstroTemStatus(m, 'congelar')) {
       m.andando = false;
       continue;
     }
@@ -733,11 +860,13 @@ export function usarHabilidadeAtalho(
     ? stats.ataqueMagico
     : stats.ataqueFisico;
   const mult = defHab.multiplicadorDano + (nivel - 1) * 0.12;
+  const multElem = calcularMultElemContraMonstro(defHab.elemento, alvo);
   const danoSkill = Math.max(
     1,
-    Math.floor(baseAtk * mult - alvo.definicao.defesa * 0.5)
+    Math.floor((baseAtk * mult - alvo.definicao.defesa * 0.5) * multElem)
   );
   alvo.hpAtual = Math.max(0, alvo.hpAtual - danoSkill);
+  tentarAplicarStatusSkill(estado, alvo, defHab, nivel, danoSkill);
   estado.ultimoAtaqueTick = estado.tickAtual;
   estado.ultimoAlvoX = alvo.x;
   estado.ultimoAlvoY = alvo.y;
@@ -1357,13 +1486,17 @@ export function processarTickCombate(
             ? stats.ataqueMagico
             : stats.ataqueFisico;
           const mult = defHab.multiplicadorDano + (nivel - 1) * 0.12;
+          const multElem = calcularMultElemContraMonstro(defHab.elemento, alvo);
           const danoSkill = Math.max(
             1,
             Math.floor(
-              (baseAtk * mult - alvo.definicao.defesa * 0.5) * multCarta
+              (baseAtk * mult - alvo.definicao.defesa * 0.5) *
+                multCarta *
+                multElem
             )
           );
           alvo.hpAtual = Math.max(0, alvo.hpAtual - danoSkill);
+          tentarAplicarStatusSkill(estado, alvo, defHab, nivel, danoSkill);
           estado.ultimoAtaqueTick = estado.tickAtual;
           estado.ultimoAlvoX = alvo.x;
           estado.ultimoAlvoY = alvo.y;
@@ -1456,11 +1589,31 @@ export function processarTickCombate(
 
     const danoBruto = stats.ataqueFisico * variacao;
     const reducao = isCrit ? 0 : alvo.definicao.defesa;
+    const elemArma = elementoAtaqueJogador(personagem);
+    const multElemBasico = calcularMultElemContraMonstro(elemArma, alvo);
     const danoFinal = Math.max(
       1,
-      Math.floor((danoBruto - reducao) * (isCrit ? 1.5 : 1) * multCarta)
+      Math.floor(
+        (danoBruto - reducao) *
+          (isCrit ? 1.5 : 1) *
+          multCarta *
+          multElemBasico
+      )
     );
     alvo.hpAtual = Math.max(0, alvo.hpAtual - danoFinal);
+    if (isCrit) {
+      const rBleed = proximoRng(estado.seed);
+      estado.seed = rBleed.proximaSeed;
+      if (rBleed.valor < 0.25) {
+        aplicarStatusMonstro(
+          estado,
+          alvo,
+          'sangramento',
+          80,
+          Math.max(4, Math.floor(danoFinal * 0.15))
+        );
+      }
+    }
     estado.ultimoAtaqueTick = estado.tickAtual;
     estado.ultimoAlvoX = alvo.x;
     estado.ultimoAlvoY = alvo.y;
@@ -1699,6 +1852,12 @@ export function processarTickCombate(
   }
 
   // Contra-ataque do monstro
+  if (
+    monstroTemStatus(alvo, 'atordoar') ||
+    monstroTemStatus(alvo, 'congelar')
+  ) {
+    return;
+  }
   alvo.acumuladorAtaque += 1.0 * segundosPorTick;
   while (alvo.acumuladorAtaque >= 1 && personagem.hp > 0) {
     alvo.acumuladorAtaque -= 1;

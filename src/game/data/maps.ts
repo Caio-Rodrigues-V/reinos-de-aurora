@@ -1,3 +1,5 @@
+import type { Elemento } from './skills';
+
 export interface DropTabela {
   itemId: string;
   nome: string;
@@ -18,6 +20,8 @@ export interface DefinicaoMonstro {
   coroas: number;
   velocidadeMsPorCelula?: number;
   agressivo?: boolean;
+  elemento?: Elemento;
+  nivelElemento?: 1 | 2 | 3;
   tabelaDrops: DropTabela[];
 }
 
@@ -868,6 +872,62 @@ export const MAPAS: DefinicaoMapa[] = [
     },
   },
 ];
+
+export const ELEMENTO_POR_MONSTRO: Record<
+  string,
+  { elemento: Elemento; nivel: 1 | 2 | 3 }
+> = {
+  gelinho: { elemento: 'agua', nivel: 1 },
+  cogumini: { elemento: 'veneno', nivel: 1 },
+  'besouro-lixa': { elemento: 'terra', nivel: 1 },
+  'chefe-besouro-rei': { elemento: 'terra', nivel: 2 },
+  'lobo-cinza': { elemento: 'vento', nivel: 1 },
+  'vespa-fagulha': { elemento: 'fogo', nivel: 1 },
+  'esporo-sombrio': { elemento: 'sombra', nivel: 1 },
+  'chefe-anciao-nevoa': { elemento: 'veneno', nivel: 2 },
+  'morcego-rubi': { elemento: 'sombra', nivel: 2 },
+  'golem-de-barro': { elemento: 'terra', nivel: 2 },
+  'sentinela-quebrada': { elemento: 'neutro', nivel: 2 },
+  'chefe-guardiao-solis': { elemento: 'sagrado', nivel: 2 },
+  'serpe-de-cinzas': { elemento: 'fogo', nivel: 2 },
+  'cavaleiro-oco': { elemento: 'sombra', nivel: 2 },
+  cristalino: { elemento: 'agua', nivel: 2 },
+  'chefe-dragao-bruma': { elemento: 'vento', nivel: 2 },
+  'sapo-nevoa': { elemento: 'agua', nivel: 2 },
+  'espectro-lama': { elemento: 'veneno', nivel: 2 },
+  'capa-brejo': { elemento: 'agua', nivel: 2 },
+  'chefe-sapo-abissal': { elemento: 'agua', nivel: 3 },
+  'lagarto-ambar': { elemento: 'terra', nivel: 2 },
+  'serpente-duna': { elemento: 'veneno', nivel: 2 },
+  'toupeira-areia': { elemento: 'terra', nivel: 2 },
+  'chefe-ciclope-dunas': { elemento: 'fogo', nivel: 3 },
+  'gargula-quartzo': { elemento: 'terra', nivel: 2 },
+  'lanceiro-espelho': { elemento: 'sagrado', nivel: 2 },
+  'coruja-cristal': { elemento: 'vento', nivel: 2 },
+  'chefe-samurai-vidro': { elemento: 'sagrado', nivel: 3 },
+  'cranio-errante': { elemento: 'sombra', nivel: 2 },
+  'cranio-espectral': { elemento: 'agua', nivel: 2 },
+  'alma-catacumba': { elemento: 'sombra', nivel: 3 },
+  'chefe-espirito-catacumbas': { elemento: 'sombra', nivel: 3 },
+  'cao-magma': { elemento: 'fogo', nivel: 3 },
+  'colosso-ferro': { elemento: 'terra', nivel: 3 },
+  'aranha-brasa': { elemento: 'fogo', nivel: 3 },
+  'chefe-senhor-forja': { elemento: 'fogo', nivel: 3 },
+  'grifo-aurora': { elemento: 'vento', nivel: 3 },
+  'guardiao-astral': { elemento: 'sagrado', nivel: 3 },
+  'draco-aurora': { elemento: 'vento', nivel: 3 },
+  'chefe-dragao-estelar': { elemento: 'sagrado', nivel: 3 },
+};
+
+export function obterElementoMonstro(def: DefinicaoMonstro): {
+  elemento: Elemento;
+  nivel: 1 | 2 | 3;
+} {
+  if (def.elemento) {
+    return { elemento: def.elemento, nivel: def.nivelElemento ?? 1 };
+  }
+  return ELEMENTO_POR_MONSTRO[def.id] ?? { elemento: 'neutro', nivel: 1 };
+}
 
 export function buscarMapaPorId(mapaId: string): DefinicaoMapa {
   return MAPAS.find((m) => m.id === mapaId) ?? MAPAS[0];
