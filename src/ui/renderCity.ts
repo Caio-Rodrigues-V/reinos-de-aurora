@@ -32,6 +32,7 @@ import {
 import { CATALOGO_CLASSES } from '../game/data/classes';
 import type { ClasseId, ItemNaMochila, Personagem } from '../game/types';
 import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
+import { tocarSomUiComprar, tocarSomUiErro } from './sound';
 
 export interface EstadoCidadeUi {
   abaFerreiro: 'refinar' | 'criar';
@@ -145,6 +146,8 @@ export function renderizarCidade(
       const res = comprarItemLoja(personagem, itemId, 1);
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
+      if (res.sucesso) tocarSomUiComprar();
+      else tocarSomUiErro();
       aoAtualizar();
     });
     btns.appendChild(btnComprar1);
@@ -159,6 +162,8 @@ export function renderizarCidade(
         const res = comprarItemLoja(personagem, itemId, 5);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
+        if (res.sucesso) tocarSomUiComprar();
+        else tocarSomUiErro();
         aoAtualizar();
       });
       btns.appendChild(btnComprar5);

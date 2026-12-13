@@ -411,9 +411,13 @@ export function renderizarMochila(
 
   if (itensFiltrados.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'bot-hint';
+    empty.className = 'empty-state-box';
     empty.style.gridColumn = '1 / -1';
-    empty.textContent = 'Nenhum item encontrado com esse filtro.';
+    empty.innerHTML = `
+      <img src="/assets/ninja/Items/Treasure/BigTreasureChest.png" width="36" height="36" style="image-rendering:pixelated;opacity:0.85" alt="" />
+      <strong>Mochila vazia neste filtro</strong>
+      <span>Cace monstros no mapa ou visite o Mercador na Cidade para conseguir itens.</span>
+    `;
     bagGrid.appendChild(empty);
   } else {
     for (const item of itensFiltrados) {

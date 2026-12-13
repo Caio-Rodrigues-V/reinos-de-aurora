@@ -10,7 +10,10 @@ import {
   VALOR_MAXIMO_ATRIBUTO,
 } from '../game/data/attributes';
 import { CATALOGO_CLASSES } from '../game/data/classes';
+import { buscarDefinicaoItem } from '../game/data/items';
+import { iconeItem } from '../game/data/itemIcones';
 import { bonusAtributoClasse, calcularEstatisticas } from '../game/formulas';
+import { desenharAtorNinja } from './art/ninjaArt';
 import type {
   AtributoId,
   EstatisticasDerivadas,
@@ -49,6 +52,53 @@ export function renderizarConteudoFicha(
 ): void {
   const stats = calcularEstatisticas(personagem);
   container.innerHTML = '';
+
+  // Retrato animado do personagem + equipamentos no topo
+  const heroCard = document.createElement('div');
+  heroCard.className = 'sheet-hero-card';
+  const canvasHero = document.createElement('canvas');
+  canvasHero.width = 64;
+  canvasHero.height = 64;
+  canvasHero.className = 'sheet-hero-canvas';
+  const ctxHero = canvasHero.getContext('2d');
+  if (ctxHero) {
+    ctxHero.imageSmoothingEnabled = false;
+    ctxHero.scale(3, 3);
+    desenharAtorNinja(ctxHero, {
+      tipo: 'classe',
+      id: personagem.classe,
+      visualAprendizId: personagem.visualAprendizId,
+      x: 10.5,
+      y: 16,
+      direcao: 0,
+      anim: 'parado',
+      tempoSeg: performance.now() / 1000,
+    });
+  }
+  const heroInfo = document.createElement('div');
+  heroInfo.className = 'sheet-hero-info';
+  const clDef = CATALOGO_CLASSES[personagem.classe];
+  const eqItems = Object.values(personagem.equipamentos ?? {})
+    .filter((eq): eq is NonNullable<typeof eq> => Boolean(eq))
+    .slice(0, 8);
+  const eqHtml =
+    eqItems.length > 0
+      ? eqItems
+          .map((eq) => {
+            const defI = buscarDefinicaoItem(eq.itemId);
+            return `<span class="delta-chip" style="padding:2px 5px;display:inline-flex;align-items:center;gap:4px"><img src="${iconeItem(eq.itemId)}" width="16" height="16" style="image-rendering:pixelated" alt="" />${defI?.nome ?? eq.itemId}${eq.nivelRefino > 0 ? ` +${eq.nivelRefino}` : ''}</span>`;
+          })
+          .join('')
+      : '<span style="font-size:11px;color:#9ca3b8">Sem equipamentos equipados</span>';
+  heroInfo.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <strong style="font-size:15px;color:#ffd75e">${personagem.nome}</strong>
+      <span class="points-pill">${clDef?.nome ?? personagem.classe} · Nv.${personagem.nivelBase} (Cl.${personagem.nivelClasse})</span>
+    </div>
+    <div class="tooltip-deltas" style="margin-top:4px">${eqHtml}</div>
+  `;
+  heroCard.append(canvasHero, heroInfo);
+  container.appendChild(heroCard);
 
   const grid = document.createElement('div');
   grid.className = 'sheet-grid';
@@ -132,6 +182,14 @@ export function renderizarConteudoFicha(
     });
 
     row.append(info, valEl, costEl, btnPlus);
+
+    const barWrap = document.createElement('div');
+    barWrap.className = 'bar-track';
+    barWrap.style.cssText = 'grid-column:1 / -1;height:5px;margin-top:3px';
+    const pctAttr = Math.min(100, Math.round(((valor + bClasse) / VALOR_MAXIMO_ATRIBUTO) * 100));
+    barWrap.innerHTML = `<div class="bar-fill bar-xp" style="width:${pctAttr}%"></div>`;
+    row.appendChild(barWrap);
+
     attrList.appendChild(row);
   }
 
@@ -196,8 +254,14 @@ export function renderizarConteudoFicha(
 
   const btnSugerido = document.createElement('button');
   btnSugerido.type = 'button';
-  btnSugerido.className = 'btn btn-tab active';
-  btnSugerido.textContent = 'Distribuir sugerido';
+  btnSugerido.className =
+    personagem.pontosAtributoLivres > 0
+      ? 'btn btn-tab active btn-highlight-pulse'
+      : 'btn btn-tab active';
+  btnSugerido.textContent =
+    personagem.pontosAtributoLivres > 0
+      ? `Distribuir sugerido (${personagem.pontosAtributoLivres})`
+      : 'Distribuir sugerido';
   btnSugerido.disabled = personagem.pontosAtributoLivres <= 0;
   btnSugerido.addEventListener('click', () => {
     const attrs =

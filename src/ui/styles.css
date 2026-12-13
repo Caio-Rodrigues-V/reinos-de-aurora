@@ -246,12 +246,18 @@ body {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, filter 0.12s ease;
 }
 
 .btn:hover:not(:disabled) {
   border-color: var(--accent);
   background: #222d4d;
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -974,6 +980,17 @@ body {
   image-rendering: pixelated;
 }
 
+@keyframes windowPopIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
 .game-window {
   position: absolute;
   top: 76px;
@@ -984,6 +1001,7 @@ body {
   max-height: calc(100vh - 150px);
   display: flex;
   flex-direction: column;
+  animation: windowPopIn 0.12s ease-out;
 }
 
 .game-window-header {
@@ -1053,7 +1071,7 @@ body {
     height: 48px;
   }
   #hud-target-panel {
-    top: 96px !important;
+    top: 114px !important;
     left: 4px !important;
     transform: none !important;
     width: min(210px, 56vw) !important;
@@ -1070,7 +1088,7 @@ body {
     display: none;
   }
   .hud-bottom-center {
-    bottom: 70px;
+    bottom: 64px;
     left: 50%;
     width: calc(100vw - 8px);
     justify-content: center;
@@ -1087,12 +1105,14 @@ body {
     width: 42px;
     height: 42px;
   }
-  .hud-bottom-right {
+  .hud-bottom-right,
+  .hud-bottom-right.hud-bottom-right-grouped {
     right: 4px;
     left: 4px;
     bottom: 4px;
     display: flex;
-    flex-direction: row;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
     overflow-x: auto;
     gap: 4px;
     padding: 4px;
@@ -1444,6 +1464,50 @@ body {
   .inv-grid {
     grid-template-columns: repeat(5, 44px);
   }
+}
+
+.btn-highlight-pulse {
+  box-shadow: 0 0 0 2px rgba(255, 215, 94, 0.7), 0 0 12px rgba(77, 208, 225, 0.55);
+  border-color: #ffd75e !important;
+}
+
+.sheet-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(13, 11, 18, 0.65);
+  border: 1px solid var(--border);
+}
+
+.sheet-hero-canvas {
+  image-rendering: pixelated;
+  background: rgba(25, 20, 38, 0.8);
+  border: 1px solid #4e5673;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.sheet-hero-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.empty-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px 12px;
+  text-align: center;
+  border: 1px dashed #414968;
+  border-radius: 8px;
+  background: rgba(13, 11, 18, 0.4);
+  color: #cbd5f0;
+  font-size: 12px;
 }
 
 .hud-bottom-right-grouped {

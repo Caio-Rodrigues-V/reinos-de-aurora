@@ -201,3 +201,21 @@ export function tocarSomCarta(): void {
     tocarTom(523, 1046, 0.28, 'sine', 0.09);
   }
 }
+
+export function tocarSomUiAbrir(): void {
+  tocarTom(420, 620, 0.06, 'sine', 0.04);
+}
+
+export function tocarSomUiFechar(): void {
+  tocarTom(480, 300, 0.06, 'sine', 0.035);
+}
+
+export function tocarSomUiComprar(): void {
+  if (!tocarArquivoSfx('/assets/ninja/Audio/Sounds/Menu/Accept.wav', 0.3)) {
+    tocarTom(580, 860, 0.09, 'triangle', 0.05);
+  }
+}
+
+export function tocarSomUiErro(): void {
+  tocarTom(210, 140, 0.1, 'sawtooth', 0.045);
+}

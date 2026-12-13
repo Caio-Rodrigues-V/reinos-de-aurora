@@ -158,6 +158,8 @@ import {
   tocarSomCritico,
   tocarSomLoot,
   tocarSomNivel,
+  tocarSomUiAbrir,
+  tocarSomUiFechar,
 } from './sound';
 import { buscarCartaPorId } from '../game/data/cards';
 import { apagarSaveLocal, existeSaveLocal, salvarJogoLocal } from './storage';
@@ -352,6 +354,11 @@ export function montarAplicacao(
 
   function alternarJanela(alvo: JanelaAtiva): void {
     janelaAtiva = janelaAtiva === alvo ? null : alvo;
+    if (janelaAtiva) {
+      tocarSomUiAbrir();
+    } else {
+      tocarSomUiFechar();
+    }
     if (janelaAtiva === 'mercado') {
       void carregarDadosMercadoRanking(estadoMercadoUi, render);
     } else if (janelaAtiva === 'social') {
@@ -463,6 +470,7 @@ export function montarAplicacao(
       if (janelaAtiva !== null) {
         janelaAtiva = null;
         npcAtivoCidade = null;
+        tocarSomUiFechar();
         render();
         return;
       }
@@ -1713,7 +1721,13 @@ export function montarAplicacao(
 
       const winHeader = document.createElement('div');
       winHeader.className = 'game-window-header';
-      winHeader.innerHTML = `<strong>${TITULOS_JANELAS[janelaAtiva]}</strong>`;
+      const iconeJanela =
+        ICONES_HUD_NINJA[
+          janelaAtiva === 'codice'
+            ? 'mais'
+            : (janelaAtiva as keyof typeof ICONES_HUD_NINJA)
+        ] ?? ICONES_HUD_NINJA.mais;
+      winHeader.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px"><img src="${iconeJanela}" width="18" height="18" style="image-rendering:pixelated" alt="" /><strong>${TITULOS_JANELAS[janelaAtiva]}</strong></span>`;
 
       const btnClose = document.createElement('button');
       btnClose.type = 'button';
@@ -1722,6 +1736,7 @@ export function montarAplicacao(
       btnClose.textContent = window.innerWidth <= 768 ? '← Voltar' : 'X';
       btnClose.addEventListener('click', () => {
         janelaAtiva = null;
+        tocarSomUiFechar();
         render();
       });
       winHeader.appendChild(btnClose);

@@ -251,11 +251,19 @@ export function renderizarHabilidades(
   gridStage.className = 'rpg-skill-grid-stage';
 
   // Linhas SVG entre skill e requisitos
+  const maxCol = Math.max(1, ...skillsAba.map((s) => s.pos.col));
+  const maxLin = Math.max(0, ...skillsAba.map((s) => s.pos.lin));
+  const cols = maxCol + 1;
+  const lins = maxLin + 1;
+
   const svgNs = 'http://www.w3.org/2000/svg';
   const svgLines = document.createElementNS(svgNs, 'svg');
   svgLines.setAttribute('class', 'rpg-skill-lines');
-  svgLines.setAttribute('viewBox', '0 0 700 500');
+  svgLines.setAttribute('viewBox', `0 0 ${cols * 100} ${lins * 100}`);
   svgLines.setAttribute('preserveAspectRatio', 'none');
+
+  gridStage.style.width = `${cols * 68}px`;
+  gridStage.style.height = `${lins * 68}px`;
 
   for (const sk of skillsAba) {
     for (const req of sk.requisitos ?? []) {
@@ -284,6 +292,8 @@ export function renderizarHabilidades(
 
   const gridSlots = document.createElement('div');
   gridSlots.className = 'rpg-skill-grid';
+  gridSlots.style.gridTemplateColumns = `repeat(${cols}, minmax(56px, 1fr))`;
+  gridSlots.style.gridTemplateRows = `repeat(${lins}, minmax(56px, 1fr))`;
 
   for (const sk of skillsAba) {
     const nivelReal = personagem.habilidadesAprendidas[sk.id] ?? 0;
