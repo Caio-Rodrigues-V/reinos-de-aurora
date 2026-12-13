@@ -87,6 +87,7 @@ export interface OpcoesDesenhoNinja {
   tipo: 'classe' | 'monstro';
   id: string;
   visualAprendizId?: string;
+  paletaFiltro?: string;
   x: number;
   y: number;
   direcao: Direcao4;
@@ -142,6 +143,9 @@ export function desenharAtorNinja(
   ctx.imageSmoothingEnabled = false;
   if (op.alpha !== undefined) {
     ctx.globalAlpha = Math.max(0, Math.min(1, op.alpha));
+  }
+  if (op.paletaFiltro) {
+    ctx.filter = op.paletaFiltro;
   }
 
   const dw = Math.round((ehBossStrip ? 18 : 16) * esc);

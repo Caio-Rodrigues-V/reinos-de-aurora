@@ -18,6 +18,79 @@ const PALAVRAS_BLOQUEADAS = [
   'lixo',
 ];
 
+export const NOMES_RESERVADOS = [
+  'admin',
+  'gm',
+  'moderador',
+  'mod',
+  'suporte',
+  'reinos',
+  'aurora',
+  'sistema',
+  'staff',
+  'dev',
+];
+
+export function validarNick(nickRaw: string): {
+  valido: boolean;
+  nickLimpo: string;
+  motivo?: string;
+} {
+  if (nickRaw !== nickRaw.trim()) {
+    return {
+      valido: false,
+      nickLimpo: nickRaw.trim(),
+      motivo: 'Não pode começar nem terminar com espaço.',
+    };
+  }
+  const nick = nickRaw;
+  if (nick.length < 3 || nick.length > 16) {
+    return {
+      valido: false,
+      nickLimpo: nick,
+      motivo: 'Use entre 3 e 16 caracteres.',
+    };
+  }
+  if (/ {2,}/.test(nick)) {
+    return {
+      valido: false,
+      nickLimpo: nick,
+      motivo: 'Use apenas espaço único entre palavras.',
+    };
+  }
+  if (!/^[a-zA-ZÀ-ÿ0-9_ ]+$/.test(nick)) {
+    return {
+      valido: false,
+      nickLimpo: nick,
+      motivo: 'Use apenas letras, números, _ e espaço único.',
+    };
+  }
+  const lower = nick.toLowerCase();
+  if (NOMES_RESERVADOS.some((r) => lower === r || lower.includes(`${r}_`) || lower.startsWith(`${r} `))) {
+    return {
+      valido: false,
+      nickLimpo: nick,
+      motivo: 'Nome reservado pela administração.',
+    };
+  }
+  if (filtrarPalavroes(nick) !== nick) {
+    return {
+      valido: false,
+      nickLimpo: nick,
+      motivo: 'Nome contém palavra bloqueada.',
+    };
+  }
+  return { valido: true, nickLimpo: nick };
+}
+
+export function gerarSugestoesNick(nickBase: string): string[] {
+  const limpo = nickBase
+    .trim()
+    .replace(/[^a-zA-ZÀ-ÿ0-9_]/g, '')
+    .slice(0, 12) || 'Aventureiro';
+  return [`${limpo}_01`, `${limpo}_BR`, `${limpo.slice(0, 10)}_77`];
+}
+
 export function filtrarPalavroes(texto: string): string {
   let resultado = texto;
   for (const palavra of PALAVRAS_BLOQUEADAS) {

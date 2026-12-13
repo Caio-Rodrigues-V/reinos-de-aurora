@@ -4,7 +4,11 @@ import {
   type EstadoCaca,
   type EventoVisualCombate,
 } from '../../game/combat';
-import { ARTE_MAPAS, type TipoFxNinja } from '../../game/data/arte';
+import {
+  ARTE_MAPAS,
+  montarFiltroPaleta,
+  type TipoFxNinja,
+} from '../../game/data/arte';
 import { NPCS_CIDADE } from '../../game/data/cidade';
 import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeItem } from '../../game/data/itemIcones';
@@ -993,6 +997,10 @@ export class RenderizadorMapa60fps {
           tipo: 'classe',
           id: personagem.classe,
           visualAprendizId: personagem.visualAprendizId,
+          paletaFiltro: montarFiltroPaleta(
+            personagem.paletaCabelo,
+            personagem.paletaRoupa
+          ),
           x: jx,
           y: jy,
           direcao: dirJog,

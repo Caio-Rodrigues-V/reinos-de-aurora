@@ -2,12 +2,30 @@
 create table if not exists public.characters (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  nome text not null check (char_length(nome) between 1 and 24),
+  nome text not null check (char_length(nome) between 3 and 16),
+  nome_lower text generated always as (lower(nome)) stored,
   data jsonb not null,
   updated_at timestamptz not null default now()
 );
 
 create index if not exists idx_characters_user_id on public.characters(user_id);
+create unique index if not exists idx_characters_nome_lower on public.characters(nome_lower);
+
+create or replace function public.nick_disponivel(p_nome text)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    char_length(trim(p_nome)) between 3 and 16
+    and lower(trim(p_nome)) not in ('admin', 'gm', 'moderador', 'mod', 'suporte', 'reinos', 'aurora', 'sistema', 'staff', 'dev')
+    and not exists (
+      select 1 from public.characters c where c.nome_lower = lower(trim(p_nome))
+    );
+$$;
+
+grant execute on function public.nick_disponivel(text) to anon, authenticated;
 
 -- Ativa Row Level Security
 alter table public.characters enable row level security;

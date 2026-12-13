@@ -201,6 +201,30 @@ export async function sairDaConta(): Promise<void> {
   await sb.auth.signOut();
 }
 
+export async function verificarNickDisponivelNuvem(
+  nome: string
+): Promise<boolean | null> {
+  const sb = obterSupabase();
+  if (!sb) return null;
+  const { data, error } = await sb.rpc('nick_disponivel', {
+    p_nome: nome.trim(),
+  });
+  if (error) return null;
+  return Boolean(data);
+}
+
+export async function sugerirNicksLivresNuvem(
+  candidatos: string[]
+): Promise<string[]> {
+  if (!obterSupabase()) return candidatos;
+  const livres: string[] = [];
+  for (const cand of candidatos) {
+    const ok = await verificarNickDisponivelNuvem(cand);
+    if (ok) livres.push(cand);
+  }
+  return livres.length > 0 ? livres : candidatos;
+}
+
 export async function listarPersonagensNuvem(): Promise<{
   sucesso: boolean;
   itens: PersonagemNuvem[];

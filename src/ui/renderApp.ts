@@ -1,5 +1,4 @@
 import type { AcaoJogo } from '../game/actions';
-import { filtrarPalavroes } from '../game/chatFilter';
 import {
   DURACAO_TICK_MS,
   MAPA_ALTURA,
@@ -24,7 +23,6 @@ import {
 } from '../game/dailyLogin';
 import {
   ICONES_HUD_NINJA,
-  VISUAIS_APRENDIZ,
   obterArteClasse,
   obterArteMonstro,
 } from '../game/data/arte';
@@ -87,6 +85,14 @@ import {
   renderizarCartas,
   type EstadoCartasUi,
 } from './renderCards';
+import {
+  carregarSlotsLocais,
+  criarEstadoCriacaoPadrao,
+  renderizarTelaCriacao3Passos,
+  renderizarTelaSeusPersonagens,
+  salvarSlotsLocais,
+  type SlotPersonagemLocal,
+} from './renderCharacterSelect';
 import {
   renderizarConteudoFicha,
   type EstadoFichaUi,
@@ -165,8 +171,11 @@ import { buscarCartaPorId } from '../game/data/cards';
 import { apagarSaveLocal, existeSaveLocal, salvarJogoLocal } from './storage';
 import {
   assinarChatRealtime,
+  criarPersonagemNuvem,
   enviarAcaoServidor,
   enviarMensagemChatNuvem,
+  excluirPersonagemNuvem,
+  listarPersonagensNuvem,
   sincronizarPersonagemNuvem,
 } from './supabase';
 
@@ -235,12 +244,13 @@ export function montarAplicacao(
   let menuMobileAberto = false;
   let subAbaMais: SubAbaMais = 'analise';
   let janelaPos: { x: number; y: number } | null = null;
-  let telaInicial: 'titulo' | 'criacao' | null = existeSaveLocal()
+  let telaInicial: 'titulo' | 'selecao' | 'criacao' | null = existeSaveLocal()
     ? 'titulo'
     : 'criacao';
-  let criacaoNome = 'Viajante';
-  let criacaoVisual: string = VISUAIS_APRENDIZ[0].id;
-  let criacaoErro = '';
+  let estadoCriacao = criarEstadoCriacaoPadrao();
+  let slotsLocais: SlotPersonagemLocal[] = carregarSlotsLocais(save);
+  let excluindoSlotId: string | null = null;
+  let textoDelSlot = '';
 
   const estadoFicha: EstadoFichaUi = {
     atributoFocado: 'forca',
@@ -1314,6 +1324,7 @@ export function montarAplicacao(
             </div>
           </div>
           <button type="button" class="btn btn-tab active" id="btn-titulo-continuar">Continuar</button>
+          <button type="button" class="btn" id="btn-titulo-personagens">Seus personagens</button>
           <button type="button" class="btn" id="btn-titulo-novo">Novo jogo</button>
         </div>
       `;
@@ -1322,87 +1333,127 @@ export function montarAplicacao(
         telaInicial = null;
         render();
       });
+      overlay.querySelector('#btn-titulo-personagens')?.addEventListener('click', () => {
+        slotsLocais = carregarSlotsLocais(save);
+        excluindoSlotId = null;
+        textoDelSlot = '';
+        telaInicial = 'selecao';
+        if (estadoNuvemUi.usuario) {
+          void listarPersonagensNuvem().then((r) => {
+            estadoNuvemUi.personagens = r.itens;
+            render();
+          });
+        }
+        render();
+      });
       overlay.querySelector('#btn-titulo-novo')?.addEventListener('click', () => {
+        estadoCriacao = criarEstadoCriacaoPadrao();
         telaInicial = 'criacao';
         render();
       });
+    } else if (telaInicial === 'selecao') {
+      renderizarTelaSeusPersonagens(viewport, {
+        online: Boolean(estadoNuvemUi.usuario),
+        personagensNuvem: estadoNuvemUi.personagens,
+        slotsLocais,
+        excluindoId: excluindoSlotId,
+        textoConfirmacaoExclusao: textoDelSlot,
+        aoDefinirExcluindo: (id, txt) => {
+          excluindoSlotId = id;
+          textoDelSlot = txt;
+          render();
+        },
+        aoJogarLocal: (slot) => {
+          save = slot.save;
+          telaInicial = null;
+          janelaAtiva = null;
+          salvarJogoLocal(save);
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+        },
+        aoJogarNuvem: (p) => {
+          estadoNuvemUi.personagemAtivoId = p.id;
+          save = p.data;
+          telaInicial = null;
+          janelaAtiva = null;
+          salvarJogoLocal(save);
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+        },
+        aoExcluirLocal: (id) => {
+          slotsLocais = slotsLocais.filter((s) => s.id !== id);
+          if (slotsLocais.length === 0) {
+            slotsLocais = [{ id: 'local-1', save: criarSavePadrao() }];
+          }
+          salvarSlotsLocais(slotsLocais);
+          excluindoSlotId = null;
+          textoDelSlot = '';
+          render();
+        },
+        aoExcluirNuvem: (id) => {
+          void excluirPersonagemNuvem(id).then(() =>
+            listarPersonagensNuvem().then((r) => {
+              estadoNuvemUi.personagens = r.itens;
+              excluindoSlotId = null;
+              textoDelSlot = '';
+              render();
+            })
+          );
+        },
+        aoIrParaCriacao: () => {
+          estadoCriacao = criarEstadoCriacaoPadrao();
+          telaInicial = 'criacao';
+          render();
+        },
+        aoVoltarTitulo: () => {
+          telaInicial = 'titulo';
+          render();
+        },
+      });
     } else if (telaInicial === 'criacao') {
-      const overlay = document.createElement('section');
-      overlay.className = 'game-window';
-      overlay.style.maxWidth = '460px';
-      overlay.style.top = '50%';
-      overlay.style.left = '50%';
-      overlay.style.transform = 'translate(-50%, -50%)';
-      overlay.style.zIndex = '60';
-      overlay.innerHTML = `
-        <div class="game-window-header"><strong>Criar Personagem</strong></div>
-        <div class="game-window-body" style="display:flex;flex-direction:column;gap:10px">
-          <label style="font-size:13px">Nome do herói (3 a 16 letras):
-            <input id="input-criacao-nome" class="name-input" type="text" maxlength="16" value="${criacaoNome}" style="width:100%;margin-top:4px" />
-          </label>
-          <div style="font-size:13px">Escolha o visual inicial:</div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px" id="criacao-visuais"></div>
-          ${criacaoErro ? `<div class="feedback error">${criacaoErro}</div>` : ''}
-          <div class="slot-buttons">
-            <button type="button" class="btn btn-tab active" id="btn-criacao-iniciar">Começar jornada</button>
-            ${
-              existeSaveLocal()
-                ? '<button type="button" class="btn" id="btn-criacao-voltar">Voltar</button>'
-                : ''
+      renderizarTelaCriacao3Passos(
+        viewport,
+        estadoCriacao,
+        Boolean(estadoNuvemUi.usuario),
+        render,
+        (dados) => {
+          const novoSave = criarSavePadrao();
+          novoSave.personagem.nome = dados.nome;
+          novoSave.personagem.visualAprendizId = dados.visualId;
+          novoSave.personagem.paletaCabelo = dados.paletaCabelo;
+          novoSave.personagem.paletaRoupa = dados.paletaRoupa;
+          novoSave.personagem.caminhoClassePretendido = dados.caminhoClasse;
+          novoSave.tutorialPasso = 0;
+
+          save = novoSave;
+          const novoId = `local-${Date.now()}`;
+          slotsLocais = [...slotsLocais.slice(-3), { id: novoId, save: novoSave }];
+          salvarSlotsLocais(slotsLocais);
+          salvarJogoLocal(save);
+
+          if (estadoNuvemUi.usuario) {
+            void criarPersonagemNuvem(novoSave).then((r) => {
+              if (r.id) {
+                estadoNuvemUi.personagemAtivoId = r.id;
+                void listarPersonagensNuvem().then((l) => {
+                  estadoNuvemUi.personagens = l.itens;
+                });
+              }
+            });
+          }
+
+          telaInicial = null;
+          janelaAtiva = null;
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+        },
+        existeSaveLocal()
+          ? () => {
+              telaInicial = 'selecao';
+              render();
             }
-          </div>
-        </div>
-      `;
-      const visGrid = overlay.querySelector('#criacao-visuais')!;
-      for (const v of VISUAIS_APRENDIZ) {
-        const arteV = obterArteClasse('aprendiz', v.id);
-        const btnV = document.createElement('button');
-        btnV.type = 'button';
-        btnV.className = criacaoVisual === v.id ? 'btn btn-tab active' : 'btn';
-        btnV.style.display = 'flex';
-        btnV.style.flexDirection = 'column';
-        btnV.style.alignItems = 'center';
-        btnV.style.gap = '4px';
-        btnV.style.padding = '6px';
-        btnV.innerHTML = `<img src="${arteV.faceset}" width="32" height="32" style="image-rendering:pixelated" alt="" /><span style="font-size:11px">${v.nome}</span>`;
-        btnV.addEventListener('click', () => {
-          criacaoVisual = v.id;
-          render();
-        });
-        visGrid.appendChild(btnV);
-      }
-      viewport.appendChild(overlay);
-      const inpNome = overlay.querySelector('#input-criacao-nome') as HTMLInputElement;
-      inpNome.addEventListener('input', () => {
-        criacaoNome = inpNome.value;
-      });
-      overlay.querySelector('#btn-criacao-voltar')?.addEventListener('click', () => {
-        telaInicial = 'titulo';
-        render();
-      });
-      overlay.querySelector('#btn-criacao-iniciar')?.addEventListener('click', () => {
-        const limpo = inpNome.value.trim();
-        const letras = limpo.replace(/[^a-zA-ZÀ-ÿ0-9 _-]/g, '');
-        if (letras.length < 3 || letras.length > 16) {
-          criacaoErro = 'O nome precisa ter entre 3 e 16 caracteres válidos.';
-          render();
-          return;
-        }
-        if (filtrarPalavroes(limpo) !== limpo) {
-          criacaoErro = 'Escolha outro nome sem palavras bloqueadas.';
-          render();
-          return;
-        }
-        save = criarSavePadrao();
-        save.personagem.nome = limpo;
-        save.personagem.visualAprendizId = criacaoVisual;
-        save.tutorialPasso = 0;
-        criacaoErro = '';
-        telaInicial = null;
-        janelaAtiva = null;
-        salvarJogoLocal(save);
-        render();
-      });
+          : undefined
+      );
     }
 
     // Ordem estrita: criação -> escolha da trilha -> tutorial (nunca 2 modais juntos)

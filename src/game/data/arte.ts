@@ -49,7 +49,36 @@ export const VISUAIS_APRENDIZ = [
   { id: 'EggBoy', nome: 'Aventureiro' },
   { id: 'EggGirl', nome: 'Exploradora' },
   { id: 'Child', nome: 'Novato' },
+  { id: 'Eskimo', nome: 'Nômade' },
+  { id: 'FighterWhite', nome: 'Discípulo' },
 ] as const;
+
+export const PALETAS_CABELO = [
+  { id: 'padrao', nome: 'Padrão', cor: '#d4a373', filtro: '' },
+  { id: 'castanho', nome: 'Castanho', cor: '#6f4e37', filtro: 'sepia(0.35) saturate(1.1)' },
+  { id: 'dourado', nome: 'Dourado', cor: '#ffd166', filtro: 'hue-rotate(18deg) saturate(1.3)' },
+  { id: 'prata', nome: 'Prata', cor: '#cbd5f0', filtro: 'saturate(0.35) brightness(1.12)' },
+  { id: 'rubro', nome: 'Rubro', cor: '#e63946', filtro: 'hue-rotate(-32deg) saturate(1.35)' },
+  { id: 'esmeralda', nome: 'Esmeralda', cor: '#52b788', filtro: 'hue-rotate(95deg) saturate(1.2)' },
+] as const;
+
+export const PALETAS_ROUPA = [
+  { id: 'padrao', nome: 'Padrão', cor: '#8b93a7', filtro: '' },
+  { id: 'safira', nome: 'Safira', cor: '#4cc9f0', filtro: 'hue-rotate(170deg) saturate(1.15)' },
+  { id: 'carmesim', nome: 'Carmesim', cor: '#c9184a', filtro: 'hue-rotate(-25deg) saturate(1.25)' },
+  { id: 'obsidiana', nome: 'Obsidiana', cor: '#3b3f54', filtro: 'brightness(0.84) contrast(1.15)' },
+  { id: 'floresta', nome: 'Floresta', cor: '#5fae4f', filtro: 'hue-rotate(78deg) saturate(1.15)' },
+  { id: 'ametista', nome: 'Ametista', cor: '#9d4edd', filtro: 'hue-rotate(240deg) saturate(1.2)' },
+] as const;
+
+export function montarFiltroPaleta(
+  paletaCabelo?: string,
+  paletaRoupa?: string
+): string {
+  const f1 = PALETAS_CABELO.find((p) => p.id === paletaCabelo)?.filtro ?? '';
+  const f2 = PALETAS_ROUPA.find((p) => p.id === paletaRoupa)?.filtro ?? '';
+  return [f1, f2].filter(Boolean).join(' ');
+}
 
 export const ARTE_CLASSES: Record<string, ArteAtorNinja> = {
   aprendiz: actorClasse('aprendiz', 'Boy'),

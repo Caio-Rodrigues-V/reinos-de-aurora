@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { criarConfiguracaoBotPadrao } from '../bot';
 import { calcularBonusAlbum } from '../cards';
 import { criarPersonagem } from '../character';
+import { validarNick } from '../chatFilter';
 import {
   criarEstadoCaca,
   moverJogadorParaCelula,
@@ -241,5 +242,15 @@ describe('Regras principais de progressão, drops e sistemas', () => {
         expect(estado.emCidade).toBe(true);
       }
     }
+  });
+
+  it('C2: valida regras de nick e nomes reservados', () => {
+    expect(validarNick('ab').valido).toBe(false);
+    expect(validarNick(' admin').valido).toBe(false);
+    expect(validarNick('admin').valido).toBe(false);
+    expect(validarNick('Reinos_GM').valido).toBe(false);
+    expect(validarNick('A  B').valido).toBe(false);
+    expect(validarNick('Kael_01').valido).toBe(true);
+    expect(validarNick('Cavaleiro Sol').valido).toBe(true);
   });
 });

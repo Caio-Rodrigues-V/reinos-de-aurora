@@ -120,6 +120,9 @@ export interface Personagem {
   almasEstelares: number;
   transcendido: boolean;
   visualAprendizId?: string;
+  paletaCabelo?: string;
+  paletaRoupa?: string;
+  caminhoClassePretendido?: ClasseId;
   selosCaca?: number;
   titulo?: string | null;
   buffsTemporarios?: {

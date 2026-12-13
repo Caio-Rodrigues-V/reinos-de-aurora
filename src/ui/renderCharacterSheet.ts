@@ -264,8 +264,14 @@ export function renderizarConteudoFicha(
       : 'Distribuir sugerido';
   btnSugerido.disabled = personagem.pontosAtributoLivres <= 0;
   btnSugerido.addEventListener('click', () => {
+    const classeRef =
+      (personagem.classe === 'aprendiz' ||
+        personagem.classe === 'aprendiz-celeste') &&
+      personagem.caminhoClassePretendido
+        ? personagem.caminhoClassePretendido
+        : personagem.classe;
     const attrs =
-      CATALOGO_CLASSES[personagem.classe]?.atributosClasse ?? [
+      CATALOGO_CLASSES[classeRef]?.atributosClasse ?? [
         'forca',
         'vitalidade',
       ];
