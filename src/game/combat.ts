@@ -53,6 +53,19 @@ export type SeloRisco = 'Seguro' | 'Cuidado' | 'Arriscado';
 
 export type StatusEfeito = 'veneno' | 'atordoar' | 'congelar' | 'sangramento';
 
+export type TipoEventoMapa =
+  | 'horda'
+  | 'hora_dourada'
+  | 'monstro_dourado'
+  | 'invasao';
+
+export interface EventoMapaAtivo {
+  tipo: TipoEventoMapa;
+  nome: string;
+  descricao: string;
+  ticksRestantes: number;
+}
+
 export interface StatusAtivo {
   tipo: StatusEfeito;
   ticksRestantes: number;
@@ -74,6 +87,8 @@ export interface MonstroNoMapa {
   hpMaximo: number;
   isElite: boolean;
   isChefe?: boolean;
+  isDourado?: boolean;
+  isEventoTemp?: boolean;
   ticksRestantesDespawn?: number;
   vivo: boolean;
   ticksRespawnRestantes: number;
@@ -185,6 +200,8 @@ export interface EstadoCaca {
   abatesPorMapa?: Record<string, number>;
   avisoChefe?: string | null;
   chefesDerrotados?: Record<string, number>;
+  eventoMapa?: EventoMapaAtivo | null;
+  ticksAteEventoMapa?: number;
 }
 
 export const TAMANHO_CELULA = 16;
@@ -697,6 +714,7 @@ export function selecionarMapa(
   estado.mapaAtualId = mapa.id;
   estado.acumuladorAtaqueJogador = 0;
   estado.avisoChefe = null;
+  estado.eventoMapa = null;
   popularMapa(estado, mapa);
 
   if (estado.cacando && !estado.emCidade) {
@@ -1173,6 +1191,103 @@ function coletarLoot(
   estado.alvoLootUid = null;
 }
 
+function atualizarEventoMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
+  if (estado.eventoMapa) {
+    estado.eventoMapa.ticksRestantes -= 1;
+    if (estado.eventoMapa.ticksRestantes <= 0) {
+      registrarLog(estado, `[EVENTO] ${estado.eventoMapa.nome} terminou.`);
+      estado.eventoMapa = null;
+      estado.monstrosNoMapa = estado.monstrosNoMapa.filter((m) => !m.isEventoTemp);
+      const rProx = rngInteiro(estado.seed, 36000, 72000);
+      estado.seed = rProx.proximaSeed;
+      estado.ticksAteEventoMapa = rProx.valor;
+    }
+    return;
+  }
+
+  if (typeof estado.ticksAteEventoMapa !== 'number') {
+    const rInit = rngInteiro(estado.seed, 36000, 72000);
+    estado.seed = rInit.proximaSeed;
+    estado.ticksAteEventoMapa = rInit.valor;
+  }
+  estado.ticksAteEventoMapa -= 1;
+  if (estado.ticksAteEventoMapa > 0 || estado.emCidade) return;
+
+  const tipos: TipoEventoMapa[] = [
+    'horda',
+    'hora_dourada',
+    'monstro_dourado',
+    'invasao',
+  ];
+  const rTipo = rngInteiro(estado.seed, 0, tipos.length - 1);
+  estado.seed = rTipo.proximaSeed;
+  const tipo = tipos[rTipo.valor];
+
+  if (tipo === 'horda') {
+    estado.eventoMapa = {
+      tipo,
+      nome: 'Horda',
+      descricao: 'O dobro de monstros e +50% XP por 5 min!',
+      ticksRestantes: 6000,
+    };
+    for (let i = 0; i < 6; i += 1) {
+      const m = criarMonstroNoMapa(estado, mapa, false);
+      m.isEventoTemp = true;
+      estado.monstrosNoMapa.push(m);
+    }
+  } else if (tipo === 'hora_dourada') {
+    estado.eventoMapa = {
+      tipo,
+      nome: 'Hora Dourada',
+      descricao: '+100% Coroas por 5 min!',
+      ticksRestantes: 6000,
+    };
+  } else if (tipo === 'monstro_dourado') {
+    const base = mapa.monstros[mapa.monstros.length - 1] ?? mapa.monstros[0];
+    const m = criarMonstroNoMapa(estado, mapa, false);
+    m.definicao = {
+      ...base,
+      nome: `${base.nome} Dourado`,
+      hpMaximo: base.hpMaximo * 4,
+      xpBase: base.xpBase * 3,
+      xpClasse: base.xpClasse * 3,
+      coroas: base.coroas * 5,
+    };
+    m.hpAtual = m.definicao.hpMaximo;
+    m.hpMaximo = m.definicao.hpMaximo;
+    m.isElite = true;
+    m.isDourado = true;
+    m.isEventoTemp = true;
+    estado.monstrosNoMapa.push(m);
+    estado.eventoMapa = {
+      tipo,
+      nome: 'Monstro Dourado',
+      descricao: `${m.definicao.nome} surgiu com muito drop e Coroas!`,
+      ticksRestantes: 6000,
+    };
+  } else {
+    const outros = MAPAS.filter((mp) => mp.id !== mapa.id);
+    const rMapa = rngInteiro(estado.seed, 0, Math.max(0, outros.length - 1));
+    estado.seed = rMapa.proximaSeed;
+    const invasor = outros[rMapa.valor] ?? mapa;
+    for (let i = 0; i < 4; i += 1) {
+      const m = criarMonstroNoMapa(estado, invasor, false);
+      m.isEventoTemp = true;
+      estado.monstrosNoMapa.push(m);
+    }
+    estado.eventoMapa = {
+      tipo,
+      nome: 'Invasão',
+      descricao: `Criaturas de ${invasor.nome} invadiram o mapa!`,
+      ticksRestantes: 6000,
+    };
+  }
+  registrarLog(
+    estado,
+    `[EVENTO] ${estado.eventoMapa.nome}: ${estado.eventoMapa.descricao}`
+  );
+}
+
 export function processarTickCombate(
   personagem: Personagem,
   estado: EstadoCaca,
@@ -1255,6 +1370,7 @@ export function processarTickCombate(
   }
 
   atualizarRespawnsMapa(estado, mapa);
+  atualizarEventoMapa(estado, mapa);
   atualizarMonstrosVivos(estado);
   if (
     personagem.mascoteAtivoId &&
@@ -1703,13 +1819,15 @@ export function processarTickCombate(
         bonusDiario.bonusXpPercent +
         bonusVipXp) /
         100;
+    const multEventoXp = estado.eventoMapa?.tipo === 'horda' ? 1.5 : 1;
+    const multEventoCoroas = estado.eventoMapa?.tipo === 'hora_dourada' ? 2 : 1;
     const xpBaseGanho = Math.floor(
-      alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp
+      alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
     );
     const xpClasseGanho = Math.floor(
-      alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp
+      alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
     );
-    const coroasGanhas = alvo.definicao.coroas * mult;
+    const coroasGanhas = alvo.definicao.coroas * mult * multEventoCoroas;
 
     const subiuBase = ganharXpBase(personagem, xpBaseGanho);
     const subiuClasse = ganharXpClasse(personagem, xpClasseGanho);
@@ -1773,6 +1891,7 @@ export function processarTickCombate(
     }
 
     const multDropVip = isVip ? 1.2 : 1;
+    const multDourado = alvo.isDourado ? 3 : 1;
     const multSorteDrop =
       1 + atributosEfetivos(personagem).atributos.sorte / 200;
     for (const drop of alvo.definicao.tabelaDrops) {
@@ -1781,7 +1900,12 @@ export function processarTickCombate(
           ? 100
           : Math.min(
               90,
-              drop.chancePercent * multNivel * multSorteDrop * multDropVip * mult
+              drop.chancePercent *
+                multNivel *
+                multSorteDrop *
+                multDropVip *
+                mult *
+                multDourado
             );
       const rDrop = proximoRng(estado.seed);
       estado.seed = rDrop.proximaSeed;

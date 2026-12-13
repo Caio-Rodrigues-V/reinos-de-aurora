@@ -1310,6 +1310,15 @@ export function montarAplicacao(
     `;
     viewport.appendChild(bossWrap);
 
+    const evWrap = document.createElement('div');
+    evWrap.id = 'hud-event-wrap';
+    evWrap.className = 'hud-box hud-alert-banner';
+    evWrap.style.top = '96px';
+    evWrap.style.borderColor = '#ffd75e';
+    evWrap.style.display = estadoCaca.eventoMapa ? 'block' : 'none';
+    evWrap.innerHTML = `<strong id="hud-event-nome" style="color:#ffd75e"></strong> <span id="hud-event-desc" style="font-size:11px"></span>`;
+    viewport.appendChild(evWrap);
+
     // Destaque de carta / resumo dormir / retorno offline / login diário
     if (estadoCaca.destaqueCarta) {
       const banner = document.createElement('div');
@@ -1759,6 +1768,26 @@ export function montarAplicacao(
         }
       } else {
         bossWrap.style.display = 'none';
+      }
+    }
+
+    const evWrap = document.getElementById('hud-event-wrap');
+    if (evWrap) {
+      if (estadoCaca.eventoMapa) {
+        evWrap.style.display = 'block';
+        const seg = Math.max(0, Math.ceil(estadoCaca.eventoMapa.ticksRestantes / 20));
+        const min = Math.floor(seg / 60);
+        const rem = seg % 60;
+        const nomeEv = document.getElementById('hud-event-nome');
+        const descEv = document.getElementById('hud-event-desc');
+        if (nomeEv) {
+          nomeEv.textContent = `Evento: ${estadoCaca.eventoMapa.nome} (${min}:${String(rem).padStart(2, '0')})`;
+        }
+        if (descEv) {
+          descEv.textContent = `— ${estadoCaca.eventoMapa.descricao}`;
+        }
+      } else {
+        evWrap.style.display = 'none';
       }
     }
 
