@@ -8,9 +8,11 @@ import {
   calcularRiscoMapa,
   avancarAndarTorreAgora,
   entrarArenaTorre,
+  entrarMasmorra,
   moverJogadorParaCelula,
   processarTickCombate,
   sairArenaTorre,
+  sairMasmorra,
   selecionarMapa,
   usarHabilidadeAtalho,
   usarIscaNoAlvoAtual,
@@ -145,6 +147,8 @@ import {
   type EstadoTrocaDireta,
 } from '../game/trade';
 import { renderizarJanelaTroca } from './renderTrade';
+import { criarEstadoMasmorrasPadrao } from '../game/dungeons';
+import { renderizarMasmorras } from './renderDungeons';
 import { renderizarPerfilJogador } from './renderProfile';
 import {
   carregarConfiguracoesLocais,
@@ -210,6 +214,7 @@ type JanelaAtiva =
   | 'cartas'
   | 'bot'
   | 'cidade'
+  | 'masmorras'
   | 'mapas'
   | 'mercado'
   | 'social'
@@ -234,6 +239,7 @@ const TITULOS_JANELAS: Record<JanelaAtiva, string> = {
   cartas: 'Álbum de Cartas',
   bot: 'Configuração do Bot',
   cidade: 'Cidade — Loja & Refino',
+  masmorras: 'Masmorras de Farm',
   mapas: 'Mapas de Caça',
   mercado: 'Mercado & Ranking',
   social: 'Grupo, Clã & Chat',
@@ -278,6 +284,8 @@ export function montarAplicacao(
   let trocaAtiva: EstadoTrocaDireta | null = null;
   let trocaMsg = '';
   let trocaErro = false;
+  let masmorraMsg = '';
+  let masmorraErro = false;
   let perfilAlvoSave: SaveJogo | null = null;
   let ultimoFrameDesenhoMs = 0;
 
@@ -438,6 +446,8 @@ export function montarAplicacao(
         janelaAtiva = 'habilidades';
       } else if (npc.id === 'armazem') {
         janelaAtiva = 'mochila';
+      } else if (npc.id === 'masmorras') {
+        janelaAtiva = 'masmorras';
       } else {
         if (npc.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
         janelaAtiva = 'cidade';
@@ -803,6 +813,29 @@ export function montarAplicacao(
           janelaAtiva = null;
           npcAtivoCidade = null;
           entrarArenaTorre(personagem, estadoCaca, save.torre!.andarAtual);
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+        }
+      );
+    } else if (janelaAtiva === 'masmorras') {
+      if (!save.masmorras) save.masmorras = criarEstadoMasmorrasPadrao();
+      renderizarMasmorras(
+        body,
+        personagem,
+        save.masmorras,
+        save.isVip,
+        grupoAtivo?.membros.length ?? 1,
+        masmorraMsg,
+        masmorraErro,
+        (msg, err) => {
+          if (msg !== undefined) masmorraMsg = msg;
+          if (err !== undefined) masmorraErro = err;
+          render();
+        },
+        (masmorraId, membros) => {
+          janelaAtiva = null;
+          npcAtivoCidade = null;
+          entrarMasmorra(personagem, estadoCaca, masmorraId, membros);
           renderizadorMapa.limparParaNovoMapa();
           render();
         }
@@ -2011,6 +2044,30 @@ export function montarAplicacao(
       }
     }
 
+    if (estadoCaca.masmorraAtiva) {
+      const mAt = estadoCaca.masmorraAtiva;
+      const segRest = Math.max(0, Math.ceil(mAt.ticksRestantes / 20));
+      const minM = Math.floor(segRest / 60);
+      const remM = segRest % 60;
+      const masmHud = document.createElement('div');
+      masmHud.id = 'hud-masmorra-wrap';
+      masmHud.className = 'hud-box hud-alert-banner';
+      masmHud.style.borderColor = '#5fd3f5';
+      masmHud.innerHTML = `
+        <div class="panel-header" style="gap:10px">
+          <strong style="color:#5fd3f5">Masmorra · Sala ${mAt.sala}/3</strong>
+          <span style="font-size:11px;color:#ffd75e">${minM}:${String(remM).padStart(2, '0')}</span>
+          <button type="button" class="btn" id="btn-sair-masmorra" style="font-size:11px;padding:2px 8px">Sair</button>
+        </div>
+      `;
+      viewport.appendChild(masmHud);
+      masmHud.querySelector('#btn-sair-masmorra')?.addEventListener('click', () => {
+        sairMasmorra(personagem, estadoCaca);
+        renderizadorMapa.limparParaNovoMapa();
+        render();
+      });
+    }
+
     // Destaque de carta / resumo dormir / retorno offline / login diário
     if (estadoCaca.destaqueCarta) {
       const defCarta = buscarCartaPorId(estadoCaca.destaqueCarta.cartaId);
@@ -2671,7 +2728,8 @@ export function montarAplicacao(
           save.diarioAbates,
           save.isVip,
           save.quadroContratos,
-          save.torre
+          save.torre,
+          save.masmorras
         );
       }
       if (save.estadoCaca.chefesDerrotados) {
@@ -2747,6 +2805,8 @@ export function montarAplicacao(
         janelaAtiva = 'habilidades';
       } else if (npc.id === 'armazem') {
         janelaAtiva = 'mochila';
+      } else if (npc.id === 'masmorras') {
+        janelaAtiva = 'masmorras';
       } else {
         if (npc.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
         janelaAtiva = 'cidade';

@@ -7,6 +7,11 @@ import { criarPersonagem } from '../character';
 import { parsearComandoChat, validarMensagemChat, validarNick } from '../chatFilter';
 import { bonusXpGrupoPercent, podeCurarAliado } from '../party';
 import {
+  comprarChaveMasmorraComSelos,
+  criarEstadoMasmorrasPadrao,
+  tentarIniciarMasmorra,
+} from '../dungeons';
+import {
   adicionarItemTroca,
   confirmarTrocaLado,
   criarTrocaDireta,
@@ -379,5 +384,20 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     const res = executarTrocaDireta(saveA, saveB, troca);
     expect(res.sucesso).toBe(true);
     expect(saveB.personagem.mochila.some((i) => i.uid === 9002)).toBe(true);
+  });
+
+  it('R1: masmorras respeitam entradas grátis (3/5 VIP), chave por 3 Selos e limite de grupo', () => {
+    const p = criarPersonagem('Explorador');
+    p.nivelBase = 15;
+    p.selosCaca = 3;
+    const est = criarEstadoMasmorrasPadrao();
+    expect(comprarChaveMasmorraComSelos(p, 'toca-dos-gelinhos').sucesso).toBe(true);
+    expect(p.selosCaca).toBe(0);
+    expect(
+      tentarIniciarMasmorra(p, est, 'toca-dos-gelinhos', false, 5).sucesso
+    ).toBe(false);
+    expect(
+      tentarIniciarMasmorra(p, est, 'toca-dos-gelinhos', false, 2).sucesso
+    ).toBe(true);
   });
 });

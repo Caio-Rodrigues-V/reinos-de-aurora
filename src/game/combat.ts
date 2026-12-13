@@ -17,6 +17,14 @@ import {
 import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
 import { celulaBloqueadaNaCidade } from './data/cidade';
 import {
+  buscarMasmorraPorId,
+  type EstadoMasmorras,
+} from './data/dungeons';
+import {
+  chaveMasmorraParaMapa,
+  concederBauMasmorra,
+} from './dungeons';
+import {
   MAPAS,
   buscarMapaPorId,
   obterElementoMonstro,
@@ -218,6 +226,13 @@ export interface EstadoCaca {
   torrePausaTicks?: number;
   torreResumoAndar?: { andar: number; recompensas: string[] } | null;
   torreDerrota?: boolean;
+  masmorraAtiva?: {
+    masmorraId: string;
+    sala: 1 | 2 | 3;
+    ticksRestantes: number;
+    ticksDecorridos: number;
+    membrosGrupo: number;
+  } | null;
   bonusGrupoXpPercent?: number;
   modoRapido?: boolean;
 }
@@ -891,6 +906,124 @@ export function avancarAndarTorreAgora(
   estado.torreTicksAndar = 0;
   popularOndaTorre(estado, estado.torreAndar);
   registrarLog(estado, `[TORRE] Iniciando Andar ${estado.torreAndar}!`);
+}
+
+function popularSalaMasmorra(
+  estado: EstadoCaca,
+  masmorraId: string,
+  sala: 1 | 2 | 3,
+  membrosGrupo: number
+): void {
+  const def = buscarMasmorraPorId(masmorraId);
+  if (!def) return;
+  const mapaRef = buscarMapaPorId(def.mapaReferenciaId);
+  const escalaHp = 1 + Math.max(0, Math.min(4, membrosGrupo) - 1) * 0.6;
+  const moldes = def.monstroIds
+    .map((id) => MAPAS.flatMap((mp) => mp.monstros).find((m) => m.id === id))
+    .filter((m): m is DefinicaoMonstro => Boolean(m));
+  const moldeBase = moldes[0] ?? mapaRef.monstros[0];
+
+  estado.monstrosNoMapa = [];
+  estado.lootsNoChao = [];
+  estado.alvoMonstroUid = null;
+  estado.alvoLootUid = null;
+
+  const qtd = sala === 3 ? 4 : 6;
+  for (let i = 0; i < qtd; i += 1) {
+    const mDef = moldes[i % Math.max(1, moldes.length)] ?? moldeBase;
+    const pos = sortearPosicaoMapa(estado);
+    const hp = Math.floor(mDef.hpMaximo * escalaHp);
+    estado.monstrosNoMapa.push({
+      uid: estado.proximoUid++,
+      definicao: { ...mDef, hpMaximo: hp },
+      x: pos.x,
+      y: pos.y,
+      anteriorX: pos.x,
+      anteriorY: pos.y,
+      andando: false,
+      caminho: [],
+      acumuladorMovMs: 0,
+      ticksAteVagar: 25,
+      hpAtual: hp,
+      hpMaximo: hp,
+      isElite: false,
+      vivo: true,
+      ticksRespawnRestantes: 0,
+      acumuladorAtaque: 0,
+    });
+  }
+
+  if (sala === 3) {
+    const chefeDef =
+      MAPAS.map((mp) => mp.chefe).find((c) => c.id === def.chefeId) ??
+      mapaRef.chefe;
+    const hpChefe = Math.floor(chefeDef.hpMaximo * escalaHp);
+    estado.monstrosNoMapa.push({
+      uid: estado.proximoUid++,
+      definicao: { ...chefeDef, hpMaximo: hpChefe },
+      x: MAPA_LARGURA / 2,
+      y: MAPA_ALTURA / 2 - 48,
+      anteriorX: MAPA_LARGURA / 2,
+      anteriorY: MAPA_ALTURA / 2 - 48,
+      andando: false,
+      caminho: [],
+      acumuladorMovMs: 0,
+      ticksAteVagar: 30,
+      hpAtual: hpChefe,
+      hpMaximo: hpChefe,
+      isElite: false,
+      isChefe: true,
+      vivo: true,
+      ticksRespawnRestantes: 0,
+      acumuladorAtaque: 0,
+    });
+  }
+}
+
+export function entrarMasmorra(
+  personagem: Personagem,
+  estado: EstadoCaca,
+  masmorraId: string,
+  membrosGrupo = 1
+): void {
+  const def = buscarMasmorraPorId(masmorraId);
+  if (!def) return;
+  const stats = calcularEstatisticas(personagem);
+  personagem.hp = stats.hpMaximo;
+  personagem.sp = stats.spMaximo;
+  estado.emCidade = false;
+  estado.emTorre = false;
+  estado.cacando = true;
+  estado.sentado = false;
+  estado.masmorraAtiva = {
+    masmorraId,
+    sala: 1,
+    ticksRestantes: def.tempoLimiteSeg * 20,
+    ticksDecorridos: 0,
+    membrosGrupo: Math.min(4, Math.max(1, membrosGrupo)),
+  };
+  estado.jogadorX = MAPA_LARGURA / 2;
+  estado.jogadorY = MAPA_ALTURA / 2 + 48;
+  estado.jogadorAnteriorX = estado.jogadorX;
+  estado.jogadorAnteriorY = estado.jogadorY;
+  estado.caminhoJogador = [];
+  popularSalaMasmorra(estado, masmorraId, 1, estado.masmorraAtiva.membrosGrupo);
+  registrarLog(estado, `[MASMORRA] Entrou em ${def.nome} (Sala 1/3)!`);
+}
+
+export function sairMasmorra(
+  personagem: Personagem,
+  estado: EstadoCaca
+): void {
+  estado.masmorraAtiva = null;
+  const stats = calcularEstatisticas(personagem);
+  personagem.hp = stats.hpMaximo;
+  personagem.sp = stats.spMaximo;
+  estado.cacando = false;
+  estado.emCidade = true;
+  estado.alvoMonstroUid = null;
+  estado.alvoLootUid = null;
+  estado.caminhoJogador = [];
 }
 
 export function definirBotLigado(
@@ -1643,6 +1776,16 @@ function finalizarMorteMonstro(
     }
   }
 
+  const chaveMapa = chaveMasmorraParaMapa(mapa.id);
+  if (chaveMapa && !estado.masmorraAtiva && !estado.emTorre) {
+    const rChave = proximoRng(estado.seed);
+    estado.seed = rChave.proximaSeed;
+    if (rChave.valor * 100 < 1) {
+      adicionarItemMochila(personagem, chaveMapa, 1);
+      registrarLog(estado, `[MASMORRA] Dropou uma Chave de Masmorra!`);
+    }
+  }
+
   const cartaMonstro = buscarCartaPorMonstroId(alvo.definicao.id);
   if (cartaMonstro) {
     personagem.abatesSemCarta = personagem.abatesSemCarta ?? {};
@@ -1719,7 +1862,8 @@ export function processarTickCombate(
   diarioAbates?: Record<string, number>,
   isVip = false,
   quadroContratos?: EstadoQuadroContratos,
-  torre?: EstadoTorre | null
+  torre?: EstadoTorre | null,
+  masmorras?: EstadoMasmorras | null
 ): void {
   estado.tickAtual += 1;
   estado.eventosVisuais = (estado.eventosVisuais ?? [])
@@ -1804,6 +1948,14 @@ export function processarTickCombate(
       return;
     }
     estado.torreTicksAndar = (estado.torreTicksAndar ?? 0) + 1;
+  } else if (estado.masmorraAtiva) {
+    estado.masmorraAtiva.ticksDecorridos += 1;
+    estado.masmorraAtiva.ticksRestantes -= 1;
+    if (estado.masmorraAtiva.ticksRestantes <= 0) {
+      registrarLog(estado, '[MASMORRA] Tempo esgotado! Você saiu com os drops coletados.');
+      sairMasmorra(personagem, estado);
+      return;
+    }
   } else {
     atualizarRespawnsMapa(estado, mapa);
     atualizarEventoMapa(estado, mapa);
@@ -1822,6 +1974,35 @@ export function processarTickCombate(
         isVip,
         quadroContratos
       );
+    }
+  }
+  if (estado.masmorraAtiva) {
+    const algumVivo = estado.monstrosNoMapa.some((m) => m.vivo);
+    if (!algumVivo) {
+      const mAt = estado.masmorraAtiva;
+      if (mAt.sala < 3) {
+        mAt.sala = (mAt.sala + 1) as 1 | 2 | 3;
+        popularSalaMasmorra(estado, mAt.masmorraId, mAt.sala, mAt.membrosGrupo);
+        registrarLog(estado, `[MASMORRA] Avançou para a Sala ${mAt.sala}/3!`);
+      } else {
+        const tempoSeg = Math.max(1, Math.round(mAt.ticksDecorridos / 20));
+        const resBau = masmorras
+          ? concederBauMasmorra(
+              personagem,
+              masmorras,
+              mAt.masmorraId,
+              tempoSeg,
+              false,
+              mAt.membrosGrupo
+            )
+          : { nota: 'A' as const, recompensas: [] };
+        registrarLog(
+          estado,
+          `[MASMORRA] Concluída (${tempoSeg}s)! Baú Nota ${resBau.nota}: ${resBau.recompensas.join(' · ')}`
+        );
+        sairMasmorra(personagem, estado);
+        return;
+      }
     }
   }
   if (estado.emTorre && !estado.torrePausaTicks) {
@@ -1986,9 +2167,10 @@ export function processarTickCombate(
   }
 
   // 2) Escolher ou manter alvo no mapa conforme filtro de Caçada
-  const idsPermitidos = estado.emTorre
-    ? new Set(estado.monstrosNoMapa.map((m) => m.definicao.id))
-    : alvoFarmMonstroId
+  const idsPermitidos =
+    estado.emTorre || estado.masmorraAtiva
+      ? new Set(estado.monstrosNoMapa.map((m) => m.definicao.id))
+      : alvoFarmMonstroId
       ? new Set([alvoFarmMonstroId])
       : new Set(
           configBot.alvosPorMapa[mapa.id] ?? mapa.monstros.map((m) => m.id)
@@ -2332,6 +2514,10 @@ export function processarTickCombate(
   }
 
   if (personagem.hp <= 0) {
+    if (estado.masmorraAtiva) {
+      registrarLog(estado, '[MASMORRA] Você caiu na masmorra, mas manteve o que coletou!');
+      sairMasmorra(personagem, estado);
+    }
     if (estado.emTorre) {
       estado.emTorre = false;
       estado.torreDerrota = true;

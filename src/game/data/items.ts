@@ -1312,6 +1312,19 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
   'isca-catacumbas': { id: 'isca-catacumbas', nome: 'Isca de Crânio', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 320, descricao: 'Captura Crânio Errante com HP abaixo de 30% (8% de chance).' },
   'isca-forja': { id: 'isca-forja', nome: 'Isca de Magma', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 400, descricao: 'Captura Cão de Magma com HP abaixo de 30% (7% de chance).' },
   'isca-pico': { id: 'isca-pico', nome: 'Isca de Grifo', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 550, descricao: 'Captura Grifo da Aurora com HP abaixo de 30% (5% de chance).' },
+
+  // R1: Chaves e materiais exclusivos de Masmorra
+  'chave-masmorra-gelinho': { id: 'chave-masmorra-gelinho', nome: 'Chave da Toca dos Gelinhos', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 60, descricao: 'Abre a masmorra Toca dos Gelinhos (10+).' },
+  'chave-masmorra-mina': { id: 'chave-masmorra-mina', nome: 'Chave da Mina Abandonada', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 120, descricao: 'Abre a masmorra Mina Abandonada (30+).' },
+  'chave-masmorra-cripta': { id: 'chave-masmorra-cripta', nome: 'Chave da Cripta Carmesim', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 240, descricao: 'Abre a masmorra Cripta Carmesim (50+).' },
+  'chave-masmorra-fornalha': { id: 'chave-masmorra-fornalha', nome: 'Chave da Fornalha Profunda', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 400, descricao: 'Abre a masmorra Fornalha Profunda (70+).' },
+  'chave-masmorra-estelar': { id: 'chave-masmorra-estelar', nome: 'Chave do Santuário Estelar', categoria: 'material', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 700, descricao: 'Abre a masmorra Santuário Estelar (90+).' },
+
+  'essencia-gelinho-puro': { id: 'essencia-gelinho-puro', nome: 'Essência de Gelinho Puro', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 180, descricao: 'Material exclusivo da Toca dos Gelinhos para equipamentos de conjunto.' },
+  'minerio-profundo': { id: 'minerio-profundo', nome: 'Minério Profundo', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 360, descricao: 'Material exclusivo da Mina Abandonada para equipamentos de conjunto.' },
+  'sangue-cristalizado': { id: 'sangue-cristalizado', nome: 'Sangue Cristalizado', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 550, descricao: 'Material exclusivo da Cripta Carmesim para equipamentos de conjunto.' },
+  'nucleo-brasa-viva': { id: 'nucleo-brasa-viva', nome: 'Núcleo de Brasa Viva', categoria: 'material', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 820, descricao: 'Material exclusivo da Fornalha Profunda para equipamentos de conjunto.' },
+  'fragmento-stelar-puro': { id: 'fragmento-stelar-puro', nome: 'Fragmento Estelar Puro', categoria: 'material', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 1200, descricao: 'Material exclusivo do Santuário Estelar para equipamentos de conjunto.' },
 };
 
 export interface ReceitaFerreiro {

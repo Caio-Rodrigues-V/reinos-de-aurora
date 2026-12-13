@@ -125,6 +125,18 @@ export const ICONE_ITEM: Record<string, string> = {
   'isca-catacumbas': `${BASE}/Food/Sushi.png`,
   'isca-forja': `${BASE}/Food/Beaf.png`,
   'isca-pico': `${BASE}/Food/Dish.png`,
+
+  // Chaves e materiais de Masmorra
+  'chave-masmorra-gelinho': `${BASE}/Treasure/SilverKey.png`,
+  'chave-masmorra-mina': `${BASE}/Treasure/SilverKey.png`,
+  'chave-masmorra-cripta': `${BASE}/Treasure/GoldKey.png`,
+  'chave-masmorra-fornalha': `${BASE}/Treasure/GoldKey.png`,
+  'chave-masmorra-estelar': `${BASE}/Treasure/GoldKey.png`,
+  'essencia-gelinho-puro': `${BASE}/Resource/Water.png`,
+  'minerio-profundo': `${BASE}/Resource/BarIron.png`,
+  'sangue-cristalizado': `${BASE}/Resource/GemRed.png`,
+  'nucleo-brasa-viva': `${BASE}/Resource/GemYellow.png`,
+  'fragmento-stelar-puro': `${BASE}/Resource/GemPurple.png`,
 };
 
 export function iconeItem(itemId: string): string {

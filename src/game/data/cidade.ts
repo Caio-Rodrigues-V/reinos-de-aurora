@@ -3,6 +3,7 @@ export type NpcCidadeId =
   | 'ferreiro'
   | 'selos'
   | 'torre'
+  | 'masmorras'
   | 'classes'
   | 'armazem';
 
@@ -79,6 +80,16 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 382,
     sheet: `${BASE_CHAR}/Inspector/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Inspector/Faceset.png`,
+  },
+  {
+    id: 'masmorras',
+    nome: 'Guardião das Masmorras',
+    titulo: 'Masmorras de Farm',
+    fala: 'Explore as 5 masmorras de farm em 3 salas e conquiste baús de nota S!',
+    x: 456,
+    y: 260,
+    sheet: `${BASE_CHAR}/Samurai/SpriteSheet.png`,
+    faceset: `${BASE_CHAR}/Samurai/Faceset.png`,
   },
 ];
 
