@@ -29,6 +29,11 @@ import {
 } from '../game/formulas';
 import { METAS_DIARIO, calcularBonusDiario } from '../game/journal';
 import {
+  CATALOGO_MASCOTES,
+  alimentarMascote,
+  definirMascoteAtivo,
+} from '../game/pets';
+import {
   CATALOGO_MISSOES,
   resgatarRecompensaMissao,
 } from '../game/missions';
@@ -41,7 +46,8 @@ export type SubAbaEnciclopedia =
   | 'calculadora'
   | 'monstros'
   | 'itens'
-  | 'mapas';
+  | 'mapas'
+  | 'mascotes';
 
 export interface EstadoEnciclopediaUi {
   subAba: SubAbaEnciclopedia;
@@ -73,6 +79,7 @@ const SUB_ABAS: Array<{ id: SubAbaEnciclopedia; label: string }> = [
   { id: 'monstros', label: 'Monstros' },
   { id: 'itens', label: 'Itens' },
   { id: 'mapas', label: 'Mapas' },
+  { id: 'mascotes', label: 'Mascotes' },
 ];
 
 export function renderizarEnciclopedia(
@@ -548,6 +555,59 @@ export function renderizarEnciclopedia(
           btnC.textContent = 'Caçar aqui';
           btnC.addEventListener('click', () =>
             aoCacarAqui(fontes[0].mapaId, fontes[0].monstroId)
+          );
+          row.appendChild(btnC);
+        }
+        list.appendChild(row);
+      }
+    } else if (ui.subAba === 'mascotes') {
+      const p = save.personagem;
+      for (const pet of CATALOGO_MASCOTES) {
+        if (termo && !pet.nome.toLowerCase().includes(termo)) continue;
+        const estadoPet = p.mascotes?.[pet.id];
+        const ativo = p.mascoteAtivoId === pet.id;
+        const row = document.createElement('div');
+        row.className = ativo ? 'map-card selected' : 'map-card';
+        const statusTxt = estadoPet
+          ? `Fome: ${estadoPet.fome}% · Intimidade: ${estadoPet.intimidade}/100 · Comida: ${pet.comidaNome}`
+          : `Não capturado · Capture com HP <= 30% (${pet.chanceCapturaPercent}% chance com Isca)`;
+        row.innerHTML = `
+          <div class="map-head">
+            <strong>${pet.nome}${ativo ? ' (Ativo)' : ''}</strong>
+            <span class="map-req">${pet.descricao}</span>
+          </div>
+          <p class="map-desc">${statusTxt}</p>
+        `;
+        if (estadoPet) {
+          const btns = document.createElement('div');
+          btns.className = 'slot-buttons';
+          const btnAtivar = document.createElement('button');
+          btnAtivar.type = 'button';
+          btnAtivar.className = ativo ? 'btn' : 'btn btn-tab active';
+          btnAtivar.textContent = ativo ? 'Desativar' : 'Ativar';
+          btnAtivar.addEventListener('click', () => {
+            definirMascoteAtivo(p, ativo ? null : pet.id);
+            aoAtualizar();
+          });
+          const btnAlimentar = document.createElement('button');
+          btnAlimentar.type = 'button';
+          btnAlimentar.className = 'btn';
+          btnAlimentar.textContent = `Alimentar (${pet.comidaNome})`;
+          btnAlimentar.addEventListener('click', () => {
+            const res = alimentarMascote(p, pet.id);
+            ui.mensagem = res.mensagem;
+            ui.erro = !res.sucesso;
+            aoAtualizar();
+          });
+          btns.append(btnAtivar, btnAlimentar);
+          row.appendChild(btns);
+        } else if (aoCacarAqui) {
+          const btnC = document.createElement('button');
+          btnC.type = 'button';
+          btnC.className = 'btn';
+          btnC.textContent = 'Caçar aqui';
+          btnC.addEventListener('click', () =>
+            aoCacarAqui(pet.mapaId, pet.monstroId)
           );
           row.appendChild(btnC);
         }

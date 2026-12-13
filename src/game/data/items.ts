@@ -1302,6 +1302,16 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
     bonusAtributos: { agilidade: 10, sorte: 8 },
     slotsCarta: 3,
   },
+  'isca-campos': { id: 'isca-campos', nome: 'Isca de Gelinho', categoria: 'consumivel', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 25, descricao: 'Captura Gelinho com HP abaixo de 30% (20% de chance).' },
+  'isca-bosque': { id: 'isca-bosque', nome: 'Isca de Lobo', categoria: 'consumivel', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 45, descricao: 'Captura Lobo Cinza com HP abaixo de 30% (16% de chance).' },
+  'isca-ruinas': { id: 'isca-ruinas', nome: 'Isca de Morcego', categoria: 'consumivel', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 80, descricao: 'Captura Morcego-Rubi com HP abaixo de 30% (14% de chance).' },
+  'isca-desfiladeiro': { id: 'isca-desfiladeiro', nome: 'Isca de Serpe', categoria: 'consumivel', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 120, descricao: 'Captura Serpe de Cinzas com HP abaixo de 30% (12% de chance).' },
+  'isca-pantano': { id: 'isca-pantano', nome: 'Isca de Sapo', categoria: 'consumivel', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 160, descricao: 'Captura Sapo-Névoa com HP abaixo de 30% (12% de chance).' },
+  'isca-dunas': { id: 'isca-dunas', nome: 'Isca de Serpente', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 210, descricao: 'Captura Serpente das Dunas com HP abaixo de 30% (10% de chance).' },
+  'isca-cidadela': { id: 'isca-cidadela', nome: 'Isca de Gárgula', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 260, descricao: 'Captura Gárgula de Quartzo com HP abaixo de 30% (9% de chance).' },
+  'isca-catacumbas': { id: 'isca-catacumbas', nome: 'Isca de Crânio', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 320, descricao: 'Captura Crânio Errante com HP abaixo de 30% (8% de chance).' },
+  'isca-forja': { id: 'isca-forja', nome: 'Isca de Magma', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 400, descricao: 'Captura Cão de Magma com HP abaixo de 30% (7% de chance).' },
+  'isca-pico': { id: 'isca-pico', nome: 'Isca de Grifo', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 550, descricao: 'Captura Grifo da Aurora com HP abaixo de 30% (5% de chance).' },
 };
 
 export interface ReceitaFerreiro {
@@ -1413,6 +1423,16 @@ export const RECEITAS_FERREIRO: ReceitaFerreiro[] = [
       { itemId: 'coracao-astral', quantidade: 10 },
     ],
   },
+  { id: 'rec-isca-campos', mapaNome: 'Campos de Aurora', resultadoItemId: 'isca-campos', custoCoroas: 100, materiais: [{ itemId: 'gota-gelada', quantidade: 8 }] },
+  { id: 'rec-isca-bosque', mapaNome: 'Bosque Nebuloso', resultadoItemId: 'isca-bosque', custoCoroas: 250, materiais: [{ itemId: 'presa-cinza', quantidade: 10 }] },
+  { id: 'rec-isca-ruinas', mapaNome: 'Ruínas de Solis', resultadoItemId: 'isca-ruinas', custoCoroas: 500, materiais: [{ itemId: 'asa-rubi', quantidade: 10 }] },
+  { id: 'rec-isca-desfiladeiro', mapaNome: 'Desfiladeiro da Bruma', resultadoItemId: 'isca-desfiladeiro', custoCoroas: 800, materiais: [{ itemId: 'escama-cinza', quantidade: 10 }] },
+  { id: 'rec-isca-pantano', mapaNome: 'Pântano de Cinza', resultadoItemId: 'isca-pantano', custoCoroas: 1200, materiais: [{ itemId: 'muco-prata', quantidade: 10 }] },
+  { id: 'rec-isca-dunas', mapaNome: 'Dunas de Âmbar', resultadoItemId: 'isca-dunas', custoCoroas: 1600, materiais: [{ itemId: 'escama-ambar', quantidade: 10 }] },
+  { id: 'rec-isca-cidadela', mapaNome: 'Cidadela de Vidro', resultadoItemId: 'isca-cidadela', custoCoroas: 2000, materiais: [{ itemId: 'lasca-vidro', quantidade: 10 }] },
+  { id: 'rec-isca-catacumbas', mapaNome: 'Catacumbas Esquecidas', resultadoItemId: 'isca-catacumbas', custoCoroas: 2600, materiais: [{ itemId: 'osso-antigo', quantidade: 10 }] },
+  { id: 'rec-isca-forja', mapaNome: 'Forja Vulcânica', resultadoItemId: 'isca-forja', custoCoroas: 3200, materiais: [{ itemId: 'brasa-eterna', quantidade: 10 }] },
+  { id: 'rec-isca-pico', mapaNome: 'Pico Estelar', resultadoItemId: 'isca-pico', custoCoroas: 5000, materiais: [{ itemId: 'pena-estelar', quantidade: 10 }] },
 ];
 
 export const ITENS_LOJA_CIDADE: string[] = [

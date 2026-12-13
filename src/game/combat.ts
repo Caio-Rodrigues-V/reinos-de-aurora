@@ -44,6 +44,7 @@ import {
 import { calcularBonusDiario, registrarAbateDiario } from './journal';
 import { encontrarCaminhoAStar, type CelulaGrid } from './pathfinding';
 import { bonusXpAlmasPercent } from './rebirth';
+import { tentarCapturarMascote } from './pets';
 import { proximoRng, rngInteiro } from './rng';
 import { registrarAbateProvaClasse } from './skills';
 import type { Personagem } from './types';
@@ -913,6 +914,30 @@ export function usarHabilidadeAtalho(
   return { sucesso: true, mensagem: `${defHab.nome} usada.` };
 }
 
+export function usarIscaNoAlvoAtual(
+  personagem: Personagem,
+  estado: EstadoCaca
+): { sucesso: boolean; mensagem: string } {
+  const alvo = estado.monstrosNoMapa.find(
+    (m) => m.vivo && m.uid === estado.alvoMonstroUid
+  );
+  if (!alvo) {
+    return { sucesso: false, mensagem: 'Nenhum monstro selecionado.' };
+  }
+  const res = tentarCapturarMascote(
+    personagem,
+    alvo.definicao.id,
+    alvo.hpAtual,
+    alvo.hpMaximo,
+    estado.seed
+  );
+  estado.seed = res.proximaSeed;
+  if (res.sucesso) {
+    registrarLog(estado, `[Mascote] ${res.mensagem}`);
+  }
+  return { sucesso: res.capturado, mensagem: res.mensagem };
+}
+
 export function alternarCaca(
   personagem: Personagem,
   estado: EstadoCaca,
@@ -1231,6 +1256,14 @@ export function processarTickCombate(
 
   atualizarRespawnsMapa(estado, mapa);
   atualizarMonstrosVivos(estado);
+  if (
+    personagem.mascoteAtivoId &&
+    personagem.mascotes?.[personagem.mascoteAtivoId] &&
+    estado.tickAtual % 400 === 0
+  ) {
+    const mAtivo = personagem.mascotes[personagem.mascoteAtivoId];
+    mAtivo.fome = Math.max(0, mAtivo.fome - 1);
+  }
   aplicarSobrevivenciaESuporte(
     personagem,
     estado,

@@ -11,6 +11,7 @@ import {
   processarTickCombate,
   selecionarMapa,
   usarHabilidadeAtalho,
+  usarIscaNoAlvoAtual,
 } from '../game/combat';
 import { garantirQuadroDoDia, progressoContrato } from '../game/contracts';
 import {
@@ -37,6 +38,8 @@ import {
   calcularEstatisticas,
   fraquezaElemental,
 } from '../game/formulas';
+import { contarItemPorId } from '../game/inventory';
+import { buscarMascotePorMonstroId } from '../game/pets';
 import { usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES } from '../game/missions';
 import {
@@ -1253,7 +1256,14 @@ export function montarAplicacao(
           <span id="hud-target-elem"></span>
         </div>
       </div>
+      <button id="hud-btn-isca" type="button" class="btn" style="display:none;padding:3px 6px;font-size:10px">Isca</button>
     `;
+    const btnIsca = targetPanel.querySelector('#hud-btn-isca') as HTMLButtonElement | null;
+    btnIsca?.addEventListener('click', () => {
+      const res = usarIscaNoAlvoAtual(save.personagem, save.estadoCaca);
+      adicionarToast(res.mensagem, 'mais');
+      atualizarHud();
+    });
     viewport.appendChild(targetPanel);
 
     // Container de toasts no canto
@@ -1714,6 +1724,15 @@ export function montarAplicacao(
             ? ` · <span style="color:${COR_ELEMENTO[fraq]}">Fraco: ${ROTULO_ELEMENTO[fraq]}</span>`
             : '';
           elemT.innerHTML = `${prefixo}<span style="color:${COR_ELEMENTO[elemento]}">${ROTULO_ELEMENTO[elemento]} ${nivel}</span>${fraqHtml}${statusTxt}`;
+        }
+        const btnIscaHud = document.getElementById('hud-btn-isca') as HTMLButtonElement | null;
+        if (btnIscaHud) {
+          const defPet = buscarMascotePorMonstroId(alvoAtual.definicao.id);
+          const podeIsca =
+            Boolean(defPet) &&
+            alvoAtual.hpAtual / Math.max(1, alvoAtual.hpMaximo) <= 0.3 &&
+            contarItemPorId(personagem, defPet!.iscaItemId) >= 1;
+          btnIscaHud.style.display = podeIsca ? 'inline-block' : 'none';
         }
       } else {
         targetPanel.style.display = 'none';

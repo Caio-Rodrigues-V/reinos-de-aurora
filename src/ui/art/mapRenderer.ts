@@ -7,6 +7,7 @@ import {
 import { ARTE_MAPAS, type TipoFxNinja } from '../../game/data/arte';
 import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeSkill } from '../../game/data/skillIcones';
+import { buscarMascotePorId } from '../../game/pets';
 import type { Personagem } from '../../game/types';
 import { obterCorMonstro, obterVisualClasse } from '../sprites';
 import { PoolNumerosDano } from './damagePool';
@@ -672,6 +673,23 @@ export class RenderizadorMapa60fps {
     entidades.push({
       y: jogYBase,
       desenhar: () => {
+        if (personagem.mascoteAtivoId && !estado.emCidade) {
+          const defPet = buscarMascotePorId(personagem.mascoteAtivoId);
+          if (defPet) {
+            const petX = jx + (dirJog === 2 ? 14 : -14);
+            const petY = jy + 3;
+            desenharAtorNinja(ctx, {
+              tipo: 'monstro',
+              id: defPet.monstroId,
+              x: petX,
+              y: petY,
+              direcao: dirJog,
+              anim: estado.jogadorAndando ? 'andar' : 'parado',
+              tempoSeg: agoraMs / 1000 + 0.5,
+              escala: 0.65,
+            });
+          }
+        }
         if (agoraMs < this.levelUpAteMs) {
           const p = 1 - (this.levelUpAteMs - agoraMs) / 1400;
           ctx.save();

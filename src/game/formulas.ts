@@ -15,6 +15,7 @@ import { buscarDefinicaoItem } from './data/items';
 import type { DefinicaoMonstro } from './data/maps';
 import type { Elemento } from './data/skills';
 import { calcularBonusDiario } from './journal';
+import { calcularBonusMascoteAtivo } from './pets';
 import type { Atributos, EstatisticasDerivadas, Personagem } from './types';
 
 interface BonusPassivosSkills {
@@ -257,8 +258,11 @@ export function calcularAtaqueFisico(
     Math.floor(destreza * 0.7) +
     Math.floor(sorte * 0.35);
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   return Math.floor(
-    bruto * (1 + (album.ataquePercent + album.danoPercent) / 100)
+    bruto *
+      (1 +
+        (album.ataquePercent + album.danoPercent + pet.ataquePercent) / 100)
   );
 }
 
@@ -279,8 +283,14 @@ export function calcularAtaqueMagico(
     Math.floor(destreza * 0.4) +
     Math.floor(sorte * 0.25);
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   return Math.floor(
-    bruto * (1 + (album.ataqueMagicoPercent + album.danoPercent) / 100)
+    bruto *
+      (1 +
+        (album.ataqueMagicoPercent +
+          album.danoPercent +
+          pet.ataqueMagicoPercent) /
+          100)
   );
 }
 
@@ -302,10 +312,12 @@ export function calcularEsquiva(
   const { agilidade, sorte } = atributos;
   const passivo = somarPassivosHabilidades(personagem).esquiva;
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   const bruto =
     18 +
     esquivaEquip +
     passivo +
+    pet.esquiva +
     Math.floor(personagem.nivelBase * 1.3) +
     agilidade * 2 +
     Math.floor(sorte * 0.4);
@@ -320,11 +332,13 @@ export function calcularCritico(
   const { sorte, destreza } = atributos;
   const passivo = somarPassivosHabilidades(personagem).critico;
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   const bruto =
     2 +
     criticoEquip +
     passivo +
     album.criticoPercent +
+    pet.critico +
     sorte * 0.45 +
     destreza * 0.08;
   return Math.min(85, Math.round(bruto * 10) / 10);
@@ -338,6 +352,7 @@ export function calcularDefesaFisica(
   const passivo = somarPassivosHabilidades(personagem).defesaFisica;
   const { vitalidade, forca } = atributos;
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   const bruto =
     4 +
     defesaEquip +
@@ -345,7 +360,9 @@ export function calcularDefesaFisica(
     Math.floor(personagem.nivelBase * 0.6) +
     Math.floor(vitalidade * 1.35) +
     Math.floor(forca * 0.25);
-  return Math.floor(bruto * (1 + album.defesaPercent / 100));
+  return Math.floor(
+    bruto * (1 + (album.defesaPercent + pet.defesaPercent) / 100)
+  );
 }
 
 export function calcularDefesaMagica(
@@ -373,13 +390,14 @@ export function calcularVelocidadeAtaque(
   const { agilidade, destreza } = atributosEfetivos(personagem).atributos;
   const passivo = somarPassivosHabilidades(personagem).velocidadeAtaque;
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   const velocidade =
     (1.0 +
       passivo +
       agilidade * 0.022 +
       destreza * 0.01 +
       personagem.nivelBase * 0.003) *
-    (1 + album.velocidadeAtaquePercent / 100);
+    (1 + (album.velocidadeAtaquePercent + pet.velocidadePercent) / 100);
   return Math.min(4.5, Math.round(velocidade * 100) / 100);
 }
 
@@ -391,6 +409,7 @@ export function calcularHpMaximo(
   const passivo = somarPassivosHabilidades(personagem).hpMaximo;
   const classe = DEFINICOES_CLASSES[personagem.classe];
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   const base =
     65 +
     passivo +
@@ -401,7 +420,7 @@ export function calcularHpMaximo(
     base *
       (1 + vitalidade * 0.012) *
       classe.multiplicadorHp *
-      (1 + album.hpPercent / 100)
+      (1 + (album.hpPercent + pet.hpPercent) / 100)
   );
 }
 
@@ -412,6 +431,7 @@ export function calcularSpMaximo(
   const { inteligencia } = atributosEfetivos(personagem).atributos;
   const classe = DEFINICOES_CLASSES[personagem.classe];
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
+  const pet = calcularBonusMascoteAtivo(personagem);
   const base =
     25 +
     personagem.nivelBase * 4 +
@@ -421,7 +441,7 @@ export function calcularSpMaximo(
     base *
       (1 + inteligencia * 0.01) *
       classe.multiplicadorSp *
-      (1 + album.spPercent / 100)
+      (1 + (album.spPercent + pet.spPercent) / 100)
   );
 }
 

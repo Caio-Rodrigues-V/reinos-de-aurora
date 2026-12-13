@@ -125,4 +125,6 @@ export interface Personagem {
     xpAteMs?: number;
     cartaAteMs?: number;
   };
+  mascotes?: Record<string, { fome: number; intimidade: number }>;
+  mascoteAtivoId?: string | null;
 }
