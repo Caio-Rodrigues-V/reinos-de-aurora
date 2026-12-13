@@ -108,6 +108,57 @@ export function simularOndaTorre(
   };
 }
 
+export function concederRecompensasAndarTorre(
+  personagem: Personagem,
+  torre: EstadoTorre,
+  agoraMs = Date.now()
+): string[] {
+  const andar = Math.max(1, torre.andarAtual);
+  const onda = simularOndaTorre(andar);
+  const coroas =
+    Math.floor(120 * Math.pow(1.08, andar - 1)) * (onda.ehChefe ? 3 : 1);
+  const selos = onda.ehChefe ? 3 : 1;
+  personagem.coroas += coroas;
+  personagem.selosCaca = (personagem.selosCaca ?? 0) + selos;
+
+  const extras: string[] = [`+${coroas} Coroas`, `+${selos} Selo(s)`];
+  if (andar >= 10 && andar % 2 === 0) {
+    adicionarItemMochila(personagem, 'minerio-brilhante', 1);
+    extras.push('+1 Minério Brilhante');
+  } else {
+    adicionarItemMochila(personagem, 'minerio-forja', 1);
+    extras.push('+1 Minério de Forja');
+  }
+  if (onda.ehChefe) {
+    adicionarItemMochila(personagem, 'pedra-encanto', 1);
+    extras.push('+1 Pedra de Encanto');
+  }
+
+  torre.andarMaximo = Math.max(torre.andarMaximo, andar);
+  torre.andarAtual = andar + 1;
+
+  const hojeIso = obterDiaBrasiliaIso(agoraMs);
+  const idx = torre.rankingLocal.findIndex(
+    (r) => r.nome === personagem.nome && r.classe === personagem.classe
+  );
+  if (idx >= 0) {
+    if (andar > torre.rankingLocal[idx].andarMaximo) {
+      torre.rankingLocal[idx].andarMaximo = andar;
+      torre.rankingLocal[idx].dataIso = hojeIso;
+    }
+  } else {
+    torre.rankingLocal.push({
+      nome: personagem.nome,
+      classe: personagem.classe,
+      andarMaximo: andar,
+      dataIso: hojeIso,
+    });
+  }
+  torre.rankingLocal.sort((a, b) => b.andarMaximo - a.andarMaximo);
+  torre.rankingLocal = torre.rankingLocal.slice(0, 10);
+  return extras;
+}
+
 export function desafiarAndarTorre(
   personagem: Personagem,
   torre: EstadoTorre,
@@ -167,45 +218,7 @@ export function desafiarAndarTorre(
   }
 
   // Recompensas por andar
-  const coroas = Math.floor(120 * Math.pow(1.08, andar - 1)) * (onda.ehChefe ? 3 : 1);
-  const selos = onda.ehChefe ? 3 : 1;
-  personagem.coroas += coroas;
-  personagem.selosCaca = (personagem.selosCaca ?? 0) + selos;
-
-  const extras: string[] = [`+${coroas} Coroas`, `+${selos} Selo(s)`];
-  if (andar >= 10 && andar % 2 === 0) {
-    adicionarItemMochila(personagem, 'minerio-brilhante', 1);
-    extras.push('+1 Minério Brilhante');
-  } else {
-    adicionarItemMochila(personagem, 'minerio-forja', 1);
-    extras.push('+1 Minério de Forja');
-  }
-  if (onda.ehChefe) {
-    adicionarItemMochila(personagem, 'pedra-encanto', 1);
-    extras.push('+1 Pedra de Encanto');
-  }
-
-  torre.andarMaximo = Math.max(torre.andarMaximo, andar);
-  torre.andarAtual = andar + 1;
-
-  const hojeIso = obterDiaBrasiliaIso(agoraMs);
-  const idx = torre.rankingLocal.findIndex((r) => r.nome === personagem.nome);
-  if (idx >= 0) {
-    if (torre.andarMaximo > torre.rankingLocal[idx].andarMaximo) {
-      torre.rankingLocal[idx].andarMaximo = torre.andarMaximo;
-      torre.rankingLocal[idx].classe = personagem.classe;
-      torre.rankingLocal[idx].dataIso = hojeIso;
-    }
-  } else {
-    torre.rankingLocal.push({
-      nome: personagem.nome,
-      classe: personagem.classe,
-      andarMaximo: torre.andarMaximo,
-      dataIso: hojeIso,
-    });
-  }
-  torre.rankingLocal.sort((a, b) => b.andarMaximo - a.andarMaximo);
-  torre.rankingLocal = torre.rankingLocal.slice(0, 10);
+  const extras = concederRecompensasAndarTorre(personagem, torre, agoraMs);
 
   return {
     sucesso: true,

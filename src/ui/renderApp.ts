@@ -7,8 +7,11 @@ import {
   TAMANHO_CELULA,
   alternarCaca,
   calcularRiscoMapa,
+  avancarAndarTorreAgora,
+  entrarArenaTorre,
   moverJogadorParaCelula,
   processarTickCombate,
+  sairArenaTorre,
   selecionarMapa,
   usarHabilidadeAtalho,
   usarIscaNoAlvoAtual,
@@ -592,7 +595,14 @@ export function montarAplicacao(
         cacarAqui,
         save.torre,
         save.diarioAbates,
-        npcAtivoCidade
+        npcAtivoCidade,
+        () => {
+          janelaAtiva = null;
+          npcAtivoCidade = null;
+          entrarArenaTorre(personagem, estadoCaca, save.torre!.andarAtual);
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+        }
       );
     } else if (janelaAtiva === 'mapas') {
       const mapsList = document.createElement('div');
@@ -1507,6 +1517,70 @@ export function montarAplicacao(
     evWrap.innerHTML = `<strong id="hud-event-nome" style="color:#ffd75e"></strong> <span id="hud-event-desc" style="font-size:11px"></span>`;
     viewport.appendChild(evWrap);
 
+    // HUD da Torre Infinita
+    if (estadoCaca.emTorre) {
+      const totalOnda = Math.max(1, estadoCaca.monstrosNoMapa.length);
+      const mortosOnda = estadoCaca.monstrosNoMapa.filter((m) => !m.vivo).length;
+      const pctOnda = Math.round((mortosOnda / totalOnda) * 100);
+      const segTorre = Math.floor((estadoCaca.torreTicksAndar ?? 0) / 20);
+      const minT = Math.floor(segTorre / 60);
+      const remT = segTorre % 60;
+
+      const torreHud = document.createElement('div');
+      torreHud.id = 'hud-torre-wrap';
+      torreHud.className = 'hud-box hud-alert-banner';
+      torreHud.style.borderColor = '#7b5cff';
+      torreHud.style.minWidth = '280px';
+      torreHud.innerHTML = `
+        <div class="panel-header" style="margin-bottom:4px;gap:10px">
+          <strong id="hud-torre-andar" style="color:#c4b5ff">Torre Infinita · Andar ${estadoCaca.torreAndar ?? 1}</strong>
+          <span id="hud-torre-tempo" style="font-size:11px;color:#9ca3b8">${minT}:${String(remT).padStart(2, '0')}</span>
+        </div>
+        <div class="bar-track" style="height:8px;margin-bottom:6px">
+          <div id="hud-torre-bar" class="bar-fill" style="width:${pctOnda}%;background:#7b5cff"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span id="hud-torre-progresso" style="font-size:11px">Onda: ${mortosOnda}/${totalOnda}</span>
+          <button type="button" class="btn" id="btn-sair-torre" style="font-size:11px;padding:3px 8px">Sair e guardar progresso</button>
+        </div>
+      `;
+      viewport.appendChild(torreHud);
+      torreHud.querySelector('#btn-sair-torre')?.addEventListener('click', () => {
+        if (!save.torre) save.torre = criarEstadoTorrePadrao();
+        sairArenaTorre(personagem, estadoCaca, save.torre, true);
+        renderizadorMapa.limparParaNovoMapa();
+        render();
+      });
+
+      if (estadoCaca.torreResumoAndar) {
+        const segRest = Math.max(
+          1,
+          Math.ceil((estadoCaca.torrePausaTicks ?? 0) / 20)
+        );
+        const resumoTorre = document.createElement('div');
+        resumoTorre.id = 'hud-torre-resumo';
+        resumoTorre.className = 'hud-box hud-alert-banner';
+        resumoTorre.style.top = '112px';
+        resumoTorre.style.borderColor = '#ffd75e';
+        resumoTorre.innerHTML = `
+          <div class="panel-header" style="margin-bottom:4px">
+            <strong style="color:#ffd75e">Andar ${estadoCaca.torreResumoAndar.andar} concluído!</strong>
+            <span id="hud-torre-pausa" style="font-size:11px">${segRest}s</span>
+          </div>
+          <div style="font-size:12px;margin-bottom:6px">${estadoCaca.torreResumoAndar.recompensas.join(' · ')}</div>
+          <button type="button" class="btn btn-tab active" id="btn-proximo-andar-torre">Próximo andar</button>
+        `;
+        viewport.appendChild(resumoTorre);
+        resumoTorre
+          .querySelector('#btn-proximo-andar-torre')
+          ?.addEventListener('click', () => {
+            if (!save.torre) save.torre = criarEstadoTorrePadrao();
+            avancarAndarTorreAgora(estadoCaca, save.torre);
+            render();
+          });
+      }
+    }
+
     // Destaque de carta / resumo dormir / retorno offline / login diário
     if (estadoCaca.destaqueCarta) {
       const defCarta = buscarCartaPorId(estadoCaca.destaqueCarta.cartaId);
@@ -2017,6 +2091,31 @@ export function montarAplicacao(
       }
     }
 
+    if (estadoCaca.emTorre) {
+      const totalOnda = Math.max(1, estadoCaca.monstrosNoMapa.length);
+      const mortosOnda = estadoCaca.monstrosNoMapa.filter((m) => !m.vivo).length;
+      const pctOnda = Math.round((mortosOnda / totalOnda) * 100);
+      const segTorre = Math.floor((estadoCaca.torreTicksAndar ?? 0) / 20);
+      const minT = Math.floor(segTorre / 60);
+      const remT = segTorre % 60;
+      const elAndar = document.getElementById('hud-torre-andar');
+      if (elAndar) {
+        elAndar.textContent = `Torre Infinita · Andar ${estadoCaca.torreAndar ?? 1}`;
+      }
+      const elTempo = document.getElementById('hud-torre-tempo');
+      if (elTempo) {
+        elTempo.textContent = `${minT}:${String(remT).padStart(2, '0')}`;
+      }
+      const elBar = document.getElementById('hud-torre-bar');
+      if (elBar) elBar.style.width = `${pctOnda}%`;
+      const elProg = document.getElementById('hud-torre-progresso');
+      if (elProg) elProg.textContent = `Onda: ${mortosOnda}/${totalOnda}`;
+      const elPausa = document.getElementById('hud-torre-pausa');
+      if (elPausa && estadoCaca.torrePausaTicks) {
+        elPausa.textContent = `${Math.max(1, Math.ceil(estadoCaca.torrePausaTicks / 20))}s`;
+      }
+    }
+
     const logBox = document.getElementById('hud-combat-log');
     if (logBox) {
       const atuais = estadoCaca.logCombate.slice(0, 5);
@@ -2097,6 +2196,8 @@ export function montarAplicacao(
     const emCidadeAntes = save.estadoCaca.emCidade;
     const recAntes = save.estadoCaca.ticksRecuperacaoRestantes > 0;
     const cartaAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
+    const emTorreAntes = Boolean(save.estadoCaca.emTorre);
+    const torreResumoAntes = save.estadoCaca.torreResumoAndar?.andar ?? null;
 
     let executouTick = false;
     let ticksNoQuadro = 0;
@@ -2123,7 +2224,8 @@ export function montarAplicacao(
           agoraMs + i * DURACAO_TICK_MS,
           save.diarioAbates,
           save.isVip,
-          save.quadroContratos
+          save.quadroContratos,
+          save.torre
         );
       }
       if (save.estadoCaca.chefesDerrotados) {
@@ -2193,6 +2295,8 @@ export function montarAplicacao(
         save.estadoCaca.cacando !== cacandoAntes ||
         save.estadoCaca.emCidade !== emCidadeAntes ||
         (save.estadoCaca.ticksRecuperacaoRestantes > 0) !== recAntes ||
+        Boolean(save.estadoCaca.emTorre) !== emTorreAntes ||
+        (save.estadoCaca.torreResumoAndar?.andar ?? null) !== torreResumoAntes ||
         cartaDepois !== cartaAntes);
 
     return { houveTick: executouTick, mudancaEstrutural };

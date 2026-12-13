@@ -20,6 +20,7 @@ import {
   desenharFxNinja,
   obterFundoCidadeNinja,
   obterFundoMapaNinja,
+  obterFundoTorreNinja,
   obterImagemUrl,
   obterPropsAltosMapaNinja,
   type AnimNinja,
@@ -414,7 +415,9 @@ export class RenderizadorMapa60fps {
     const mapaAtual = buscarMapaPorId(estado.mapaAtualId);
     const fundoOff = estado.emCidade
       ? obterFundoCidadeNinja(MAPA_LARGURA, MAPA_ALTURA)
-      : obterFundoMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
+      : estado.emTorre
+        ? obterFundoTorreNinja(MAPA_LARGURA, MAPA_ALTURA)
+        : obterFundoMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
     if (fundoOff) {
       const srcW = Math.min(MAPA_LARGURA - camRenderX, viewMundoW);
       const srcH = Math.min(MAPA_ALTURA - camRenderY, viewMundoH);
@@ -1132,6 +1135,32 @@ export class RenderizadorMapa60fps {
       vig.addColorStop(1, 'rgba(170, 20, 30, 0.34)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, viewMundoW, viewMundoH);
+      ctx.restore();
+    }
+
+    if (estado.emTorre) {
+      const tochas = [
+        [MAPA_LARGURA / 2 - 120, MAPA_ALTURA / 2 - 90],
+        [MAPA_LARGURA / 2 + 120, MAPA_ALTURA / 2 - 90],
+        [MAPA_LARGURA / 2 - 120, MAPA_ALTURA / 2 + 80],
+        [MAPA_LARGURA / 2 + 120, MAPA_ALTURA / 2 + 80],
+      ];
+      ctx.save();
+      for (let idx = 0; idx < tochas.length; idx += 1) {
+        const [tx, ty] = tochas[idx];
+        const sxT = tx - camRenderX;
+        const syT = ty - camRenderY - 4;
+        const flicker = 26 + Math.sin(agoraMs / 130 + idx * 1.7) * 4;
+        const grad = ctx.createRadialGradient(sxT, syT, 1, sxT, syT, flicker);
+        grad.addColorStop(0, 'rgba(255, 145, 50, 0.52)');
+        grad.addColorStop(1, 'rgba(255, 100, 20, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(sxT, syT, flicker, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff9d3b';
+        ctx.fillRect(Math.round(sxT) - 1, Math.round(syT) - 2, 2, 3);
+      }
       ctx.restore();
     } else if (
       estado.eventoMapa?.tipo === 'hora_dourada' &&

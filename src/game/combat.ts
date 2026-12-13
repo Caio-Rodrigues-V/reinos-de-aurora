@@ -47,6 +47,11 @@ import { bonusXpAlmasPercent } from './rebirth';
 import { tentarCapturarMascote } from './pets';
 import { proximoRng, rngInteiro } from './rng';
 import { registrarAbateProvaClasse } from './skills';
+import {
+  concederRecompensasAndarTorre,
+  simularOndaTorre,
+  type EstadoTorre,
+} from './tower';
 import type { Personagem } from './types';
 
 export type SeloRisco = 'Seguro' | 'Cuidado' | 'Arriscado';
@@ -206,6 +211,12 @@ export interface EstadoCaca {
   chefesDerrotados?: Record<string, number>;
   eventoMapa?: EventoMapaAtivo | null;
   ticksAteEventoMapa?: number;
+  emTorre?: boolean;
+  torreAndar?: number;
+  torreTicksAndar?: number;
+  torrePausaTicks?: number;
+  torreResumoAndar?: { andar: number; recompensas: string[] } | null;
+  torreDerrota?: boolean;
   modoRapido?: boolean;
 }
 
@@ -719,6 +730,9 @@ export function selecionarMapa(
   }
 
   estado.mapaAtualId = mapa.id;
+  estado.emTorre = false;
+  estado.torreResumoAndar = null;
+  estado.torrePausaTicks = 0;
   estado.acumuladorAtaqueJogador = 0;
   estado.avisoChefe = null;
   estado.eventoMapa = null;
@@ -729,6 +743,132 @@ export function selecionarMapa(
   }
 
   return { sucesso: true, mensagem: `Mapa selecionado: ${mapa.nome}.` };
+}
+
+function popularOndaTorre(estado: EstadoCaca, andar: number): void {
+  const onda = simularOndaTorre(andar);
+  const todosMonstros = MAPAS.flatMap((mp) => mp.monstros);
+  const idxBase = Math.min(
+    todosMonstros.length - 1,
+    Math.max(0, Math.floor((andar - 1) / 3))
+  );
+  const molde = todosMonstros[idxBase] ?? MAPAS[0].monstros[0];
+
+  estado.monstrosNoMapa = [];
+  estado.lootsNoChao = [];
+  estado.alvoMonstroUid = null;
+  estado.alvoLootUid = null;
+
+  const qtd = onda.ehChefe ? 1 : 3;
+  const hpPorMonstro = Math.max(20, Math.floor(onda.hpTotal / qtd));
+  for (let i = 0; i < qtd; i += 1) {
+    const px = onda.ehChefe
+      ? MAPA_LARGURA / 2
+      : MAPA_LARGURA / 2 + (i - 1) * 56;
+    const py = onda.ehChefe ? MAPA_ALTURA / 2 - 48 : MAPA_ALTURA / 2 - 44;
+    estado.monstrosNoMapa.push({
+      uid: estado.proximoUid++,
+      definicao: {
+        ...molde,
+        id: onda.ehChefe ? MAPAS[Math.min(MAPAS.length - 1, Math.floor(andar / 10))].chefe.id : molde.id,
+        nome: onda.ehChefe
+          ? onda.nomeOnda
+          : `${molde.nome} (Torre ${andar})`,
+        nivel: Math.min(99, Math.max(1, andar)),
+        hpMaximo: hpPorMonstro,
+        ataque: onda.ataqueInimigo,
+        defesa: onda.defesaInimiga,
+        xpBase: Math.floor(20 * Math.pow(1.06, andar - 1)),
+        xpClasse: Math.floor(14 * Math.pow(1.06, andar - 1)),
+        coroas: 0,
+        tabelaDrops: [],
+      },
+      x: px,
+      y: py,
+      anteriorX: px,
+      anteriorY: py,
+      andando: false,
+      caminho: [],
+      acumuladorMovMs: 0,
+      ticksAteVagar: 30,
+      hpAtual: hpPorMonstro,
+      hpMaximo: hpPorMonstro,
+      isElite: false,
+      isChefe: onda.ehChefe,
+      vivo: true,
+      ticksRespawnRestantes: 0,
+      acumuladorAtaque: 0,
+    });
+  }
+}
+
+export function entrarArenaTorre(
+  personagem: Personagem,
+  estado: EstadoCaca,
+  andar: number
+): void {
+  const stats = calcularEstatisticas(personagem);
+  personagem.hp = stats.hpMaximo;
+  personagem.sp = stats.spMaximo;
+  estado.emCidade = false;
+  estado.emTorre = true;
+  estado.torreAndar = Math.max(1, andar);
+  estado.torreTicksAndar = 0;
+  estado.torrePausaTicks = 0;
+  estado.torreResumoAndar = null;
+  estado.torreDerrota = false;
+  estado.cacando = true;
+  estado.sentado = false;
+  estado.jogadorX = MAPA_LARGURA / 2;
+  estado.jogadorY = MAPA_ALTURA / 2 + 48;
+  estado.jogadorAnteriorX = estado.jogadorX;
+  estado.jogadorAnteriorY = estado.jogadorY;
+  estado.caminhoJogador = [];
+  estado.avisoChefe = null;
+  estado.eventoMapa = null;
+  popularOndaTorre(estado, estado.torreAndar);
+  registrarLog(estado, `[TORRE] Entrou no Andar ${estado.torreAndar}!`);
+}
+
+export function sairArenaTorre(
+  personagem: Personagem,
+  estado: EstadoCaca,
+  torre: EstadoTorre,
+  guardarProgresso = true
+): void {
+  estado.emTorre = false;
+  estado.torreResumoAndar = null;
+  estado.torrePausaTicks = 0;
+  estado.torreTicksAndar = 0;
+  torre.emAndamento = guardarProgresso;
+  const stats = calcularEstatisticas(personagem);
+  personagem.hp = stats.hpMaximo;
+  personagem.sp = stats.spMaximo;
+  estado.cacando = false;
+  estado.emCidade = true;
+  estado.sentado = false;
+  estado.alvoMonstroUid = null;
+  estado.alvoLootUid = null;
+  estado.caminhoJogador = [];
+  registrarLog(
+    estado,
+    guardarProgresso
+      ? `[TORRE] Progresso salvo no Andar ${torre.andarAtual}.`
+      : '[TORRE] Saiu da Torre Infinita.'
+  );
+}
+
+export function avancarAndarTorreAgora(
+  estado: EstadoCaca,
+  torre: EstadoTorre
+): void {
+  if (!estado.emTorre) return;
+  estado.torrePausaTicks = 0;
+  estado.torreResumoAndar = null;
+  estado.torreAndar = Math.max(1, torre.andarAtual);
+  estado.torreTicksAndar = 0;
+  popularOndaTorre(estado, estado.torreAndar);
+  registrarLog(estado, `[TORRE] Iniciando Andar ${estado.torreAndar}!`);
 }
 
 export function definirBotLigado(
@@ -1378,11 +1518,11 @@ function finalizarMorteMonstro(
     );
   }
 
-  if (alvo.isChefe) {
+  if (!estado.emTorre && alvo.isChefe) {
     estado.avisoChefe = null;
     estado.chefesDerrotados = estado.chefesDerrotados ?? {};
     estado.chefesDerrotados[mapa.id] = (estado.chefesDerrotados[mapa.id] ?? 0) + 1;
-  } else {
+  } else if (!estado.emTorre) {
     if (!alvo.isElite) {
       estado.monstrosComunsMortos += 1;
     }
@@ -1555,7 +1695,8 @@ export function processarTickCombate(
   agoraMs = Date.now(),
   diarioAbates?: Record<string, number>,
   isVip = false,
-  quadroContratos?: EstadoQuadroContratos
+  quadroContratos?: EstadoQuadroContratos,
+  torre?: EstadoTorre | null
 ): void {
   estado.tickAtual += 1;
   estado.eventosVisuais = (estado.eventosVisuais ?? [])
@@ -1628,8 +1769,22 @@ export function processarTickCombate(
     return;
   }
 
-  atualizarRespawnsMapa(estado, mapa);
-  atualizarEventoMapa(estado, mapa);
+  if (estado.emTorre) {
+    if ((estado.torrePausaTicks ?? 0) > 0) {
+      estado.torrePausaTicks = (estado.torrePausaTicks ?? 1) - 1;
+      if (estado.torrePausaTicks <= 0) {
+        estado.torreResumoAndar = null;
+        estado.torreAndar = Math.max(1, torre?.andarAtual ?? (estado.torreAndar ?? 1) + 1);
+        estado.torreTicksAndar = 0;
+        popularOndaTorre(estado, estado.torreAndar);
+      }
+      return;
+    }
+    estado.torreTicksAndar = (estado.torreTicksAndar ?? 0) + 1;
+  } else {
+    atualizarRespawnsMapa(estado, mapa);
+    atualizarEventoMapa(estado, mapa);
+  }
   atualizarMonstrosVivos(estado);
   for (const m of estado.monstrosNoMapa) {
     if (m.vivo && m.hpAtual <= 0) {
@@ -1644,6 +1799,22 @@ export function processarTickCombate(
         isVip,
         quadroContratos
       );
+    }
+  }
+  if (estado.emTorre && !estado.torrePausaTicks) {
+    const algumVivo = estado.monstrosNoMapa.some((m) => m.vivo);
+    if (!algumVivo) {
+      const andarAtual = estado.torreAndar ?? torre?.andarAtual ?? 1;
+      const recompensas = torre
+        ? concederRecompensasAndarTorre(personagem, torre, agoraMs)
+        : [];
+      estado.torreResumoAndar = { andar: andarAtual, recompensas };
+      estado.torrePausaTicks = 60;
+      registrarLog(
+        estado,
+        `[TORRE] Andar ${andarAtual} vencido! ${recompensas.join(' · ')}`
+      );
+      return;
     }
   }
   if (
@@ -1792,11 +1963,13 @@ export function processarTickCombate(
   }
 
   // 2) Escolher ou manter alvo no mapa conforme filtro de Caçada
-  const idsPermitidos = alvoFarmMonstroId
-    ? new Set([alvoFarmMonstroId])
-    : new Set(
-        configBot.alvosPorMapa[mapa.id] ?? mapa.monstros.map((m) => m.id)
-      );
+  const idsPermitidos = estado.emTorre
+    ? new Set(estado.monstrosNoMapa.map((m) => m.definicao.id))
+    : alvoFarmMonstroId
+      ? new Set([alvoFarmMonstroId])
+      : new Set(
+          configBot.alvosPorMapa[mapa.id] ?? mapa.monstros.map((m) => m.id)
+        );
   const priorizarChefe = configBot.cacarChefe !== false;
   const chefeVivo = priorizarChefe
     ? estado.monstrosNoMapa.find((m) => m.vivo && m.isChefe)
@@ -2136,6 +2309,17 @@ export function processarTickCombate(
   }
 
   if (personagem.hp <= 0) {
+    if (estado.emTorre) {
+      estado.emTorre = false;
+      estado.torreDerrota = true;
+      estado.torreResumoAndar = null;
+      estado.torrePausaTicks = 0;
+      if (torre) torre.emAndamento = false;
+      registrarLog(
+        estado,
+        `[TORRE] Derrotado no Andar ${estado.torreAndar ?? 1}. Recorde salvo!`
+      );
+    }
     processarMortePersonagem(personagem, estado, configBot);
     if (analise) {
       encerrarSessaoAnalise(analise, agoraMs);

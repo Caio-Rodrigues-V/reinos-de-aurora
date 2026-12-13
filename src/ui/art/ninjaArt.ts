@@ -398,6 +398,69 @@ export function obterFundoMapaNinja(
   return off;
 }
 
+export function obterFundoTorreNinja(
+  largura: number,
+  altura: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const urlFloor = '/assets/ninja/Backgrounds/Tilesets/TilesetFloor.png';
+  const urlDungeon = '/assets/ninja/Backgrounds/Tilesets/TilesetDungeon.png';
+  const imgFloor = carregarImagem(urlFloor);
+  const imgDungeon = carregarImagem(urlDungeon);
+  if (!imgFloor || !imgDungeon) return null;
+
+  const chave = `__torre__:${largura}x${altura}`;
+  const emCache = cacheFundos.get(chave);
+  if (emCache) return emCache;
+
+  const off = document.createElement('canvas');
+  off.width = largura;
+  off.height = altura;
+  const ctx = off.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+
+  for (let y = 0; y < altura; y += 16) {
+    for (let x = 0; x < largura; x += 16) {
+      const borda = x < 32 || x >= largura - 32 || y < 32 || y >= altura - 32;
+      if (borda) {
+        ctx.drawImage(imgDungeon, 48, 32, 16, 16, x, y, 16, 16);
+      } else {
+        const hash = ((x / 16) * 73856093) ^ ((y / 16) * 19349663);
+        const det = Math.abs(hash) % 16 === 0;
+        ctx.drawImage(
+          imgFloor,
+          det ? 208 : 192,
+          240,
+          16,
+          16,
+          x,
+          y,
+          16,
+          16
+        );
+      }
+    }
+  }
+
+  // Pilares de pedra em volta da arena
+  const pilares = [
+    [largura / 2 - 120, altura / 2 - 90],
+    [largura / 2 + 120, altura / 2 - 90],
+    [largura / 2 - 120, altura / 2 + 80],
+    [largura / 2 + 120, altura / 2 + 80],
+  ];
+  for (const [px, py] of pilares) {
+    ctx.drawImage(imgDungeon, 32, 32, 16, 16, px - 8, py - 8, 16, 16);
+  }
+
+  ctx.fillStyle = 'rgba(13, 11, 18, 0.56)';
+  ctx.fillRect(0, 0, largura, altura);
+
+  cacheFundos.set(chave, off);
+  return off;
+}
+
 export function obterFundoCidadeNinja(
   largura: number,
   altura: number

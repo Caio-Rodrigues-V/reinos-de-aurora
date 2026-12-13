@@ -29,7 +29,8 @@ import {
   simularOndaTorre,
   type EstadoTorre,
 } from '../game/tower';
-import type { ItemNaMochila, Personagem } from '../game/types';
+import { CATALOGO_CLASSES } from '../game/data/classes';
+import type { ClasseId, ItemNaMochila, Personagem } from '../game/types';
 import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
 
 export interface EstadoCidadeUi {
@@ -58,7 +59,8 @@ export function renderizarCidade(
   aoCacarAqui?: (mapaId: string, monstroId: string) => void,
   torre?: EstadoTorre,
   diarioAbates?: Record<string, number>,
-  npcAtivo?: NpcCidade | null
+  npcAtivo?: NpcCidade | null,
+  aoEntrarTorre?: () => void
 ): void {
   container.innerHTML = '';
 
@@ -510,11 +512,19 @@ export function renderizarCidade(
         const res = iniciarEntradaTorre(torre, isVip);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
+        if (res.sucesso && aoEntrarTorre) {
+          aoEntrarTorre();
+          return;
+        }
         aoAtualizar();
       });
     } else {
-      btnTorre.textContent = `Desafiar Andar ${torre.andarAtual}`;
+      btnTorre.textContent = `Continuar (Andar ${torre.andarAtual})`;
       btnTorre.addEventListener('click', () => {
+        if (aoEntrarTorre) {
+          aoEntrarTorre();
+          return;
+        }
         const res = desafiarAndarTorre(
           personagem,
           torre,
@@ -535,13 +545,14 @@ export function renderizarCidade(
       rankBox.className = 'tooltip-box';
       rankBox.style.marginTop = '6px';
       rankBox.innerHTML = `
-        <div class="tooltip-title">Ranking Local da Torre</div>
+        <div class="tooltip-title">Ranking Local da Torre (por classe)</div>
         ${torre.rankingLocal
-          .slice(0, 5)
-          .map(
-            (r, i) =>
-              `<div style="font-size:11px">#${i + 1} ${r.nome} — Andar ${r.andarMaximo}</div>`
-          )
+          .slice(0, 8)
+          .map((r, i) => {
+            const clNome =
+              CATALOGO_CLASSES[r.classe as ClasseId]?.nome ?? r.classe;
+            return `<div style="font-size:11px">#${i + 1} ${r.nome} (${clNome}) — Andar ${r.andarMaximo}</div>`;
+          })
           .join('')}
       `;
       forgePanel.appendChild(rankBox);
