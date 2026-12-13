@@ -6,6 +6,10 @@ import {
 } from '../game/data/classes';
 import { COR_ELEMENTO, SKILLS } from '../game/data/skills';
 import { calcularEstatisticas } from '../game/formulas';
+import {
+  chanceRealDropJogador,
+  melhoresFontesItem,
+} from '../game/drops';
 import { contarItemPorId } from '../game/inventory';
 import {
   bonusXpAlmasPercent,
@@ -54,7 +58,9 @@ export function renderizarHabilidades(
   configBot: ConfiguracaoBot,
   ui: EstadoSkillsUi,
   aoAtualizar: () => void,
-  aoAbrirCodice?: (compararIds?: [ClasseId, ClasseId]) => void
+  aoAbrirCodice?: (compararIds?: [ClasseId, ClasseId]) => void,
+  isVip = false,
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void
 ): void {
   container.innerHTML = '';
 
@@ -343,18 +349,44 @@ export function renderizarHabilidades(
       const p = alvo.prova!;
       const qtdItens = contarItemPorId(personagem, p.itemId);
 
+      const faltaProva = Math.max(0, p.quantidadeItem - qtdItens);
+      const fonteProva = faltaProva > 0 ? melhoresFontesItem(p.itemId, 1)[0] : undefined;
+      const faltaHtml =
+        faltaProva > 0
+          ? `<br/><span style="color:#ffd75e">Faltam ${faltaProva} ${p.itemNome}${
+              fonteProva
+                ? ` · dropa de ${fonteProva.monstroNome} (${fonteProva.mapaNome}, ${chanceRealDropJogador(
+                    fonteProva.chancePercent,
+                    fonteProva.nivel,
+                    personagem,
+                    isVip
+                  ).toFixed(1)}%)`
+                : ''
+            }</span>`
+          : '';
+
       const provaCard = document.createElement('div');
       provaCard.className = 'map-card selected';
       provaCard.innerHTML = `
         <strong>Prova em andamento: ${alvo.nome}</strong>
         <p class="map-desc">
           Abates: ${personagem.provaClasseAtiva.abatesAtual} / ${p.quantidadeAbates} ${p.monstroNome}<br/>
-          Entrega: ${qtdItens} / ${p.quantidadeItem} ${p.itemNome}
+          Entrega: ${qtdItens} / ${p.quantidadeItem} ${p.itemNome}${faltaHtml}
         </p>
       `;
 
       const btnsProva = document.createElement('div');
       btnsProva.className = 'slot-buttons';
+      if (fonteProva && aoCacarAqui) {
+        const btnCacarProva = document.createElement('button');
+        btnCacarProva.type = 'button';
+        btnCacarProva.className = 'btn';
+        btnCacarProva.textContent = 'Caçar aqui';
+        btnCacarProva.addEventListener('click', () => {
+          aoCacarAqui(fonteProva.mapaId, fonteProva.monstroId);
+        });
+        btnsProva.appendChild(btnCacarProva);
+      }
 
       const btnConcluir = document.createElement('button');
       btnConcluir.type = 'button';

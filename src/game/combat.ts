@@ -22,6 +22,7 @@ import {
   type DefinicaoMonstro,
 } from './data/maps';
 import { COR_ELEMENTO } from './data/skills';
+import { melhoresFontesItem } from './drops';
 import {
   atributosEfetivos,
   calcularEstatisticas,
@@ -1109,6 +1110,35 @@ export function processarTickCombate(
     stats.spMaximo
   );
 
+  // Modo Farmar Item: verifica conclusão ou move para o melhor mapa/monstro
+  let alvoFarmMonstroId: string | null = null;
+  if (configBot.farmarItem?.ativo && configBot.farmarItem.itemId) {
+    const qtdAtual = contarItemPorId(personagem, configBot.farmarItem.itemId);
+    if (qtdAtual >= configBot.farmarItem.quantidadeAlvo) {
+      configBot.farmarItem.ativo = false;
+      configBot.ligado = false;
+      estado.cacando = false;
+      estado.acaoAtualBot = 'Meta de farm concluída!';
+      registrarLog(
+        estado,
+        `Farmar item concluído (${qtdAtual}/${configBot.farmarItem.quantidadeAlvo})!`
+      );
+      return;
+    }
+    const fontes = melhoresFontesItem(configBot.farmarItem.itemId, 10).filter(
+      (f) => !f.ehChefe && f.nivelMinimoMapa <= personagem.nivelBase
+    );
+    const melhorFonte = fontes[0];
+    if (melhorFonte) {
+      alvoFarmMonstroId = melhorFonte.monstroId;
+      if (estado.mapaAtualId !== melhorFonte.mapaId) {
+        selecionarMapa(personagem, estado, melhorFonte.mapaId);
+        estado.emCidade = false;
+        estado.cacando = true;
+      }
+    }
+  }
+
   // Verifica ida à cidade (peso ou falta de poções)
   const pesoPct = (estado.pesoAtual / estado.pesoMaximo) * 100;
   const precisaVoltarPeso =
@@ -1210,9 +1240,11 @@ export function processarTickCombate(
   }
 
   // 2) Escolher ou manter alvo no mapa conforme filtro de Caçada
-  const idsPermitidos = new Set(
-    configBot.alvosPorMapa[mapa.id] ?? mapa.monstros.map((m) => m.id)
-  );
+  const idsPermitidos = alvoFarmMonstroId
+    ? new Set([alvoFarmMonstroId])
+    : new Set(
+        configBot.alvosPorMapa[mapa.id] ?? mapa.monstros.map((m) => m.id)
+      );
   const priorizarChefe = configBot.cacarChefe !== false;
   const chefeVivo = priorizarChefe
     ? estado.monstrosNoMapa.find((m) => m.vivo && m.isChefe)

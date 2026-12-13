@@ -18,7 +18,7 @@ import {
   type OrdenacaoMochila,
 } from '../game/inventory';
 import type { ItemNaMochila, Personagem } from '../game/types';
-import { criarHtmlIconeItem } from './art/icons';
+import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
 
 export interface EstadoMochilaUi {
   categoria: 'todos' | CategoriaItem;
@@ -55,7 +55,8 @@ export function renderizarMochila(
   ui: EstadoMochilaUi,
   aoAtualizar: () => void,
   armazem: ItemNaMochila[] = [],
-  isVip = false
+  isVip = false,
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void
 ): void {
   container.innerHTML = '';
 
@@ -384,6 +385,7 @@ export function renderizarMochila(
       }
 
       row.append(meta, btns);
+      vincularTooltipItem(row, item.itemId, personagem, isVip, aoCacarAqui);
       bagList.appendChild(row);
     }
   }

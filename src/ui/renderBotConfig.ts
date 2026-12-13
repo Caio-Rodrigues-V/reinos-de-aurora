@@ -9,7 +9,9 @@ import {
 } from '../game/bot';
 import { definirBotLigado, type EstadoCaca } from '../game/combat';
 import { obterTodasHabilidadesClasse } from '../game/data/classes';
+import { buscarDefinicaoItem } from '../game/data/items';
 import { MAPAS, buscarMapaPorId } from '../game/data/maps';
+import { indiceFontes } from '../game/drops';
 import type { Personagem } from '../game/types';
 import { criarHtmlIconeSkill } from './art/skillIcons';
 
@@ -204,6 +206,71 @@ export function renderizarConfiguracaoBot(
     list.appendChild(labelChefe);
 
     content.appendChild(list);
+
+    // Modo Farmar Item
+    const farmBox = document.createElement('div');
+    farmBox.className = 'tooltip-box';
+    farmBox.style.marginTop = '10px';
+    farmBox.innerHTML = `<div class="tooltip-title">Modo Farmar Item</div>`;
+
+    const farmState =
+      ui.rascunho.farmarItem ??
+      (ui.rascunho.farmarItem = {
+        ativo: false,
+        itemId: '',
+        quantidadeAlvo: 10,
+      });
+
+    const lblFarm = document.createElement('label');
+    lblFarm.className = 'check-row';
+    const cbFarm = document.createElement('input');
+    cbFarm.type = 'checkbox';
+    cbFarm.checked = farmState.ativo;
+    cbFarm.addEventListener('change', () => {
+      farmState.ativo = cbFarm.checked;
+    });
+    const txtFarm = document.createElement('span');
+    txtFarm.textContent = 'Ativar farm automático do item escolhido (para ao atingir meta)';
+    lblFarm.append(cbFarm, txtFarm);
+    farmBox.appendChild(lblFarm);
+
+    const itensDropaveis = Object.values(indiceFontes()).filter(
+      (f) => f.drops.some((d) => !d.ehChefe)
+    );
+    const selFarm = document.createElement('select');
+    selFarm.className = 'name-input';
+    selFarm.style.width = '100%';
+    selFarm.style.marginTop = '6px';
+    const optNenhum = document.createElement('option');
+    optNenhum.value = '';
+    optNenhum.textContent = '(Escolha um item para farmar)';
+    selFarm.appendChild(optNenhum);
+    for (const f of itensDropaveis) {
+      const defF = buscarDefinicaoItem(f.itemId);
+      if (!defF) continue;
+      const opt = document.createElement('option');
+      opt.value = f.itemId;
+      opt.textContent = `${defF.nome} (${f.drops[0].mapaNome})`;
+      opt.selected = farmState.itemId === f.itemId;
+      selFarm.appendChild(opt);
+    }
+    selFarm.addEventListener('change', () => {
+      farmState.itemId = selFarm.value;
+    });
+    farmBox.appendChild(selFarm);
+
+    farmBox.appendChild(
+      criarCampoNumero(
+        'Quantidade alvo na mochila',
+        farmState.quantidadeAlvo,
+        1,
+        999,
+        (v) => {
+          farmState.quantidadeAlvo = v;
+        }
+      )
+    );
+    content.appendChild(farmBox);
   } else if (ui.aba === 'ataque') {
     const modos: Array<{ id: ModoAtaqueBot; label: string }> = [
       { id: 'so_basico', label: 'Só ataque básico' },

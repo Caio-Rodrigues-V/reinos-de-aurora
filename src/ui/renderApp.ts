@@ -435,6 +435,24 @@ export function montarAplicacao(
     }
   });
 
+  function cacarAqui(mapaId: string, monstroId: string): void {
+    save.configBot.alvosPorMapa[mapaId] = [monstroId];
+    selecionarMapa(save.personagem, save.estadoCaca, mapaId);
+    renderizadorMapa.limparParaNovoMapa();
+    tocarMusicaMapa(mapaId);
+    if (!save.estadoCaca.cacando) {
+      alternarCaca(
+        save.personagem,
+        save.estadoCaca,
+        save.configBot,
+        save.analise,
+        Date.now()
+      );
+    }
+    janelaAtiva = null;
+    render();
+  }
+
   function renderizarConteudoJanela(body: HTMLElement): void {
     const { personagem, estadoCaca, configBot } = save;
     if (janelaAtiva === 'mochila') {
@@ -444,7 +462,8 @@ export function montarAplicacao(
         estadoMochilaUi,
         render,
         save.armazem,
-        save.isVip
+        save.isVip,
+        cacarAqui
       );
     } else if (janelaAtiva === 'habilidades') {
       renderizarHabilidades(
@@ -458,7 +477,9 @@ export function montarAplicacao(
           estadoCodiceUi.compararIds = compararIds ?? null;
           janelaAtiva = 'codice';
           render();
-        }
+        },
+        save.isVip,
+        cacarAqui
       );
     } else if (janelaAtiva === 'codice') {
       renderizarCodiceClasses(
@@ -498,7 +519,15 @@ export function montarAplicacao(
         }
       );
     } else if (janelaAtiva === 'cidade') {
-      renderizarCidade(body, personagem, estadoCaca, estadoCidadeUi, render);
+      renderizarCidade(
+        body,
+        personagem,
+        estadoCaca,
+        estadoCidadeUi,
+        render,
+        save.isVip,
+        cacarAqui
+      );
     } else if (janelaAtiva === 'mapas') {
       const mapsList = document.createElement('div');
       mapsList.className = 'maps-list';
@@ -643,7 +672,13 @@ export function montarAplicacao(
           }
         );
       } else if (subAbaMais === 'enciclopedia') {
-        renderizarEnciclopedia(subHost, save, estadoEnciclopediaUi, render);
+        renderizarEnciclopedia(
+          subHost,
+          save,
+          estadoEnciclopediaUi,
+          render,
+          cacarAqui
+        );
       } else if (subAbaMais === 'debug' && debugAtivo) {
         renderizarPainelDebug(
           subHost,

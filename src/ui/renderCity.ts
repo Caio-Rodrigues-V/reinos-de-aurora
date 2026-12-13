@@ -15,8 +15,12 @@ import {
   refinarItem,
   venderTodosMateriais,
 } from '../game/inventory';
+import {
+  chanceRealDropJogador,
+  melhoresFontesItem,
+} from '../game/drops';
 import type { ItemNaMochila, Personagem } from '../game/types';
-import { criarHtmlIconeItem } from './art/icons';
+import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
 
 export interface EstadoCidadeUi {
   abaFerreiro: 'refinar' | 'criar';
@@ -39,7 +43,9 @@ export function renderizarCidade(
   personagem: Personagem,
   estadoCaca: EstadoCaca,
   ui: EstadoCidadeUi,
-  aoAtualizar: () => void
+  aoAtualizar: () => void,
+  isVip = false,
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void
 ): void {
   container.innerHTML = '';
 
@@ -127,6 +133,7 @@ export function renderizarCidade(
     }
 
     row.append(meta, btns);
+    vincularTooltipItem(row, itemId, personagem, isVip, aoCacarAqui);
     shopList.appendChild(row);
   }
 
@@ -189,6 +196,17 @@ export function renderizarCidade(
         })
         .join(' · ');
 
+      const faltantes = rec.materiais
+        .map((m) => {
+          const tem = contarItemPorId(personagem, m.itemId);
+          const falta = m.quantidade - tem;
+          if (falta <= 0) return null;
+          const defM = buscarDefinicaoItem(m.itemId);
+          const fonte = melhoresFontesItem(m.itemId, 1)[0];
+          return { falta, nome: defM?.nome ?? m.itemId, fonte };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
       const row = document.createElement('div');
       row.className = 'slot-row';
       row.innerHTML = `
@@ -203,6 +221,39 @@ export function renderizarCidade(
           <span>Requer: ${matsTxt} · ${rec.custoCoroas} Coroas</span>
         </div>
       `;
+      const metaEl = row.querySelector('.slot-meta');
+      if (metaEl && faltantes.length > 0) {
+        const primeiro = faltantes[0];
+        const hint = document.createElement('span');
+        hint.style.color = '#ffd75e';
+        if (primeiro.fonte) {
+          const ch = chanceRealDropJogador(
+            primeiro.fonte.chancePercent,
+            primeiro.fonte.nivel,
+            personagem,
+            isVip
+          );
+          hint.textContent = `Faltam ${primeiro.falta} ${primeiro.nome} · dropa de ${primeiro.fonte.monstroNome} (${primeiro.fonte.mapaNome}, ${ch.toFixed(1)}%)`;
+        } else {
+          hint.textContent = `Faltam ${primeiro.falta} ${primeiro.nome}`;
+        }
+        metaEl.appendChild(hint);
+      }
+
+      const btnsRec = document.createElement('div');
+      btnsRec.className = 'slot-buttons';
+      if (faltantes[0]?.fonte && aoCacarAqui) {
+        const f = faltantes[0].fonte;
+        const btnCacar = document.createElement('button');
+        btnCacar.type = 'button';
+        btnCacar.className = 'btn';
+        btnCacar.textContent = 'Caçar aqui';
+        btnCacar.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          aoCacarAqui(f.mapaId, f.monstroId);
+        });
+        btnsRec.appendChild(btnCacar);
+      }
       const btnCriar = document.createElement('button');
       btnCriar.type = 'button';
       btnCriar.className = temTudo ? 'btn btn-tab active' : 'btn';
@@ -214,7 +265,9 @@ export function renderizarCidade(
         ui.erro = !res.sucesso;
         aoAtualizar();
       });
-      row.appendChild(btnCriar);
+      btnsRec.appendChild(btnCriar);
+      row.appendChild(btnsRec);
+      vincularTooltipItem(row, rec.resultadoItemId, personagem, isVip, aoCacarAqui);
       recList.appendChild(row);
     }
     forgePanel.appendChild(recList);

@@ -4,8 +4,18 @@ import {
   progressoContrato,
 } from '../game/contracts';
 import { obterTodasHabilidadesClasse } from '../game/data/classes';
-import { CATALOGO_ITENS, ROTULOS_RARIDADE } from '../game/data/items';
+import {
+  CATALOGO_ITENS,
+  ROTULOS_RARIDADE,
+  type CategoriaItem,
+  type RaridadeItem,
+} from '../game/data/items';
 import { MAPAS, type DefinicaoMonstro } from '../game/data/maps';
+import {
+  chanceRealDropJogador,
+  indiceFontes,
+  melhoresFontesItem,
+} from '../game/drops';
 import {
   multiplicadorDiferencaNivel,
   simularDanoContraMonstro,
@@ -29,6 +39,8 @@ export type SubAbaEnciclopedia =
 export interface EstadoEnciclopediaUi {
   subAba: SubAbaEnciclopedia;
   busca: string;
+  filtroCategoriaItem?: 'todos' | CategoriaItem;
+  filtroRaridadeItem?: 'todos' | RaridadeItem;
   calcMonstroId: string;
   calcHabilidadeId: string;
   mensagem: string;
@@ -60,7 +72,8 @@ export function renderizarEnciclopedia(
   container: HTMLElement,
   save: SaveJogo,
   ui: EstadoEnciclopediaUi,
-  aoAtualizar: () => void
+  aoAtualizar: () => void,
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void
 ): void {
   container.innerHTML = '';
 
@@ -238,6 +251,30 @@ export function renderizarEnciclopedia(
           aoAtualizar();
         });
         card.appendChild(btn);
+        if (!pronto && c.tipo === 'entrega' && c.itemId) {
+          const fontes = melhoresFontesItem(c.itemId, 1);
+          if (fontes[0]) {
+            const f = fontes[0];
+            const faltam = Math.max(0, c.quantidadeNecessaria - prog);
+            const dica = document.createElement('div');
+            dica.style.fontSize = '11px';
+            dica.style.marginTop = '4px';
+            dica.innerHTML = `Faltam ${faltam} ${c.itemNome ?? ''} · dropa de <strong>${f.monstroNome}</strong> (${f.mapaNome}, ${f.chancePercent}%) `;
+            if (aoCacarAqui && !f.ehChefe) {
+              const btnCacar = document.createElement('button');
+              btnCacar.type = 'button';
+              btnCacar.className = 'btn';
+              btnCacar.style.fontSize = '10px';
+              btnCacar.style.padding = '2px 6px';
+              btnCacar.textContent = 'Caçar aqui';
+              btnCacar.addEventListener('click', () =>
+                aoCacarAqui(f.mapaId, f.monstroId)
+              );
+              dica.appendChild(btnCacar);
+            }
+            card.appendChild(dica);
+          }
+        }
       }
       list.appendChild(card);
     }
@@ -371,10 +408,19 @@ export function renderizarEnciclopedia(
 
     if (ui.subAba === 'monstros') {
       for (const mapa of MAPAS) {
-        for (const m of mapa.monstros) {
+        const listaM = [...mapa.monstros, mapa.chefe];
+        for (const m of listaM) {
           if (termo && !m.nome.toLowerCase().includes(termo)) continue;
           const drops = m.tabelaDrops
-            .map((d) => `${d.nome} (${d.chancePercent}%)`)
+            .map((d) => {
+              const real = chanceRealDropJogador(
+                d.chancePercent,
+                m.nivel,
+                save.personagem,
+                save.isVip
+              );
+              return `${d.nome} (${real}%)`;
+            })
             .join(', ');
           const multNv = multiplicadorDiferencaNivel(
             m.nivel,
@@ -391,27 +437,106 @@ export function renderizarEnciclopedia(
           row.className = 'map-card';
           row.innerHTML = `
             <div class="map-head">
-              <strong>${m.nome} (Nv. ${m.nivel})</strong>
+              <strong>${m.id.startsWith('chefe-') ? '[Chefe] ' : ''}${m.nome} (Nv. ${m.nivel})</strong>
               <span class="risk-badge ${classeNv}">${pctNv}% XP/Drop</span>
               <span class="map-req">${mapa.nome}</span>
             </div>
             <p class="map-desc">HP ${m.hpMaximo} · ATQ ${m.ataque} · DEF ${m.defesa} · Esquiva ${m.esquiva} · ${m.xpBase} XP · ${m.coroas} Coroas</p>
-            <p class="map-desc">Drops: ${drops}</p>
+            <p class="map-desc">Drops (sua chance): ${drops}</p>
           `;
           list.appendChild(row);
         }
       }
     } else if (ui.subAba === 'itens') {
+      const catAtual = ui.filtroCategoriaItem ?? 'todos';
+      const rarAtual = ui.filtroRaridadeItem ?? 'todos';
+      const filtrosRow = document.createElement('div');
+      filtrosRow.className = 'actions-row';
+
+      const selCat = document.createElement('select');
+      selCat.className = 'name-input';
+      for (const op of [
+        { id: 'todos', label: 'Todas categorias' },
+        { id: 'equipamento', label: 'Equipamentos' },
+        { id: 'consumivel', label: 'Consumíveis' },
+        { id: 'material', label: 'Materiais' },
+      ]) {
+        const o = document.createElement('option');
+        o.value = op.id;
+        o.textContent = op.label;
+        o.selected = catAtual === op.id;
+        selCat.appendChild(o);
+      }
+      selCat.addEventListener('change', () => {
+        ui.filtroCategoriaItem = selCat.value as 'todos' | CategoriaItem;
+        aoAtualizar();
+      });
+
+      const selRar = document.createElement('select');
+      selRar.className = 'name-input';
+      for (const op of [
+        { id: 'todos', label: 'Todas raridades' },
+        { id: 'comum', label: 'Comum' },
+        { id: 'incomum', label: 'Incomum' },
+        { id: 'raro', label: 'Raro' },
+        { id: 'epico', label: 'Épico' },
+        { id: 'lendario', label: 'Lendário' },
+      ]) {
+        const o = document.createElement('option');
+        o.value = op.id;
+        o.textContent = op.label;
+        o.selected = rarAtual === op.id;
+        selRar.appendChild(o);
+      }
+      selRar.addEventListener('change', () => {
+        ui.filtroRaridadeItem = selRar.value as 'todos' | RaridadeItem;
+        aoAtualizar();
+      });
+      filtrosRow.append(selCat, selRar);
+      panel.appendChild(filtrosRow);
+
+      const indice = indiceFontes();
       for (const item of Object.values(CATALOGO_ITENS)) {
         if (termo && !item.nome.toLowerCase().includes(termo)) continue;
+        if (catAtual !== 'todos' && item.categoria !== catAtual) continue;
+        if (rarAtual !== 'todos' && item.raridade !== rarAtual) continue;
+        const fontes = melhoresFontesItem(item.id, 3);
+        const fExtras = indice[item.id];
+        const fontesTxt = [
+          ...fontes.map(
+            (f) =>
+              `${f.monstroNome} (${f.mapaNome}, ${chanceRealDropJogador(
+                f.chancePercent,
+                f.nivel,
+                save.personagem,
+                save.isVip
+              )}%)`
+          ),
+          ...(fExtras?.receitas ?? []),
+          ...(fExtras?.lojas ?? []),
+        ];
+
         const row = document.createElement('div');
         row.className = 'slot-row';
         row.innerHTML = `
           <div class="slot-meta">
             <strong><span class="rarity-${item.raridade}">${item.nome}</span> (${ROTULOS_RARIDADE[item.raridade]})</strong>
             <span>${item.categoria} · Peso ${item.peso} · Venda ${item.valorVenda} Coroas · ${item.descricao}</span>
+            <span style="font-size:11px;color:#cbd5f0">Fontes: ${
+              fontesTxt.length > 0 ? fontesTxt.join(' | ') : '—'
+            }</span>
           </div>
         `;
+        if (aoCacarAqui && fontes[0] && !fontes[0].ehChefe) {
+          const btnC = document.createElement('button');
+          btnC.type = 'button';
+          btnC.className = 'btn';
+          btnC.textContent = 'Caçar aqui';
+          btnC.addEventListener('click', () =>
+            aoCacarAqui(fontes[0].mapaId, fontes[0].monstroId)
+          );
+          row.appendChild(btnC);
+        }
         list.appendChild(row);
       }
     } else {

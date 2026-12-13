@@ -1,4 +1,14 @@
-import { buscarDefinicaoItem, type RaridadeItem } from '../../game/data/items';
+import {
+  ROTULOS_RARIDADE,
+  buscarDefinicaoItem,
+  type RaridadeItem,
+} from '../../game/data/items';
+import {
+  chanceRealDropJogador,
+  indiceFontes,
+  melhoresFontesItem,
+} from '../../game/drops';
+import type { Personagem } from '../../game/types';
 
 export type TipoIconeItem =
   | 'espada'
@@ -80,4 +90,119 @@ export function criarHtmlIconeItem(
   const cor = COR_RARIDADE_ICONE[raridade];
   const svg = SVG_CAMINHOS[tipo];
   return `<span class="item-icon" style="color:${cor}" aria-hidden="true"><svg viewBox="0 0 18 18">${svg}</svg></span>`;
+}
+
+let itemTooltipEl: HTMLDivElement | null = null;
+let itemTooltipTimer = 0;
+
+function garantirItemTooltipEl(): HTMLDivElement {
+  if (!itemTooltipEl) {
+    itemTooltipEl = document.createElement('div');
+    itemTooltipEl.style.position = 'fixed';
+    itemTooltipEl.style.zIndex = '9999';
+    itemTooltipEl.style.display = 'none';
+    itemTooltipEl.style.background = 'rgba(13, 11, 18, 0.96)';
+    itemTooltipEl.style.border = '1px solid #6b6f8a';
+    itemTooltipEl.style.borderRadius = '6px';
+    itemTooltipEl.style.padding = '8px 10px';
+    itemTooltipEl.style.maxWidth = '280px';
+    itemTooltipEl.style.fontSize = '12px';
+    itemTooltipEl.style.boxShadow = '0 6px 20px rgba(0,0,0,0.65)';
+    itemTooltipEl.addEventListener('mouseenter', () => {
+      window.clearTimeout(itemTooltipTimer);
+    });
+    itemTooltipEl.addEventListener('mouseleave', () => {
+      if (itemTooltipEl) itemTooltipEl.style.display = 'none';
+    });
+    document.body.appendChild(itemTooltipEl);
+  }
+  return itemTooltipEl;
+}
+
+export function vincularTooltipItem(
+  el: HTMLElement,
+  itemId: string,
+  personagem: Personagem,
+  isVip: boolean,
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void
+): void {
+  el.addEventListener('mouseenter', (ev) => {
+    window.clearTimeout(itemTooltipTimer);
+    const def = buscarDefinicaoItem(itemId);
+    if (!def) return;
+    const box = garantirItemTooltipEl();
+    const fontes = melhoresFontesItem(itemId, 3);
+    const todasFontes = indiceFontes()[itemId];
+    const cor = COR_RARIDADE_ICONE[def.raridade];
+
+    box.innerHTML = `
+      <div style="font-weight:bold;color:${cor}">${def.nome}</div>
+      <div style="font-size:11px;color:#9aa6c8;margin-bottom:4px">${ROTULOS_RARIDADE[def.raridade]} · ${def.categoria}</div>
+      <div style="margin-bottom:6px">${def.descricao}</div>
+      <div style="font-weight:bold;color:#ffd75e;font-size:11px;margin-bottom:3px">Onde conseguir:</div>
+    `;
+
+    if (fontes.length > 0) {
+      for (const f of fontes) {
+        const real = chanceRealDropJogador(
+          f.chancePercent,
+          f.nivel,
+          personagem,
+          isVip
+        );
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.justifyContent = 'space-between';
+        row.style.gap = '6px';
+        row.style.marginBottom = '3px';
+        row.innerHTML = `<span style="font-size:11px">${f.monstroNome} (${f.mapaNome}, Nv.${f.nivel}) · <strong>${real}%</strong></span>`;
+        if (aoCacarAqui && !f.ehChefe) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.style.fontSize = '10px';
+          btn.style.padding = '2px 5px';
+          btn.textContent = 'Caçar aqui';
+          btn.addEventListener('click', (clickEv) => {
+            clickEv.stopPropagation();
+            box.style.display = 'none';
+            aoCacarAqui(f.mapaId, f.monstroId);
+          });
+          row.appendChild(btn);
+        }
+        box.appendChild(row);
+      }
+    }
+    const extras = [
+      ...(todasFontes?.receitas ?? []),
+      ...(todasFontes?.lojas ?? []),
+      ...(todasFontes?.missoes ?? []),
+    ];
+    if (extras.length > 0) {
+      const extEl = document.createElement('div');
+      extEl.style.fontSize = '11px';
+      extEl.style.color = '#8fdc5a';
+      extEl.textContent = `Outras fontes: ${extras.slice(0, 3).join(', ')}`;
+      box.appendChild(extEl);
+    } else if (fontes.length === 0) {
+      const sem = document.createElement('div');
+      sem.style.fontSize = '11px';
+      sem.style.color = '#9aa6c8';
+      sem.textContent = 'Sem fonte de drop registrada.';
+      box.appendChild(sem);
+    }
+
+    box.style.display = 'block';
+    const x = Math.min(window.innerWidth - 290, ev.clientX + 12);
+    const y = Math.min(window.innerHeight - 200, Math.max(8, ev.clientY - 10));
+    box.style.left = `${x}px`;
+    box.style.top = `${y}px`;
+  });
+
+  el.addEventListener('mouseleave', () => {
+    itemTooltipTimer = window.setTimeout(() => {
+      if (itemTooltipEl) itemTooltipEl.style.display = 'none';
+    }, 180);
+  });
 }
