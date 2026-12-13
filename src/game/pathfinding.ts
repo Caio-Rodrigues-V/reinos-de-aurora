@@ -32,12 +32,38 @@ export function encontrarCaminhoAStar(
   destinoY: number,
   cols: number,
   rows: number,
-  maxNos = 400
+  maxNos = 400,
+  ehBloqueada?: (celX: number, celY: number) => boolean
 ): CelulaGrid[] {
   const sx = Math.max(0, Math.min(cols - 1, Math.round(inicioX)));
   const sy = Math.max(0, Math.min(rows - 1, Math.round(inicioY)));
-  const gx = Math.max(0, Math.min(cols - 1, Math.round(destinoX)));
-  const gy = Math.max(0, Math.min(rows - 1, Math.round(destinoY)));
+  let gx = Math.max(0, Math.min(cols - 1, Math.round(destinoX)));
+  let gy = Math.max(0, Math.min(rows - 1, Math.round(destinoY)));
+
+  if (ehBloqueada?.(gx, gy)) {
+    let melhorDist = Infinity;
+    let melhorX = gx;
+    let melhorY = gy;
+    for (let r = 1; r <= 3; r += 1) {
+      for (let dy = -r; dy <= r; dy += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          const cx = gx + dx;
+          const cy = gy + dy;
+          if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) continue;
+          if (ehBloqueada(cx, cy)) continue;
+          const d = Math.hypot(dx, dy);
+          if (d < melhorDist) {
+            melhorDist = d;
+            melhorX = cx;
+            melhorY = cy;
+          }
+        }
+      }
+      if (melhorDist < Infinity) break;
+    }
+    gx = melhorX;
+    gy = melhorY;
+  }
 
   if (sx === gx && sy === gy) {
     return [];
@@ -82,6 +108,15 @@ export function encontrarCaminhoAStar(
       const nx = atual.x + dx;
       const ny = atual.y + dy;
       if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+      if (ehBloqueada?.(nx, ny)) continue;
+      if (
+        dx !== 0 &&
+        dy !== 0 &&
+        ehBloqueada &&
+        (ehBloqueada(atual.x + dx, atual.y) || ehBloqueada(atual.x, atual.y + dy))
+      ) {
+        continue;
+      }
       const nKey = chave(nx, ny);
       if (fechados.has(nKey)) continue;
 

@@ -15,6 +15,7 @@ import {
   type DefinicaoHabilidade,
 } from './data/classes';
 import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
+import { celulaBloqueadaNaCidade } from './data/cidade';
 import {
   MAPAS,
   buscarMapaPorId,
@@ -421,13 +422,14 @@ export function moverJogadorParaCelula(
     celX,
     celY,
     GRID_COLS,
-    GRID_ROWS
+    GRID_ROWS,
+    400,
+    estado.emCidade ? celulaBloqueadaNaCidade : undefined
   );
   estado.sentado = false;
-  if (estado.emCidade) {
-    estado.emCidade = false;
-    estado.acaoAtualBot = 'Caminhando no mapa';
-  }
+  estado.acaoAtualBot = estado.emCidade
+    ? 'Caminhando na cidade'
+    : 'Caminhando no mapa';
 }
 
 function avancarPassoAStarJogador(

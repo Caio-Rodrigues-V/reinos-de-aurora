@@ -81,3 +81,29 @@ export const NPCS_CIDADE: NpcCidade[] = [
     faceset: `${BASE_CHAR}/Inspector/Faceset.png`,
   },
 ];
+
+export interface ObstaculoCidade {
+  nome: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export const OBSTACULOS_CIDADE: ObstaculoCidade[] = [
+  { nome: 'Loja', x: 368, y: 204, w: 64, h: 48 },
+  { nome: 'Torre Infinita', x: 488, y: 188, w: 48, h: 64 },
+  { nome: 'Ferreiro', x: 596, y: 204, w: 48, h: 48 },
+  { nome: 'Mestre de Caça', x: 368, y: 326, w: 64, h: 48 },
+  { nome: 'Mestre de Classes', x: 480, y: 326, w: 64, h: 48 },
+  { nome: 'Guarda-Volumes', x: 596, y: 326, w: 48, h: 48 },
+  { nome: 'Fonte Central', x: 494, y: 282, w: 36, h: 36 },
+];
+
+export function celulaBloqueadaNaCidade(celX: number, celY: number): boolean {
+  const px = celX * 16 + 8;
+  const py = celY * 16 + 8;
+  return OBSTACULOS_CIDADE.some(
+    (o) => px >= o.x && px < o.x + o.w && py >= o.y && py < o.y + o.h
+  );
+}

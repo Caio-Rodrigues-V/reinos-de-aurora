@@ -231,6 +231,7 @@ export function montarAplicacao(
   }
 
   let janelaAtiva: JanelaAtiva | null = null;
+  let npcPendenteCidade: NpcCidade | null = null;
   let menuMobileAberto = false;
   let subAbaMais: SubAbaMais = 'analise';
   let janelaPos: { x: number; y: number } | null = null;
@@ -297,23 +298,47 @@ export function montarAplicacao(
     const mundoX = (ev.clientX - rect.left) / ZOOM_MAPA_NINJA + camX;
     const mundoY = (ev.clientY - rect.top) / ZOOM_MAPA_NINJA + camY;
 
+    const abrirNpcCidade = (npc: NpcCidade) => {
+      npcAtivoCidade = npc;
+      if (npc.id === 'classes') {
+        janelaAtiva = 'habilidades';
+      } else if (npc.id === 'armazem') {
+        janelaAtiva = 'mochila';
+      } else {
+        if (npc.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
+        janelaAtiva = 'cidade';
+      }
+      tocarSomUiAbrir();
+      render();
+    };
+
     if (save.estadoCaca.emCidade) {
       const npcTocado = NPCS_CIDADE.find(
         (n) => Math.hypot(n.x - mundoX, n.y - mundoY) <= 28
       );
       if (npcTocado) {
-        npcAtivoCidade = npcTocado;
-        if (npcTocado.id === 'classes') {
-          janelaAtiva = 'habilidades';
-        } else if (npcTocado.id === 'armazem') {
-          janelaAtiva = 'mochila';
+        const distJog = Math.hypot(
+          npcTocado.x - save.estadoCaca.jogadorX,
+          npcTocado.y - save.estadoCaca.jogadorY
+        );
+        if (distJog <= 34) {
+          npcPendenteCidade = null;
+          abrirNpcCidade(npcTocado);
         } else {
-          if (npcTocado.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
-          janelaAtiva = 'cidade';
+          npcPendenteCidade = npcTocado;
+          moverJogadorParaCelula(
+            save.estadoCaca,
+            Math.floor(npcTocado.x / TAMANHO_CELULA),
+            Math.floor(npcTocado.y / TAMANHO_CELULA)
+          );
         }
-        render();
         return;
       }
+      npcPendenteCidade = null;
+      const celX = Math.floor(mundoX / TAMANHO_CELULA);
+      const celY = Math.floor(mundoY / TAMANHO_CELULA);
+      moverJogadorParaCelula(save.estadoCaca, celX, celY);
+      return;
     }
 
     const monstroTocado = save.estadoCaca.monstrosNoMapa
@@ -2333,6 +2358,29 @@ export function montarAplicacao(
     if (!provaAntes && podeIniciarProvaClasse(save.personagem).pode) {
       adicionarToast('Pronto para a prova de evolução de classe!', 'habilidades');
     }
+    if (
+      save.estadoCaca.emCidade &&
+      npcPendenteCidade &&
+      Math.hypot(
+        npcPendenteCidade.x - save.estadoCaca.jogadorX,
+        npcPendenteCidade.y - save.estadoCaca.jogadorY
+      ) <= 34
+    ) {
+      const npc = npcPendenteCidade;
+      npcPendenteCidade = null;
+      npcAtivoCidade = npc;
+      if (npc.id === 'classes') {
+        janelaAtiva = 'habilidades';
+      } else if (npc.id === 'armazem') {
+        janelaAtiva = 'mochila';
+      } else {
+        if (npc.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
+        janelaAtiva = 'cidade';
+      }
+      tocarSomUiAbrir();
+      return { houveTick: executouTick, mudancaEstrutural: true };
+    }
+
     const mudancaEstrutural =
       executouTick &&
       (save.personagem.nivelBase !== nivelBaseAntes ||

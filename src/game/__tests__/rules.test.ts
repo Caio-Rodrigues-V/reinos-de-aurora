@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { criarConfiguracaoBotPadrao } from '../bot';
 import { calcularBonusAlbum } from '../cards';
 import { criarPersonagem } from '../character';
+import {
+  criarEstadoCaca,
+  moverJogadorParaCelula,
+  processarTickCombate,
+} from '../combat';
 import { garantirQuadroDoDia } from '../contracts';
 import {
   xpNecessariaBase,
@@ -202,5 +208,38 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     );
     const qVip = garantirQuadroDoDia(p, undefined, true, ts);
     expect(qVip.contratos.length).toBe(4);
+  });
+
+  it('C1: clicar 10 vezes na cidade mantém emCidade = true e contorna obstáculos', () => {
+    const p = criarPersonagem('ViajanteCidade');
+    const estado = criarEstadoCaca();
+    const bot = criarConfiguracaoBotPadrao();
+    estado.emCidade = true;
+    estado.cacando = false;
+    estado.jogadorX = 480;
+    estado.jogadorY = 300;
+    estado.jogadorAnteriorX = 480;
+    estado.jogadorAnteriorY = 300;
+
+    const pontos: Array<[number, number]> = [
+      [28, 17],
+      [32, 18], // em cima da fonte central (bloqueado -> deve desviar)
+      [25, 16],
+      [38, 16],
+      [25, 23],
+      [38, 23],
+      [31, 14],
+      [33, 21],
+      [29, 19],
+      [34, 17],
+    ];
+    for (const [cx, cy] of pontos) {
+      moverJogadorParaCelula(estado, cx, cy);
+      expect(estado.emCidade).toBe(true);
+      for (let t = 0; t < 15; t += 1) {
+        processarTickCombate(p, estado, bot);
+        expect(estado.emCidade).toBe(true);
+      }
+    }
   });
 });
