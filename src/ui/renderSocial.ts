@@ -7,6 +7,11 @@ import {
 } from '../game/chatFilter';
 import type { SaveJogo } from '../game/save';
 import {
+  expulsarMembroGrupo,
+  passarLiderancaGrupo,
+  type GrupoAtivo,
+} from '../game/party';
+import {
   adicionarAmigoPorNickNuvem,
   bloquearNickNuvem,
   criarClaNuvem,
@@ -137,6 +142,8 @@ export function renderizarSocial(
   callbacks?: {
     aoVerPerfil?: (nick: string) => void;
     aoConvidarGrupo?: (nick: string) => void;
+    grupoAtivo?: GrupoAtivo | null;
+    aoSairGrupo?: () => void;
   }
 ): void {
   container.innerHTML = '';
@@ -578,12 +585,74 @@ export function renderizarSocial(
     const info = document.createElement('div');
     info.className = 'tooltip-box';
     info.innerHTML = `
-      <div class="tooltip-title">Grupos (máx. 6 jogadores · diferença máxima de 15 níveis)</div>
+      <div class="tooltip-title">Grupos (máx. 6 jogadores · +10% XP por membro no mesmo mapa, até +50%)</div>
       <div>Postura atual no Bot: <strong>${save.configBot.grupo?.postura ?? 'dano'}</strong> · Seguir líder: <strong>${
         save.configBot.grupo?.seguirLider ? 'Sim' : 'Não'
       }</strong></div>
     `;
     panel.appendChild(info);
+
+    if (callbacks?.grupoAtivo) {
+      const grp = callbacks.grupoAtivo;
+      const boxAtivo = document.createElement('div');
+      boxAtivo.className = 'tooltip-box';
+      boxAtivo.style.marginBottom = '8px';
+      boxAtivo.innerHTML = `<div class="tooltip-title">Seu Grupo (${grp.membros.length}/6) · Líder: ${grp.liderNick}</div>`;
+      const rowOpt = document.createElement('div');
+      rowOpt.className = 'slot-buttons';
+      rowOpt.style.marginBottom = '6px';
+      const btnDiv = document.createElement('button');
+      btnDiv.type = 'button';
+      btnDiv.className = grp.dividirCoroas ? 'btn btn-tab active' : 'btn';
+      btnDiv.textContent = `Dividir Coroas: ${grp.dividirCoroas ? 'Sim' : 'Não'}`;
+      btnDiv.addEventListener('click', () => {
+        grp.dividirCoroas = !grp.dividirCoroas;
+        aoAtualizar();
+      });
+      const btnSair = document.createElement('button');
+      btnSair.type = 'button';
+      btnSair.className = 'btn';
+      btnSair.textContent = 'Sair do grupo';
+      btnSair.addEventListener('click', () => {
+        callbacks.aoSairGrupo?.();
+      });
+      rowOpt.append(btnDiv, btnSair);
+      boxAtivo.appendChild(rowOpt);
+
+      for (const m of grp.membros) {
+        const r = document.createElement('div');
+        r.className = 'slot-row';
+        r.innerHTML = `<div class="slot-meta"><strong>${m.ehLider ? '👑 ' : ''}${m.nick} (Nv.${m.nivel})</strong><span>HP ${m.hp}/${m.hpMax} · ${m.mapaId}</span></div>`;
+        if (grp.liderNick === personagem.nome && m.nick !== personagem.nome) {
+          const bWrap = document.createElement('div');
+          bWrap.className = 'slot-buttons';
+          const bLider = document.createElement('button');
+          bLider.type = 'button';
+          bLider.className = 'btn';
+          bLider.textContent = 'Passar líder';
+          bLider.addEventListener('click', () => {
+            const res = passarLiderancaGrupo(grp, personagem.nome, m.nick);
+            ui.mensagem = res.mensagem;
+            ui.erro = !res.sucesso;
+            aoAtualizar();
+          });
+          const bKick = document.createElement('button');
+          bKick.type = 'button';
+          bKick.className = 'btn';
+          bKick.textContent = 'Expulsar';
+          bKick.addEventListener('click', () => {
+            const res = expulsarMembroGrupo(grp, personagem.nome, m.nick);
+            ui.mensagem = res.mensagem;
+            ui.erro = !res.sucesso;
+            aoAtualizar();
+          });
+          bWrap.append(bLider, bKick);
+          r.appendChild(bWrap);
+        }
+        boxAtivo.appendChild(r);
+      }
+      panel.appendChild(boxAtivo);
+    }
 
     const btnCriar = document.createElement('button');
     btnCriar.type = 'button';

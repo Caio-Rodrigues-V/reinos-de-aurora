@@ -5,6 +5,7 @@ import { calcularBonusAlbum } from '../cards';
 import { criarSavePadrao } from '../save';
 import { criarPersonagem } from '../character';
 import { parsearComandoChat, validarMensagemChat, validarNick } from '../chatFilter';
+import { bonusXpGrupoPercent, podeCurarAliado } from '../party';
 import {
   criarEstadoCaca,
   moverJogadorParaCelula,
@@ -314,5 +315,15 @@ describe('Regras principais de progressão, drops e sistemas', () => {
       tipo: 'responder',
       mensagem: 'valeu!',
     });
+  });
+
+  it('C7: bônus de XP de grupo (+10% por membro até +50%) e cura de Clérigo', () => {
+    expect(bonusXpGrupoPercent(1)).toBe(0);
+    expect(bonusXpGrupoPercent(3)).toBe(20);
+    expect(bonusXpGrupoPercent(6)).toBe(50);
+    expect(bonusXpGrupoPercent(9)).toBe(50);
+    expect(podeCurarAliado('clerigo')).toBe(true);
+    expect(podeCurarAliado('sacerdote')).toBe(true);
+    expect(podeCurarAliado('espadachim')).toBe(false);
   });
 });

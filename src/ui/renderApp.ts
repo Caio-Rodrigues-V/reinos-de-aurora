@@ -42,6 +42,12 @@ import {
 } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
 import {
+  adicionarMembroGrupo,
+  bonusXpGrupoPercent,
+  criarGrupoLocal,
+  type GrupoAtivo,
+} from '../game/party';
+import {
   buscarMascotePorId,
   buscarMascotePorMonstroId,
 } from '../game/pets';
@@ -257,7 +263,47 @@ export function montarAplicacao(
   let subAbaMais: SubAbaMais = 'analise';
   let configJogador: ConfiguracoesJogador = carregarConfiguracoesLocais();
   const estadoConfigUi = criarEstadoConfigUi();
+  let grupoAtivo: GrupoAtivo | null = null;
   let ultimoFrameDesenhoMs = 0;
+
+  function convidarParaGrupo(nick: string): void {
+    const p = save.personagem;
+    const st = calcularEstatisticas(p, save.diarioAbates);
+    if (!grupoAtivo) {
+      grupoAtivo = criarGrupoLocal(
+        p.nome,
+        p.classe,
+        p.nivelBase,
+        p.hp,
+        st.hpMaximo,
+        p.sp,
+        st.spMaximo,
+        save.estadoCaca.mapaAtualId,
+        save.estadoCaca.jogadorX,
+        save.estadoCaca.jogadorY
+      );
+    }
+    const rem = Array.from(outrosJogadoresMapa.values()).find(
+      (j) => j.nick.toLowerCase() === nick.toLowerCase()
+    );
+    const res = adicionarMembroGrupo(grupoAtivo, {
+      id: rem?.userId ?? `grp-${nick}`,
+      nick: rem?.nick ?? nick,
+      classe: (rem?.classe as typeof p.classe) ?? 'aprendiz',
+      nivel: rem?.nivel ?? p.nivelBase,
+      hp: rem?.hp ?? 100,
+      hpMax: rem?.hpMax ?? 100,
+      sp: rem?.sp ?? 30,
+      spMax: rem?.spMax ?? 30,
+      mapaId: save.estadoCaca.mapaAtualId,
+      x: rem?.x ?? save.estadoCaca.jogadorX,
+      y: rem?.y ?? save.estadoCaca.jogadorY,
+    });
+    estadoSocialUi.mensagem = res.mensagem;
+    estadoSocialUi.erro = !res.sucesso;
+    adicionarToast(res.mensagem, 'social');
+    render();
+  }
   const outrosJogadoresMapa = new Map<string, JogadorNoMapaRemoto>();
   let canalMapaChave: string | null = null;
   let canalMapaConn: ReturnType<typeof conectarCanalMapaRealtime> | null = null;
@@ -816,7 +862,15 @@ export function montarAplicacao(
         render
       );
     } else if (janelaAtiva === 'social') {
-      renderizarSocial(body, save, estadoSocialUi, render);
+      renderizarSocial(body, save, estadoSocialUi, render, {
+        aoConvidarGrupo: convidarParaGrupo,
+        grupoAtivo,
+        aoSairGrupo: () => {
+          grupoAtivo = null;
+          save.estadoCaca.bonusGrupoXpPercent = 0;
+          render();
+        },
+      });
     } else if (janelaAtiva === 'configuracoes') {
       renderizarConfiguracoes(
         body,
@@ -1093,6 +1147,55 @@ export function montarAplicacao(
     `;
     topLeft.append(charRow, bars);
     viewport.appendChild(topLeft);
+
+    if (grupoAtivo && grupoAtivo.membros.length > 0) {
+      const partyWrap = document.createElement('div');
+      partyWrap.id = 'hud-party-frames';
+      partyWrap.className = 'hud-box';
+      partyWrap.style.cssText =
+        'position:absolute;top:148px;left:10px;width:210px;padding:6px;display:flex;flex-direction:column;gap:4px;z-index:18;font-size:11px';
+      const mesmoMapa = grupoAtivo.membros.filter(
+        (m) => m.mapaId === estadoCaca.mapaAtualId
+      ).length;
+      const bonusG = bonusXpGrupoPercent(mesmoMapa);
+      partyWrap.innerHTML = `<div style="display:flex;justify-content:space-between;color:#8be9fd;font-weight:700"><span>Grupo (${grupoAtivo.membros.length}/6)</span><span>+${bonusG}% XP</span></div>`;
+      for (const m of grupoAtivo.membros) {
+        const arteM = obterArteClasse(m.classe);
+        const hpP = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.hpMax)) * 100)));
+        const rowM = document.createElement('div');
+        rowM.style.cssText = 'display:flex;align-items:center;gap:6px';
+        rowM.innerHTML = `
+          <img src="${arteM.faceset}" width="20" height="20" style="image-rendering:pixelated;border-radius:3px" alt="" />
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between"><span>${m.ehLider ? '👑' : ''}${m.nick}</span><span>Nv.${m.nivel}</span></div>
+            <div class="bar-track" style="height:4px"><div class="bar-fill bar-hp" style="width:${hpP}%"></div></div>
+          </div>
+        `;
+        partyWrap.appendChild(rowM);
+      }
+      const lider = grupoAtivo.membros.find((m) => m.ehLider);
+      if (lider && lider.nick !== personagem.nome) {
+        const btnSeg = document.createElement('button');
+        btnSeg.type = 'button';
+        btnSeg.className = 'btn';
+        btnSeg.style.cssText = 'font-size:10px;padding:2px 6px;margin-top:2px';
+        btnSeg.textContent = 'Ir até o líder';
+        btnSeg.addEventListener('click', () => {
+          if (lider.mapaId !== estadoCaca.mapaAtualId) {
+            selecionarMapa(personagem, estadoCaca, lider.mapaId);
+            renderizadorMapa.limparParaNovoMapa();
+          }
+          moverJogadorParaCelula(
+            estadoCaca,
+            Math.floor(lider.x / TAMANHO_CELULA),
+            Math.floor(lider.y / TAMANHO_CELULA)
+          );
+          render();
+        });
+        partyWrap.appendChild(btnSeg);
+      }
+      viewport.appendChild(partyWrap);
+    }
 
     // 3) Canto superior direito: Coroas, minimapa simples e botão de som
     const topRight = document.createElement('section');
@@ -2119,6 +2222,15 @@ export function montarAplicacao(
     ctx.fillStyle = '#8fdc5a';
     for (const l of save.estadoCaca.lootsNoChao) {
       ctx.fillRect(Math.round(l.x * sx), Math.round(l.y * sy), 2, 2);
+    }
+
+    // Membros do grupo
+    if (grupoAtivo) {
+      ctx.fillStyle = '#38e8ff';
+      for (const m of grupoAtivo.membros) {
+        if (m.nick === save.personagem.nome || m.mapaId !== save.estadoCaca.mapaAtualId) continue;
+        ctx.fillRect(Math.round(m.x * sx) - 1, Math.round(m.y * sy) - 1, 3, 3);
+      }
     }
 
     // Jogador

@@ -218,6 +218,7 @@ export interface EstadoCaca {
   torrePausaTicks?: number;
   torreResumoAndar?: { andar: number; recompensas: string[] } | null;
   torreDerrota?: boolean;
+  bonusGrupoXpPercent?: number;
   modoRapido?: boolean;
 }
 
@@ -1508,12 +1509,13 @@ function finalizarMorteMonstro(
       bonusVipXp) /
       100;
   const multEventoXp = estado.eventoMapa?.tipo === 'horda' ? 1.5 : 1;
+  const multGrupoXp = 1 + (estado.bonusGrupoXpPercent ?? 0) / 100;
   const multEventoCoroas = estado.eventoMapa?.tipo === 'hora_dourada' ? 2 : 1;
   const xpBaseGanho = Math.floor(
-    alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
+    alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp
   );
   const xpClasseGanho = Math.floor(
-    alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
+    alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp
   );
   const coroasGanhas = alvo.definicao.coroas * mult * multEventoCoroas;
 
