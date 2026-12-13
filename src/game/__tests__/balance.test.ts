@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { simularTodasClasses } from '../balance';
 
-describe('Simulador de balanceamento 1-99', () => {
-  it('simula jornada das 6 classes', () => {
-    const res = simularTodasClasses({ maxHoras: 55 });
-    for (const r of res) {
+describe('Q2 Simulador de Balanceamento', () => {
+  it('simula todas as 6 classes até nível 99 sem loops de morte', () => {
+    const rels = simularTodasClasses();
+    for (const r of rels) {
       console.log(
-        `[BAL] ${r.classeNome}: Nv.${r.nivelFinal} em ${r.horasTotal}h | Mortes: ${r.mortesTotal} | Coroas: ${r.coroasTotal} | Raros: ${r.dropsRarosTotal} | Cartas: ${r.cartasTotal}`
+        `${r.classeId}: Nv.${r.nivelFinal} | ${r.horasTotal.toFixed(1)}h | mortes=${r.mortesTotal} | coroas=${r.coroasTotal}`
       );
+      expect(r.mortesTotal).toBeLessThan(15);
     }
-    expect(res.length).toBe(6);
-  }, 60000);
+    const medias = rels.map((r) => r.horasTotal);
+    const media = medias.reduce((a, b) => a + b, 0) / medias.length;
+    console.log(`Média geral: ${media.toFixed(1)}h`);
+    expect(media).toBeGreaterThan(10);
+  });
 });

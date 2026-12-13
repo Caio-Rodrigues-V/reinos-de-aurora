@@ -23,6 +23,17 @@ import type { ItemNaMochila, Personagem } from '../game/types';
 import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
 import { desenharAtorNinja } from './art/ninjaArt';
 
+const ICONE_VAZIO_SLOT: Record<SlotEquipamento, string> = {
+  cabeca: '/assets/ninja/Items/Equipment/Helmet/HelmetKnightIron.png',
+  arma: '/assets/ninja/Items/Equipment/Weapon/Sword.png',
+  escudo: '/assets/ninja/Items/Equipment/Weapon/Shield.png',
+  armadura: '/assets/ninja/Items/Equipment/Armor/ArmorIron.png',
+  capa: '/assets/ninja/Items/Equipment/Accessories/ScarfRed.png',
+  botas: '/assets/ninja/Items/Equipment/Shoes/Boots.png',
+  acessorio1: '/assets/ninja/Items/Equipment/Ring/RingJewelGold.png',
+  acessorio2: '/assets/ninja/Items/Equipment/Ring/RingJewelGold.png',
+};
+
 export interface EstadoMochilaUi {
   categoria: 'todos' | CategoriaItem;
   busca: string;
@@ -178,8 +189,8 @@ export function renderizarMochila(
   const centerBox = document.createElement('div');
   centerBox.className = 'inv-doll-center';
   const charCanvas = document.createElement('canvas');
-  charCanvas.width = 80;
-  charCanvas.height = 88;
+  charCanvas.width = 116;
+  charCanvas.height = 124;
   charCanvas.style.imageRendering = 'pixelated';
   const desenharBoneco = () => {
     const c = charCanvas.getContext('2d');
@@ -191,12 +202,12 @@ export function renderizarMochila(
       tipo: 'classe',
       id: personagem.classe,
       visualAprendizId: personagem.visualAprendizId,
-      x: 40,
-      y: 52,
+      x: 58,
+      y: 78,
       direcao: 0,
       anim: 'parado',
       tempoSeg: performance.now() / 1000,
-      escala: 4,
+      escala: 6,
     });
     c.restore();
   };
@@ -269,7 +280,7 @@ export function renderizarMochila(
         aoAtualizar();
       });
     } else {
-      slotEl.innerHTML = `<span style="opacity:0.55;font-size:10px">${pos.silhueta}</span>`;
+      slotEl.innerHTML = `<img src="${ICONE_VAZIO_SLOT[pos.slot]}" alt="${ROTULOS_SLOTS[pos.slot]}" width="28" height="28" style="image-rendering:pixelated;filter:grayscale(1);opacity:0.3" />`;
     }
 
     paperdoll.appendChild(slotEl);

@@ -231,6 +231,7 @@ export function montarAplicacao(
   }
 
   let janelaAtiva: JanelaAtiva | null = null;
+  let menuMobileAberto = false;
   let subAbaMais: SubAbaMais = 'analise';
   let janelaPos: { x: number; y: number } | null = null;
   let telaInicial: 'titulo' | 'criacao' | null = existeSaveLocal()
@@ -1174,7 +1175,20 @@ export function montarAplicacao(
 
     // 6) Embaixo, à direita: barra compacta em 2 grupos (Personagem | Mundo)
     const bottomRight = document.createElement('nav');
-    bottomRight.className = 'hud-box hud-bottom-right hud-bottom-right-grouped';
+    bottomRight.className = `hud-box hud-bottom-right hud-bottom-right-grouped${
+      menuMobileAberto ? '' : ' mobile-collapsed'
+    }`;
+    const btnMobileMenu = document.createElement('button');
+    btnMobileMenu.id = 'btn-mobile-menu-toggle';
+    btnMobileMenu.type = 'button';
+    btnMobileMenu.className = 'btn hud-mobile-menu-toggle';
+    btnMobileMenu.setAttribute('aria-label', 'Abrir menu');
+    btnMobileMenu.textContent = menuMobileAberto ? '✕' : '☰';
+    btnMobileMenu.addEventListener('click', () => {
+      menuMobileAberto = !menuMobileAberto;
+      render();
+    });
+    bottomRight.appendChild(btnMobileMenu);
     const grupoPersonagem: Array<{
       id: JanelaAtiva;
       label: string;
@@ -1225,6 +1239,24 @@ export function montarAplicacao(
         }`;
         b.addEventListener('click', () => {
           npcAtivoCidade = null;
+          if (item.id === 'cidade') {
+            estadoCaca.emCidade = true;
+            estadoCaca.emTorre = false;
+            estadoCaca.cacando = false;
+            configBot.ligado = false;
+            estadoCaca.alvoMonstroUid = null;
+            estadoCaca.jogadorX = 512;
+            estadoCaca.jogadorY = 330;
+            estadoCaca.jogadorAnteriorX = 512;
+            estadoCaca.jogadorAnteriorY = 330;
+            estadoCaca.acaoAtualBot = 'Na praça da Cidade de Aurora';
+            janelaAtiva = null;
+            menuMobileAberto = false;
+            renderizadorMapa.limparParaNovoMapa();
+            render();
+            return;
+          }
+          menuMobileAberto = false;
           alternarJanela(item.id);
         });
         grp.appendChild(b);

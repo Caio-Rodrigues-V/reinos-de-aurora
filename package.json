@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run --exclude src/game/__tests__/balance.test.ts",
+    "balance": "vitest run src/game/__tests__/balance.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

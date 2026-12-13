@@ -495,7 +495,9 @@ export class RenderizadorMapa60fps {
           });
         }
         if (g.ehJogador && g.alvoUid) {
-          this.flashMonstrosAteMs.set(g.alvoUid, agoraMs + 100);
+          if ((this.flashMonstrosAteMs.get(g.alvoUid) ?? 0) <= agoraMs) {
+            this.flashMonstrosAteMs.set(g.alvoUid, agoraMs + 80);
+          }
           const dx = g.alvoX - g.atacanteX;
           const dy = g.alvoY - g.atacanteY;
           const dist = Math.max(1, Math.hypot(dx, dy));
@@ -505,7 +507,9 @@ export class RenderizadorMapa60fps {
             ateMs: agoraMs + 120,
           });
         } else if (!g.ehJogador) {
-          this.flashJogadorAteMs = agoraMs + 100;
+          if (this.flashJogadorAteMs <= agoraMs) {
+            this.flashJogadorAteMs = agoraMs + 80;
+          }
         }
         if (g.isCrit) {
           this.hitStopAteMs = agoraMs + 60;

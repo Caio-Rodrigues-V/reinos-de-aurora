@@ -1047,6 +1047,16 @@ body {
   animation: hudBannerPop 0.22s ease-out;
 }
 
+.hud-mobile-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  font-size: 18px;
+  padding: 0 10px;
+}
+
 @media (max-width: 768px) {
   .hud-top-left {
     width: min(195px, 54vw);
@@ -1071,7 +1081,7 @@ body {
     height: 48px;
   }
   #hud-target-panel {
-    top: 114px !important;
+    top: 138px !important;
     left: 4px !important;
     transform: none !important;
     width: min(210px, 56vw) !important;
@@ -1088,7 +1098,7 @@ body {
     display: none;
   }
   .hud-bottom-center {
-    bottom: 64px;
+    bottom: 58px;
     left: 50%;
     width: calc(100vw - 8px);
     justify-content: center;
@@ -1105,6 +1115,10 @@ body {
     width: 42px;
     height: 42px;
   }
+  .hud-mobile-menu-toggle {
+    display: inline-flex !important;
+    flex: 0 0 auto;
+  }
   .hud-bottom-right,
   .hud-bottom-right.hud-bottom-right-grouped {
     right: 4px;
@@ -1116,6 +1130,14 @@ body {
     overflow-x: auto;
     gap: 4px;
     padding: 4px;
+  }
+  .hud-bottom-right.mobile-collapsed {
+    left: auto;
+    width: auto;
+    overflow: visible;
+  }
+  .hud-bottom-right.mobile-collapsed .hud-menu-group {
+    display: none !important;
   }
   .hud-menu-group {
     flex-wrap: nowrap;
@@ -1604,7 +1626,8 @@ body {
 }
 
 .rpg-card-silhouette {
-  filter: brightness(0) opacity(0.85);
+  filter: brightness(0);
+  opacity: 0.6;
 }
 
 .rpg-card-badge-new {

@@ -435,6 +435,24 @@ function avancarPassoAStarJogador(
   destinoPxX: number,
   destinoPxY: number
 ): void {
+  if (estado.modoRapido) {
+    estado.jogadorAnteriorX = estado.jogadorX;
+    estado.jogadorAnteriorY = estado.jogadorY;
+    const dx = destinoPxX - estado.jogadorX;
+    const dy = destinoPxY - estado.jogadorY;
+    const dist = Math.hypot(dx, dy);
+    const passo = (TAMANHO_CELULA * DURACAO_TICK_MS) / 150;
+    if (dist <= passo) {
+      estado.jogadorX = destinoPxX;
+      estado.jogadorY = destinoPxY;
+      estado.jogadorAndando = false;
+    } else {
+      estado.jogadorX += (dx / dist) * passo;
+      estado.jogadorY += (dy / dist) * passo;
+      estado.jogadorAndando = true;
+    }
+    return;
+  }
   const atualCelX = pxParaCelula(estado.jogadorX, GRID_COLS);
   const atualCelY = pxParaCelula(estado.jogadorY, GRID_ROWS);
   const destCelX = pxParaCelula(destinoPxX, GRID_COLS);
@@ -573,6 +591,7 @@ function tentarAplicarStatusSkill(
 }
 
 function atualizarMonstrosVivos(estado: EstadoCaca): void {
+  if (estado.modoRapido) return;
   const jogCelX = pxParaCelula(estado.jogadorX, GRID_COLS);
   const jogCelY = pxParaCelula(estado.jogadorY, GRID_ROWS);
 

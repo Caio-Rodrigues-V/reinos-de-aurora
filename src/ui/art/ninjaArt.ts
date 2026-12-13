@@ -170,7 +170,7 @@ export function desenharAtorNinja(
       fctx.globalCompositeOperation = 'source-over';
       fctx.drawImage(img, sx, sy, fw, fh, 0, 0, fw, fh);
       fctx.globalCompositeOperation = 'source-atop';
-      fctx.fillStyle = '#ffffff';
+      fctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
       fctx.fillRect(0, 0, fw, fh);
       ctx.drawImage(flashCanvas, dx, dy, dw, dh);
       ctx.restore();
@@ -483,32 +483,47 @@ export function obterFundoCidadeNinja(
   if (!ctx) return null;
   ctx.imageSmoothingEnabled = false;
 
-  // Piso de pedra da praça da Cidade de Aurora
+  // Piso de pedra uniforme da praça da Cidade de Aurora (sem listras)
   for (let y = 0; y < altura; y += 16) {
     for (let x = 0; x < largura; x += 16) {
-      const hash = ((x / 16) * 73856093) ^ ((y / 16) * 19349663);
-      const det = Math.abs(hash) % 18 === 0;
-      ctx.drawImage(
-        imgFloor,
-        det ? 208 : 192,
-        240,
-        16,
-        16,
-        x,
-        y,
-        16,
-        16
-      );
+      const naCruzX = x >= 496 && x < 528 && y >= 208 && y < 400;
+      const naCruzY = y >= 288 && y < 320 && x >= 352 && x < 672;
+      if (naCruzX || naCruzY) {
+        ctx.drawImage(imgFloor, 32, 16, 16, 16, x, y, 16, 16);
+      } else {
+        ctx.drawImage(imgFloor, 192, 224, 16, 16, x, y, 16, 16);
+      }
     }
   }
 
-  // Casas e barracas de TilesetHouse.png ao redor da praça
+  // Fonte de pedra no centro da praça (512, 300)
+  const fx = 512;
+  const fy = 300;
+  ctx.fillStyle = '#475066';
+  ctx.beginPath();
+  ctx.arc(fx, fy, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6f7c99';
+  ctx.beginPath();
+  ctx.arc(fx, fy, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#38a3d1';
+  ctx.beginPath();
+  ctx.arc(fx, fy, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#8be4ff';
+  ctx.beginPath();
+  ctx.arc(fx - 2, fy - 2, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Casas inteiras dentro da praça (nenhuma cortada em 1366x768 ou 390x844)
   const estruturas = [
-    { sx: 0, sy: 0, sw: 64, sh: 48, dx: 352, dy: 165 },   // Loja
-    { sx: 192, sy: 0, sw: 64, sh: 48, dx: 576, dy: 165 }, // Ferreiro
-    { sx: 320, sy: 0, sw: 64, sh: 48, dx: 464, dy: 155 }, // Guilda / Torre
-    { sx: 256, sy: 192, sw: 48, sh: 32, dx: 336, dy: 300 }, // Barraca Caça
-    { sx: 480, sy: 160, sw: 32, sh: 48, dx: 640, dy: 280 }, // Fornalha
+    { sx: 0, sy: 0, sw: 64, sh: 48, dx: 368, dy: 204 },   // Loja
+    { sx: 464, sy: 64, sw: 48, sh: 64, dx: 488, dy: 188 }, // Torre Infinita
+    { sx: 368, sy: 0, sw: 48, sh: 48, dx: 596, dy: 204 },  // Ferreiro
+    { sx: 304, sy: 0, sw: 64, sh: 48, dx: 368, dy: 326 },  // Mestre de Caça
+    { sx: 192, sy: 0, sw: 64, sh: 48, dx: 480, dy: 326 },  // Mestre de Classes
+    { sx: 256, sy: 0, sw: 48, sh: 48, dx: 596, dy: 326 },  // Guarda-Volumes
   ];
   for (const st of estruturas) {
     ctx.drawImage(imgHouse, st.sx, st.sy, st.sw, st.sh, st.dx, st.dy, st.sw, st.sh);
