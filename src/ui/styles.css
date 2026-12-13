@@ -838,6 +838,120 @@ body {
   font-size: 0.74rem;
 }
 
+.hud-currencies {
+  position: absolute;
+  top: 10px;
+  left: 320px;
+  z-index: 20;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-coroas-main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: help;
+}
+
+.hud-coroas-main strong {
+  font-family: 'Pixelify Sans', sans-serif;
+  font-size: 1.05rem;
+  color: #ffd75e;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.hud-coin-anim {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+  animation: hud-coin-bob 1.8s ease-in-out infinite;
+}
+
+@keyframes hud-coin-bob {
+  0%, 100% { transform: translateY(0) scaleX(1); }
+  50% { transform: translateY(-2px) scaleX(0.84); }
+}
+
+.hud-currency-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding-left: 8px;
+  font-size: 0.78rem;
+  color: #dbe3f8;
+}
+
+.hud-currency-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.hud-coroas-tooltip {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  min-width: 220px;
+  background: rgba(13, 11, 18, 0.96);
+  border: 1px solid #b8913a;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #f4efe6;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75);
+  z-index: 60;
+  pointer-events: none;
+}
+
+.hud-coroas-main:hover .hud-coroas-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hud-coroas-delta {
+  position: fixed;
+  z-index: 80;
+  font-family: 'Pixelify Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none;
+  text-shadow: 0 2px 4px #000;
+  animation: hud-delta-rise 0.9s ease-out forwards;
+}
+
+@keyframes hud-delta-rise {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-24px); }
+}
+
+.hud-flying-coin {
+  position: fixed;
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  z-index: 85;
+  pointer-events: none;
+  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.55s ease;
+}
+
+@media (max-width: 768px) {
+  .hud-currencies {
+    top: auto;
+    bottom: 62px;
+    left: 10px;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+}
+
 .hud-top-right {
   position: absolute;
   top: 10px;

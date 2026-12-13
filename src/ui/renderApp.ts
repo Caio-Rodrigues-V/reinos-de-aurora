@@ -20,6 +20,7 @@ import {
   usarIscaNoAlvoAtual,
 } from '../game/combat';
 import { garantirQuadroDoDia, progressoContrato } from '../game/contracts';
+import { estimarCustoProximoRefino, formatarCoroas } from '../game/currency';
 import { obterZonaNoPonto } from '../game/zones';
 import {
   RECOMPENSAS_LOGIN_7_DIAS,
@@ -37,7 +38,7 @@ import {
   PONTOS_INICIAIS_ATRIBUTO,
 } from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
-import { MAPAS, obterElementoMonstro } from '../game/data/maps';
+import { MAPAS, buscarMapaPorId, obterElementoMonstro } from '../game/data/maps';
 import { iconeSkill } from '../game/data/skillIcones';
 import { COR_ELEMENTO, SKILLS } from '../game/data/skills';
 import {
@@ -1154,6 +1155,65 @@ export function montarAplicacao(
   let mostrarModalLoginDiario = false;
   let ultimaJanelaRenderizada: JanelaAtiva | null = null;
 
+  let coroasUltimas = save.personagem.coroas;
+  let coroasExibidas = save.personagem.coroas;
+  let coroasGanhasSessao = 0;
+  const coroasSessaoInicioMs = Date.now();
+  const dataHojeBr = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  let coroasGanhasHoje = (() => {
+    try {
+      const raw = localStorage.getItem('aurora_coroas_hoje_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { data?: string; total?: number };
+        if (parsed.data === dataHojeBr && typeof parsed.total === 'number') {
+          return parsed.total;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 0;
+  })();
+
+  function spawnDeltaCoroas(delta: number): void {
+    const wrap = document.getElementById('hud-coroas-wrap');
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'hud-coroas-delta';
+    el.style.left = `${Math.round(rect.left + rect.width * 0.5)}px`;
+    el.style.top = `${Math.round(rect.top - 4)}px`;
+    el.style.color = delta > 0 ? '#ffd75e' : '#ff6b6b';
+    el.textContent = delta > 0 ? `+${formatarCoroas(delta)}` : `-${formatarCoroas(Math.abs(delta))}`;
+    document.body.appendChild(el);
+    window.setTimeout(() => el.remove(), 920);
+
+    const mapaAtual = buscarMapaPorId(save.estadoCaca.mapaAtualId);
+    const mediaMapa =
+      mapaAtual.monstros.reduce((s, m) => s + m.coroas, 0) /
+      Math.max(1, mapaAtual.monstros.length);
+    if (delta > mediaMapa * 5 && !save.estadoCaca.emCidade) {
+      const coinSrc = `${import.meta.env.BASE_URL}assets/ninja/Items/Treasure/GoldCoin.png`;
+      for (let i = 0; i < 4; i += 1) {
+        const coin = document.createElement('img');
+        coin.src = coinSrc;
+        coin.className = 'hud-flying-coin';
+        const startX = window.innerWidth * 0.5 + (i - 1.5) * 14;
+        const startY = window.innerHeight * 0.45 + ((i % 2) * 10 - 5);
+        coin.style.left = `${Math.round(startX)}px`;
+        coin.style.top = `${Math.round(startY)}px`;
+        document.body.appendChild(coin);
+        requestAnimationFrame(() => {
+          const dx = rect.left + 12 - startX;
+          const dy = rect.top + 8 - startY;
+          coin.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(0.7)`;
+          coin.style.opacity = '0.2';
+        });
+        window.setTimeout(() => coin.remove(), 580);
+      }
+    }
+  }
+
   function render(): void {
     const { personagem, estadoCaca, configBot } = save;
     const elementoFocado = document.activeElement;
@@ -1283,6 +1343,23 @@ export function montarAplicacao(
     topLeft.append(charRow, bars, zoneBuff);
     viewport.appendChild(topLeft);
 
+    const currenciesHud = document.createElement('section');
+    currenciesHud.id = 'hud-currencies';
+    currenciesHud.className = 'hud-box hud-currencies';
+    const coinSrc = `${import.meta.env.BASE_URL}assets/ninja/Items/Treasure/GoldCoin.png`;
+    currenciesHud.innerHTML = `
+      <div id="hud-coroas-wrap" class="hud-coroas-main">
+        <img src="${coinSrc}" class="hud-coin-anim" alt="Coroas" />
+        <strong id="hud-coroas-val">${formatarCoroas(coroasExibidas)}</strong>
+        <div id="hud-coroas-tooltip" class="hud-coroas-tooltip"></div>
+      </div>
+      <div class="hud-currency-sub">
+        <span class="hud-currency-mini" title="Selos de Caça">🎫 <strong id="hud-selos-val">${personagem.selosCaca ?? 0}</strong></span>
+        <span class="hud-currency-mini" title="Almas Estelares">✦ <strong id="hud-almas-val">${personagem.almasEstelares ?? 0}</strong></span>
+      </div>
+    `;
+    viewport.appendChild(currenciesHud);
+
     if (grupoAtivo && grupoAtivo.membros.length > 0) {
       const partyWrap = document.createElement('div');
       partyWrap.id = 'hud-party-frames';
@@ -1339,7 +1416,9 @@ export function montarAplicacao(
     const trRow = document.createElement('div');
     trRow.className = 'hud-top-right-row';
     const coroasSpan = document.createElement('span');
-    coroasSpan.innerHTML = `Coroas: <strong id="hud-coroas">${personagem.coroas}</strong>`;
+    coroasSpan.id = 'hud-coroas';
+    coroasSpan.style.display = 'none';
+    coroasSpan.textContent = String(personagem.coroas);
 
     const btnSom = document.createElement('button');
     btnSom.type = 'button';
@@ -2474,6 +2553,51 @@ export function montarAplicacao(
 
     const coroasEl = document.getElementById('hud-coroas');
     if (coroasEl) coroasEl.textContent = String(personagem.coroas);
+
+    const deltaCoroas = personagem.coroas - coroasUltimas;
+    if (deltaCoroas !== 0) {
+      coroasUltimas = personagem.coroas;
+      if (deltaCoroas > 0) {
+        coroasGanhasSessao += deltaCoroas;
+        coroasGanhasHoje += deltaCoroas;
+        try {
+          localStorage.setItem(
+            'aurora_coroas_hoje_v1',
+            JSON.stringify({ data: dataHojeBr, total: coroasGanhasHoje })
+          );
+        } catch {
+          // ignore
+        }
+      }
+      spawnDeltaCoroas(deltaCoroas);
+    }
+    if (Math.abs(personagem.coroas - coroasExibidas) <= 1) {
+      coroasExibidas = personagem.coroas;
+    } else {
+      coroasExibidas += (personagem.coroas - coroasExibidas) * 0.35;
+    }
+    const coroasValEl = document.getElementById('hud-coroas-val');
+    if (coroasValEl) coroasValEl.textContent = formatarCoroas(coroasExibidas);
+    const selosValEl = document.getElementById('hud-selos-val');
+    if (selosValEl) selosValEl.textContent = String(personagem.selosCaca ?? 0);
+    const almasValEl = document.getElementById('hud-almas-val');
+    if (almasValEl) almasValEl.textContent = String(personagem.almasEstelares ?? 0);
+    const coroasTipEl = document.getElementById('hud-coroas-tooltip');
+    if (coroasTipEl) {
+      const horasSessao = Math.max(1 / 3600, (Date.now() - coroasSessaoInicioMs) / 3_600_000);
+      const porHora = Math.round(coroasGanhasSessao / horasSessao);
+      const meta = estimarCustoProximoRefino(personagem);
+      coroasTipEl.innerHTML = `
+        <div><strong>Coroas:</strong> ${personagem.coroas.toLocaleString('pt-BR')}</div>
+        <div><strong>Sessão:</strong> ${porHora.toLocaleString('pt-BR')}/h</div>
+        <div><strong>Ganho hoje:</strong> ${coroasGanhasHoje.toLocaleString('pt-BR')}</div>
+        <div><strong>${meta.nomeMeta}:</strong> ${
+          meta.faltam > 0
+            ? `faltam ${meta.faltam.toLocaleString('pt-BR')}`
+            : 'pronto!'
+        }</div>
+      `;
+    }
 
     const hpText = document.getElementById('hud-hp-text');
     if (hpText) hpText.textContent = `${personagem.hp}/${stats.hpMaximo}`;

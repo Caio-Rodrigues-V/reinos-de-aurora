@@ -32,6 +32,7 @@ import { CATALOGO_CARTAS } from '../data/cards';
 import { CATALOGO_CLASSES } from '../data/classes';
 import { buscarDefinicaoItem } from '../data/items';
 import { MAPAS } from '../data/maps';
+import { formatarCoroas } from '../currency';
 import {
   criarDefinicaoZona,
   nivelEfetivoMonstroNoPonto,
@@ -433,5 +434,11 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(ativa?.bonusCoroas).toBe(1);
     expect(nivelEfetivoMonstroNoPonto(10, 160, 160, [zFertil, zAbencoada])).toBe(13);
     expect(nivelEfetivoMonstroNoPonto(10, 20, 20, [zFertil, zAbencoada])).toBe(10);
+  });
+
+  it('R4: formata coroas em pt-BR e abrevia acima de 1 milhão', () => {
+    expect(formatarCoroas(12450)).toBe('12.450');
+    expect(formatarCoroas(1200000)).toBe('1,2 mi');
+    expect(formatarCoroas(999999)).toBe('999.999');
   });
 });
