@@ -398,6 +398,66 @@ export function obterFundoMapaNinja(
   return off;
 }
 
+export function obterFundoCidadeNinja(
+  largura: number,
+  altura: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const urlFloor = '/assets/ninja/Backgrounds/Tilesets/TilesetFloor.png';
+  const urlHouse = '/assets/ninja/Backgrounds/Tilesets/TilesetHouse.png';
+  const imgFloor = carregarImagem(urlFloor);
+  const imgHouse = carregarImagem(urlHouse);
+  if (!imgFloor || !imgHouse) return null;
+
+  const chave = `__cidade__:${largura}x${altura}`;
+  const emCache = cacheFundos.get(chave);
+  if (emCache) return emCache;
+
+  const off = document.createElement('canvas');
+  off.width = largura;
+  off.height = altura;
+  const ctx = off.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+
+  // Piso de pedra da praça da Cidade de Aurora
+  for (let y = 0; y < altura; y += 16) {
+    for (let x = 0; x < largura; x += 16) {
+      const hash = ((x / 16) * 73856093) ^ ((y / 16) * 19349663);
+      const det = Math.abs(hash) % 18 === 0;
+      ctx.drawImage(
+        imgFloor,
+        det ? 208 : 192,
+        240,
+        16,
+        16,
+        x,
+        y,
+        16,
+        16
+      );
+    }
+  }
+
+  // Casas e barracas de TilesetHouse.png ao redor da praça
+  const estruturas = [
+    { sx: 0, sy: 0, sw: 64, sh: 48, dx: 352, dy: 165 },   // Loja
+    { sx: 192, sy: 0, sw: 64, sh: 48, dx: 576, dy: 165 }, // Ferreiro
+    { sx: 320, sy: 0, sw: 64, sh: 48, dx: 464, dy: 155 }, // Guilda / Torre
+    { sx: 256, sy: 192, sw: 48, sh: 32, dx: 336, dy: 300 }, // Barraca Caça
+    { sx: 480, sy: 160, sw: 32, sh: 48, dx: 640, dy: 280 }, // Fornalha
+  ];
+  for (const st of estruturas) {
+    ctx.drawImage(imgHouse, st.sx, st.sy, st.sw, st.sh, st.dx, st.dy, st.sw, st.sh);
+  }
+
+  ctx.fillStyle = 'rgba(13, 11, 18, 0.16)';
+  ctx.fillRect(0, 0, largura, altura);
+
+  cacheFundos.set(chave, off);
+  return off;
+}
+
 export function desenharMiniaturaMapaNinja(
   canvas: HTMLCanvasElement,
   mapa: DefinicaoMapa

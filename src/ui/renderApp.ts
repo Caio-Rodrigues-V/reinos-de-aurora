@@ -25,6 +25,7 @@ import {
   obterArteClasse,
   obterArteMonstro,
 } from '../game/data/arte';
+import { NPCS_CIDADE, type NpcCidade } from '../game/data/cidade';
 import {
   DEFINICOES_CLASSES,
   PONTOS_INICIAIS_ATRIBUTO,
@@ -285,6 +286,25 @@ export function montarAplicacao(
     const mundoX = (ev.clientX - rect.left) / ZOOM_MAPA_NINJA + camX;
     const mundoY = (ev.clientY - rect.top) / ZOOM_MAPA_NINJA + camY;
 
+    if (save.estadoCaca.emCidade) {
+      const npcTocado = NPCS_CIDADE.find(
+        (n) => Math.hypot(n.x - mundoX, n.y - mundoY) <= 28
+      );
+      if (npcTocado) {
+        npcAtivoCidade = npcTocado;
+        if (npcTocado.id === 'classes') {
+          janelaAtiva = 'habilidades';
+        } else if (npcTocado.id === 'armazem') {
+          janelaAtiva = 'mochila';
+        } else {
+          if (npcTocado.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
+          janelaAtiva = 'cidade';
+        }
+        render();
+        return;
+      }
+    }
+
     const monstroTocado = save.estadoCaca.monstrosNoMapa
       .filter((m) => m.vivo && Math.hypot(m.x - mundoX, m.y - mundoY) <= 24)
       .sort(
@@ -426,12 +446,41 @@ export function montarAplicacao(
     ) {
       return;
     }
-    if (ev.key === 'Escape' && janelaAtiva !== null) {
-      janelaAtiva = null;
-      render();
+    if (ev.key === 'Escape') {
+      if (mostrarModalLoginDiario) {
+        mostrarModalLoginDiario = false;
+        render();
+        return;
+      }
+      if (janelaAtiva !== null) {
+        janelaAtiva = null;
+        npcAtivoCidade = null;
+        render();
+        return;
+      }
+    }
+    const tecla = ev.key.toLowerCase();
+    if (tecla === 'i') {
+      alternarJanela('mochila');
       return;
     }
-    if (ev.key.toLowerCase() === 'c') {
+    if (tecla === 'k') {
+      alternarJanela('habilidades');
+      return;
+    }
+    if (tecla === 'p') {
+      alternarJanela('ficha');
+      return;
+    }
+    if (tecla === 'm') {
+      alternarJanela('mapas');
+      return;
+    }
+    if (tecla === 'b') {
+      alternarJanela('bot');
+      return;
+    }
+    if (tecla === 'c') {
       estadoCodiceUi.compararIds = null;
       estadoCodiceUi.classeSelecionadaId = save.personagem.classe;
       alternarJanela('codice');
@@ -537,7 +586,8 @@ export function montarAplicacao(
         save.isVip,
         cacarAqui,
         save.torre,
-        save.diarioAbates
+        save.diarioAbates,
+        npcAtivoCidade
       );
     } else if (janelaAtiva === 'mapas') {
       const mapsList = document.createElement('div');
@@ -746,6 +796,8 @@ export function montarAplicacao(
     }
   }
 
+  let npcAtivoCidade: NpcCidade | null = null;
+  let mostrarModalLoginDiario = false;
   let ultimaJanelaRenderizada: JanelaAtiva | null = null;
 
   function render(): void {
@@ -888,7 +940,58 @@ export function montarAplicacao(
     statusBot.style.color = '#cbd5f0';
     statusBot.textContent = estadoCaca.acaoAtualBot;
 
-    topRight.append(trRow, minimap, statusBot);
+    // Ícones compactos perto do minimapa (Login Diário, Contratos, Evento)
+    const miniPills = document.createElement('div');
+    miniPills.className = 'hud-mini-pills';
+
+    if (save.loginDiario) {
+      const pendenteLogin = !save.loginDiario.resgatadoHoje;
+      const pillLogin = document.createElement('button');
+      pillLogin.type = 'button';
+      pillLogin.className = 'hud-mini-pill';
+      pillLogin.title = `Login Diário (Dia ${save.loginDiario.diaAtual}/7)`;
+      pillLogin.innerHTML = `🎁${pendenteLogin ? '<span class="hud-mini-dot"></span>' : ''}`;
+      pillLogin.addEventListener('click', () => {
+        mostrarModalLoginDiario = !mostrarModalLoginDiario;
+        render();
+      });
+      miniPills.appendChild(pillLogin);
+    }
+
+    const quadro = save.quadroContratos;
+    const contratoPronto = quadro?.contratos.some(
+      (c) => !c.entregue && progressoContrato(personagem, c) >= c.quantidadeNecessaria
+    );
+    const pillContrato = document.createElement('button');
+    pillContrato.type = 'button';
+    pillContrato.className = 'hud-mini-pill';
+    pillContrato.title = 'Quadro de Contratos';
+    pillContrato.innerHTML = `📜${contratoPronto ? '<span class="hud-mini-dot"></span>' : ''}`;
+    pillContrato.addEventListener('click', () => {
+      janelaAtiva = 'mais';
+      subAbaMais = 'enciclopedia';
+      estadoEnciclopediaUi.subAba = 'quadro';
+      render();
+    });
+    miniPills.appendChild(pillContrato);
+
+    if (estadoCaca.eventoMapa) {
+      const pillEv = document.createElement('button');
+      pillEv.type = 'button';
+      pillEv.className = 'hud-mini-pill';
+      pillEv.style.borderColor = '#ffd75e';
+      pillEv.title = `${estadoCaca.eventoMapa.nome}: ${estadoCaca.eventoMapa.descricao}`;
+      pillEv.innerHTML = `⚡<span class="hud-mini-dot"></span>`;
+      pillEv.addEventListener('click', () => {
+        adicionarToast(
+          `${estadoCaca.eventoMapa?.nome}: ${estadoCaca.eventoMapa?.descricao}`,
+          'mapas'
+        );
+      });
+      miniPills.appendChild(pillEv);
+    }
+
+    topRight.append(trRow, minimap, miniPills, statusBot);
     viewport.appendChild(topRight);
 
     // 4) Canto inferior esquerdo: log de combate pequeno e semitransparente
@@ -1004,41 +1107,99 @@ export function montarAplicacao(
       render();
     });
 
-    bottomCenter.append(slotsWrap, btnHunt);
+    const btnIrCidade = document.createElement('button');
+    btnIrCidade.id = 'btn-ir-cidade';
+    btnIrCidade.type = 'button';
+    btnIrCidade.className = estadoCaca.emCidade ? 'btn btn-tab active' : 'btn';
+    btnIrCidade.style.padding = '8px 10px';
+    btnIrCidade.textContent = estadoCaca.emCidade
+      ? 'Voltar à caça'
+      : 'Ir para a cidade';
+    btnIrCidade.addEventListener('click', () => {
+      if (estadoCaca.emCidade) {
+        estadoCaca.emCidade = false;
+        estadoCaca.acaoAtualBot = 'Explorando o mapa';
+      } else {
+        estadoCaca.emCidade = true;
+        estadoCaca.cacando = false;
+        configBot.ligado = false;
+        estadoCaca.alvoMonstroUid = null;
+        estadoCaca.jogadorX = 512;
+        estadoCaca.jogadorY = 330;
+        estadoCaca.jogadorAnteriorX = 512;
+        estadoCaca.jogadorAnteriorY = 330;
+        estadoCaca.acaoAtualBot = 'Na praça da Cidade de Aurora';
+      }
+      renderizadorMapa.limparParaNovoMapa();
+      render();
+    });
+
+    bottomCenter.append(slotsWrap, btnHunt, btnIrCidade);
     viewport.appendChild(bottomCenter);
 
-    // 6) Embaixo, à direita: botões com ícone para abrir janelas
+    // 6) Embaixo, à direita: barra compacta em 2 grupos (Personagem | Mundo)
     const bottomRight = document.createElement('nav');
-    bottomRight.className = 'hud-box hud-bottom-right';
-    const botoesMenu: Array<{ id: JanelaAtiva; label: string; icon: string }> = [
-      { id: 'mochila', label: 'Mochila', icon: ICONES_HUD_NINJA.mochila },
-      { id: 'habilidades', label: 'Skills', icon: ICONES_HUD_NINJA.habilidades },
-      { id: 'codice', label: 'Códice', icon: ICONES_HUD_NINJA.mais },
-      { id: 'ficha', label: 'Ficha', icon: ICONES_HUD_NINJA.ficha },
+    bottomRight.className = 'hud-box hud-bottom-right hud-bottom-right-grouped';
+    const grupoPersonagem: Array<{
+      id: JanelaAtiva;
+      label: string;
+      atalho?: string;
+      icon: string;
+    }> = [
+      { id: 'mochila', label: 'Mochila', atalho: 'I', icon: ICONES_HUD_NINJA.mochila },
+      { id: 'habilidades', label: 'Skills', atalho: 'K', icon: ICONES_HUD_NINJA.habilidades },
+      { id: 'ficha', label: 'Ficha', atalho: 'P', icon: ICONES_HUD_NINJA.ficha },
       { id: 'cartas', label: 'Cartas', icon: ICONES_HUD_NINJA.cartas },
-      { id: 'bot', label: 'Bot', icon: ICONES_HUD_NINJA.bot },
+      { id: 'codice', label: 'Códice', atalho: 'C', icon: ICONES_HUD_NINJA.mais },
+    ];
+    const grupoMundo: Array<{
+      id: JanelaAtiva;
+      label: string;
+      atalho?: string;
+      icon: string;
+    }> = [
+      { id: 'mapas', label: 'Mapas', atalho: 'M', icon: ICONES_HUD_NINJA.mapas },
+      { id: 'bot', label: 'Bot', atalho: 'B', icon: ICONES_HUD_NINJA.bot },
       { id: 'cidade', label: 'Cidade', icon: ICONES_HUD_NINJA.cidade },
-      { id: 'mapas', label: 'Mapas', icon: ICONES_HUD_NINJA.mapas },
       { id: 'mercado', label: 'Mercado', icon: ICONES_HUD_NINJA.mercado },
       { id: 'social', label: 'Social', icon: ICONES_HUD_NINJA.social },
       { id: 'mais', label: 'Mais', icon: ICONES_HUD_NINJA.mais },
     ];
     const badges = calcularBadgesHud();
-    for (const item of botoesMenu) {
-      const b = document.createElement('button');
-      b.id = `hud-btn-${item.id}`;
-      b.type = 'button';
-      b.className =
-        janelaAtiva === item.id ? 'hud-menu-btn active' : 'hud-menu-btn';
-      const qtdBadge = badges[item.id] ?? 0;
-      b.innerHTML = `<img src="${item.icon}" alt="${item.label}"/><span>${item.label}</span>${
-        qtdBadge > 0
-          ? `<span id="hud-badge-${item.id}" class="hud-badge">${qtdBadge}</span>`
-          : `<span id="hud-badge-${item.id}" class="hud-badge" style="display:none">0</span>`
-      }`;
-      b.addEventListener('click', () => alternarJanela(item.id));
-      bottomRight.appendChild(b);
-    }
+    const criarGrupoMenu = (
+      tituloGrupo: string,
+      itens: typeof grupoPersonagem
+    ) => {
+      const grp = document.createElement('div');
+      grp.className = 'hud-menu-group';
+      grp.setAttribute('aria-label', tituloGrupo);
+      for (const item of itens) {
+        const b = document.createElement('button');
+        b.id = `hud-btn-${item.id}`;
+        b.type = 'button';
+        b.className =
+          janelaAtiva === item.id ? 'hud-menu-btn active' : 'hud-menu-btn';
+        b.title = item.atalho
+          ? `${item.label} (${item.atalho})`
+          : item.label;
+        const qtdBadge = badges[item.id] ?? 0;
+        b.innerHTML = `<img src="${item.icon}" alt="${item.label}" width="32" height="32" style="image-rendering:pixelated"/><span>${item.label}</span>${
+          qtdBadge > 0
+            ? `<span id="hud-badge-${item.id}" class="hud-badge">${qtdBadge}</span>`
+            : `<span id="hud-badge-${item.id}" class="hud-badge" style="display:none">0</span>`
+        }`;
+        b.addEventListener('click', () => {
+          npcAtivoCidade = null;
+          alternarJanela(item.id);
+        });
+        grp.appendChild(b);
+      }
+      return grp;
+    };
+    bottomRight.append(
+      criarGrupoMenu('Personagem', grupoPersonagem),
+      criarGrupoMenu('Mundo', grupoMundo)
+    );
     viewport.appendChild(bottomRight);
 
     // Tela de Título / Criação de Personagem
@@ -1370,10 +1531,8 @@ export function montarAplicacao(
           render();
         });
     } else if (
-      telaInicial === null &&
-      save.trilhaMissao !== null &&
-      save.loginDiario &&
-      !save.loginDiario.resgatadoHoje
+      mostrarModalLoginDiario &&
+      save.loginDiario
     ) {
       const dia = save.loginDiario.diaAtual;
       const rec =
@@ -1384,11 +1543,22 @@ export function montarAplicacao(
       banner.innerHTML = `
         <div class="panel-header">
           <strong style="color:#8fdc5a">Login Diário — Dia ${dia}/7</strong>
-          <button type="button" class="btn btn-tab active" id="btn-resgatar-login-diario">Resgatar</button>
+          <div class="slot-buttons">
+            <button type="button" class="btn btn-tab active" id="btn-resgatar-login-diario"${
+              save.loginDiario.resgatadoHoje ? ' disabled' : ''
+            }>${save.loginDiario.resgatadoHoje ? 'Resgatado' : 'Resgatar'}</button>
+            <button type="button" class="btn" id="btn-fechar-login-diario">X</button>
+          </div>
         </div>
         <div style="font-size:12px">Recompensa de hoje: <strong>${rec.titulo}</strong></div>
       `;
       viewport.appendChild(banner);
+      banner
+        .querySelector('#btn-fechar-login-diario')
+        ?.addEventListener('click', () => {
+          mostrarModalLoginDiario = false;
+          render();
+        });
       banner
         .querySelector('#btn-resgatar-login-diario')
         ?.addEventListener('click', () => {
@@ -1403,6 +1573,7 @@ export function montarAplicacao(
             adicionarToast(res.mensagem, 'mochila');
             salvarJogoLocal(save);
           }
+          mostrarModalLoginDiario = false;
           render();
         });
     } else if (resumoDormir) {

@@ -1,3 +1,4 @@
+import type { NpcCidade } from '../game/data/cidade';
 import type { EstadoCaca } from '../game/combat';
 import { ITENS_LOJA_SELOS, comprarComSelos } from '../game/contracts';
 import {
@@ -56,9 +57,27 @@ export function renderizarCidade(
   isVip = false,
   aoCacarAqui?: (mapaId: string, monstroId: string) => void,
   torre?: EstadoTorre,
-  diarioAbates?: Record<string, number>
+  diarioAbates?: Record<string, number>,
+  npcAtivo?: NpcCidade | null
 ): void {
   container.innerHTML = '';
+
+  if (npcAtivo) {
+    const npcBanner = document.createElement('div');
+    npcBanner.className = 'tooltip-box';
+    npcBanner.style.marginBottom = '10px';
+    npcBanner.style.display = 'flex';
+    npcBanner.style.alignItems = 'center';
+    npcBanner.style.gap = '10px';
+    npcBanner.innerHTML = `
+      <img src="${npcAtivo.faceset}" alt="${npcAtivo.nome}" width="44" height="44" style="image-rendering:pixelated;border-radius:4px;border:1px solid #ffd75e" />
+      <div>
+        <strong style="color:#ffd75e">${npcAtivo.nome} · ${npcAtivo.titulo}</strong>
+        <div style="font-size:13px;color:#fbf6ea;margin-top:2px">"${npcAtivo.fala}"</div>
+      </div>
+    `;
+    container.appendChild(npcBanner);
+  }
 
   const grid = document.createElement('div');
   grid.className = 'sheet-grid';

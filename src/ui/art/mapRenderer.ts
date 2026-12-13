@@ -5,6 +5,7 @@ import {
   type EventoVisualCombate,
 } from '../../game/combat';
 import { ARTE_MAPAS, type TipoFxNinja } from '../../game/data/arte';
+import { NPCS_CIDADE } from '../../game/data/cidade';
 import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeItem } from '../../game/data/itemIcones';
 import { iconeSkill } from '../../game/data/skillIcones';
@@ -17,6 +18,7 @@ import {
   calcularDirecao4,
   desenharAtorNinja,
   desenharFxNinja,
+  obterFundoCidadeNinja,
   obterFundoMapaNinja,
   obterImagemUrl,
   obterPropsAltosMapaNinja,
@@ -344,7 +346,9 @@ export class RenderizadorMapa60fps {
     ctx.scale(ZOOM_MAPA_NINJA, ZOOM_MAPA_NINJA);
 
     const mapaAtual = buscarMapaPorId(estado.mapaAtualId);
-    const fundoOff = obterFundoMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
+    const fundoOff = estado.emCidade
+      ? obterFundoCidadeNinja(MAPA_LARGURA, MAPA_ALTURA)
+      : obterFundoMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
     if (fundoOff) {
       const srcW = Math.min(MAPA_LARGURA - camRenderX, viewMundoW);
       const srcH = Math.min(MAPA_ALTURA - camRenderY, viewMundoH);
@@ -575,9 +579,44 @@ export class RenderizadorMapa60fps {
       });
     }
 
-    // 3) Monstros vivos
+    // 3) Monstros vivos (ou NPCs quando em cidade)
+    if (estado.emCidade) {
+      for (const npc of NPCS_CIDADE) {
+        const nx = Math.round(npc.x - camRenderX);
+        const ny = Math.round(npc.y - camRenderY);
+        entidades.push({
+          y: npc.y,
+          desenhar: () => {
+            const imgNpc = obterImagemUrl(npc.sheet);
+            if (imgNpc) {
+              ctx.save();
+              ctx.fillStyle = 'rgba(13, 11, 18, 0.42)';
+              ctx.beginPath();
+              ctx.ellipse(nx, ny + 5, 6, 2.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(imgNpc, 0, 0, 16, 16, nx - 8, ny - 10, 16, 16);
+              ctx.restore();
+            }
+            ctx.save();
+            ctx.translate(nx, ny - 13);
+            ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+            ctx.font = '700 11px "Nunito", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#000000';
+            ctx.strokeText(npc.nome, 0, 0);
+            ctx.fillStyle = '#ffd75e';
+            ctx.fillText(npc.nome, 0, 0);
+            ctx.restore();
+          },
+        });
+      }
+    }
+
     for (const m of estado.monstrosNoMapa) {
-      if (!m.vivo) continue;
+      if (!m.vivo || estado.emCidade) continue;
       const mxBase = m.anteriorX + (m.x - m.anteriorX) * tInterp;
       const myBase = m.anteriorY + (m.y - m.anteriorY) * tInterp;
 
@@ -727,7 +766,7 @@ export class RenderizadorMapa60fps {
           anim: animJog,
           tempoSeg: agoraMs / 1000,
           flashBranco: flashJog,
-          alpha: estado.emCidade ? 0.7 : 1,
+          alpha: 1,
         });
         if (!ok) {
           const vc = obterVisualClasse(personagem.classe);
@@ -774,11 +813,10 @@ export class RenderizadorMapa60fps {
       },
     });
 
-    for (const prop of obterPropsAltosMapaNinja(
-      mapaAtual,
-      MAPA_LARGURA,
-      MAPA_ALTURA
-    )) {
+    const propsAltos = estado.emCidade
+      ? []
+      : obterPropsAltosMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
+    for (const prop of propsAltos) {
       const px = Math.round(prop.x - prop.cfg.w / 2 - camRenderX);
       const py = Math.round(prop.y - prop.cfg.h - camRenderY);
       if (
