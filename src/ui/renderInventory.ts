@@ -1,3 +1,4 @@
+import { encaixarCartaNoEquipamento } from '../game/cards';
 import { iconeItem } from '../game/data/itemIcones';
 import {
   ROTULOS_SLOTS,
@@ -221,6 +222,12 @@ export function renderizarMochila(
       if (raw.startsWith('bag:')) {
         const uid = Number(raw.slice(4));
         const res = equiparItem(personagem, uid);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      } else if (raw.startsWith('card:') && eq) {
+        const cartaId = raw.slice(5);
+        const res = encaixarCartaNoEquipamento(personagem, cartaId, eq.uid);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();

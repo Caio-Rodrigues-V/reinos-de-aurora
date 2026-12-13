@@ -148,10 +148,12 @@ import {
   obterVolumeMusica,
   tocarMusicaMapa,
   tocarSomAtaque,
+  tocarSomCarta,
   tocarSomCritico,
   tocarSomLoot,
   tocarSomNivel,
 } from './sound';
+import { buscarCartaPorId } from '../game/data/cards';
 import { apagarSaveLocal, existeSaveLocal, salvarJogoLocal } from './storage';
 import {
   assinarChatRealtime,
@@ -561,7 +563,7 @@ export function montarAplicacao(
         save.isVip
       );
     } else if (janelaAtiva === 'cartas') {
-      renderizarCartas(body, personagem, estadoCartasUi, render);
+      renderizarCartas(body, personagem, estadoCartasUi, render, save.isVip);
     } else if (janelaAtiva === 'bot') {
       renderizarConfiguracaoBot(
         body,
@@ -1492,16 +1494,37 @@ export function montarAplicacao(
 
     // Destaque de carta / resumo dormir / retorno offline / login diário
     if (estadoCaca.destaqueCarta) {
+      const defCarta = buscarCartaPorId(estadoCaca.destaqueCarta.cartaId);
+      const arteMonstro = defCarta
+        ? obterArteMonstro(defCarta.monstroId)
+        : null;
       const banner = document.createElement('div');
       banner.className = 'hud-box hud-alert-banner';
+      banner.style.borderColor = '#ffd75e';
+      banner.style.boxShadow = '0 0 18px rgba(255, 215, 94, 0.35)';
       banner.innerHTML = `
-        <div class="panel-header">
-          <strong style="color:#ffd75e">Carta Encontrada: ${estadoCaca.destaqueCarta.nome}</strong>
-          <button type="button" class="btn" id="btn-fechar-destaque-carta">X</button>
+        <div style="display:flex;gap:10px;align-items:center">
+          ${
+            arteMonstro
+              ? `<div style="width:46px;height:56px;border:2px solid #ffd75e;border-radius:4px;background:#191426;display:flex;align-items:center;justify-content:center;flex-shrink:0"><img src="${arteMonstro.faceset}" width="36" height="36" style="image-rendering:pixelated" alt="" /></div>`
+              : ''
+          }
+          <div style="flex:1;min-width:0">
+            <div class="panel-header" style="margin-bottom:2px">
+              <strong style="color:#ffd75e">Carta Encontrada: ${estadoCaca.destaqueCarta.nome}</strong>
+              <button type="button" class="btn" id="btn-fechar-destaque-carta">X</button>
+            </div>
+            <div style="font-size:12px">${estadoCaca.destaqueCarta.efeitoDescricao}</div>
+          </div>
         </div>
-        <div>${estadoCaca.destaqueCarta.efeitoDescricao}</div>
       `;
       viewport.appendChild(banner);
+      banner
+        .querySelector('#btn-fechar-destaque-carta')
+        ?.addEventListener('click', () => {
+          estadoCaca.destaqueCarta = null;
+          render();
+        });
     } else if (telaInicial === null && save.trilhaMissao !== null && minutosForaSemDormir !== null) {
       const banner = document.createElement('div');
       banner.className = 'hud-box hud-alert-banner';
@@ -2107,7 +2130,7 @@ export function montarAplicacao(
         save.estadoCaca.destaqueCarta &&
         save.estadoCaca.destaqueCarta.cartaId !== cartaTickAntes
       ) {
-        tocarSomLoot();
+        tocarSomCarta();
         registrarAnuncioCartaLocal(
           estadoSocialUi,
           save.personagem.nome,

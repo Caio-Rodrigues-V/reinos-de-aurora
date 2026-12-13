@@ -195,3 +195,9 @@ export function tocarSomNivel(): void {
     tocarTom(440, 880, 0.22, 'triangle', 0.08);
   }
 }
+
+export function tocarSomCarta(): void {
+  if (!tocarArquivoSfx('/assets/ninja/Audio/Jingles/Success3.wav', 0.65)) {
+    tocarTom(523, 1046, 0.28, 'sine', 0.09);
+  }
+}

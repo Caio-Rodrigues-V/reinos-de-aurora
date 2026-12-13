@@ -71,6 +71,13 @@ interface LootVoando {
   inicioMs: number;
 }
 
+interface CartaCaindo {
+  x: number;
+  y: number;
+  inicioMs: number;
+  duracaoMs: number;
+}
+
 interface EntidadeOrdenavel {
   y: number;
   desenhar: () => void;
@@ -100,6 +107,7 @@ export class RenderizadorMapa60fps {
   private readonly mortes: MorteNinja[] = [];
   private readonly efeitos: FxAtivo[] = [];
   private readonly lootsVoando: LootVoando[] = [];
+  private readonly cartasCaindo: CartaCaindo[] = [];
   private readonly monstrosVivosAntes = new Set<number>();
   private readonly spawnFadeInicioMs = new Map<number, number>();
   private ultimoPassoJog = -1;
@@ -118,6 +126,7 @@ export class RenderizadorMapa60fps {
     this.mortes.length = 0;
     this.efeitos.length = 0;
     this.lootsVoando.length = 0;
+    this.cartasCaindo.length = 0;
     this.monstrosVivosAntes.clear();
     this.spawnFadeInicioMs.clear();
   }
@@ -174,6 +183,25 @@ export class RenderizadorMapa60fps {
         cor: ev.cor ?? '#ffd75e',
         inicioMs: agoraMs,
       });
+      return;
+    }
+
+    if (ev.tipo === 'carta') {
+      this.cartasCaindo.push({
+        x: ev.x,
+        y: ev.y,
+        inicioMs: agoraMs,
+        duracaoMs: 1400,
+      });
+      this.efeitos.push({
+        tipo: 'magic',
+        x: ev.x,
+        y: ev.y,
+        inicioMs: agoraMs,
+        duracaoMs: 700,
+        escala: 1.4,
+      });
+      this.poolDano.spawn(ev.x, ev.y - 20, 'CARTA!', '#ffd75e', agoraMs, true);
       return;
     }
 
@@ -548,6 +576,47 @@ export class RenderizadorMapa60fps {
         desenhar: () => {
           ctx.fillStyle = lv.cor;
           ctx.fillRect(Math.round(lx) - 1, Math.round(ly) - 1, 3, 3);
+        },
+      });
+    }
+
+    // Cartas girando no ar com brilho dourado
+    for (let i = this.cartasCaindo.length - 1; i >= 0; i -= 1) {
+      const cc = this.cartasCaindo[i];
+      const dec = agoraMs - cc.inicioMs;
+      if (dec >= cc.duracaoMs) {
+        this.cartasCaindo.splice(i, 1);
+        continue;
+      }
+      const t = dec / cc.duracaoMs;
+      const arcY = Math.sin(Math.min(1, t * 1.4) * Math.PI) * 18;
+      const sx = Math.round(cc.x - camRenderX);
+      const sy = Math.round(cc.y - arcY - camRenderY - 6);
+      const scaleX = Math.max(0.18, Math.abs(Math.cos(t * Math.PI * 5)));
+      const alpha = t > 0.78 ? (1 - t) / 0.22 : 1;
+      entidades.push({
+        y: cc.y + 8,
+        desenhar: () => {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(sx, sy);
+          const raio = 11 + Math.sin(t * Math.PI * 4) * 2;
+          const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, raio);
+          grad.addColorStop(0, 'rgba(255, 215, 94, 0.9)');
+          grad.addColorStop(1, 'rgba(255, 215, 94, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, raio, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.scale(scaleX, 1);
+          ctx.fillStyle = '#20182d';
+          ctx.strokeStyle = '#ffd75e';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(-5, -7, 10, 14);
+          ctx.strokeRect(-5, -7, 10, 14);
+          ctx.fillStyle = '#ffd75e';
+          ctx.fillRect(-2, -3, 4, 6);
+          ctx.restore();
         },
       });
     }

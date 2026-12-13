@@ -1058,7 +1058,7 @@ body {
     display: none;
   }
   .hud-bottom-center {
-    bottom: 62px;
+    bottom: 70px;
     left: 50%;
     width: calc(100vw - 8px);
     justify-content: center;
@@ -1080,9 +1080,13 @@ body {
     left: 4px;
     bottom: 4px;
     display: flex;
+    flex-direction: row;
     overflow-x: auto;
     gap: 4px;
     padding: 4px;
+  }
+  .hud-menu-group {
+    flex-wrap: nowrap;
   }
   .hud-menu-btn {
     min-width: 44px;
@@ -1478,4 +1482,64 @@ body {
   border-radius: 50%;
   background: #e8505b;
   border: 1px solid #0d0b12;
+}
+
+.rpg-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.rpg-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 2px solid #5a5248;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1b223d 0%, #111526 100%);
+  padding: 7px;
+  min-height: 190px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.rpg-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(95, 211, 245, 0.28);
+}
+
+.rpg-card.rpg-card-boss {
+  border-color: #ffd75e;
+  box-shadow: 0 0 12px rgba(255, 215, 94, 0.35);
+}
+
+.rpg-card-art {
+  position: relative;
+  height: 74px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 5px 0;
+  overflow: hidden;
+}
+
+.rpg-card-silhouette {
+  filter: brightness(0) opacity(0.85);
+}
+
+.rpg-card-badge-new {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #e8505b;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  animation: invGlowLegend 1.2s ease-in-out infinite;
 }

@@ -133,6 +133,7 @@ export interface EventoVisualCombate {
     | 'erro'
     | 'nivel'
     | 'loot'
+    | 'carta'
     | 'morte_monstro'
     | 'coleta';
   x: number;
@@ -1486,6 +1487,14 @@ function finalizarMorteMonstro(
         nome: cartaMonstro.nome,
         efeitoDescricao: cartaMonstro.efeitoDescricao,
       };
+      emitirEventoVisual(estado, {
+        tipo: 'carta',
+        x: alvo.x,
+        y: alvo.y,
+        texto: cartaMonstro.nome,
+        cor: '#ffd75e',
+        spriteId: alvo.definicao.id,
+      });
       if (analise) {
         registrarEventoAnalise(analise, agoraMs, 0, 0, 0, 1);
       }
