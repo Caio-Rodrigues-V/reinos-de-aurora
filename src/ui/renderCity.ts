@@ -31,14 +31,26 @@ import {
 } from '../game/tower';
 import { CATALOGO_CLASSES } from '../game/data/classes';
 import type { ClasseId, ItemNaMochila, Personagem } from '../game/types';
+import { iconeItem } from '../game/data/itemIcones';
 import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
-import { tocarSomUiComprar, tocarSomUiErro } from './sound';
+import {
+  classeCssRefino,
+  desenharBrilhoRefino,
+  formatarNomeRefinado,
+} from './art/refineGlow';
+import {
+  tocarSomRefinoFalha,
+  tocarSomRefinoSucesso,
+  tocarSomUiComprar,
+  tocarSomUiErro,
+} from './sound';
 
 export interface EstadoCidadeUi {
   abaFerreiro: 'refinar' | 'criar';
   itemRefinoUid: number | null;
   mensagem: string;
   erro: boolean;
+  ultimoRefinoFx?: { tipo: 'sucesso' | 'falha'; seq: number };
 }
 
 export function criarEstadoCidadeUi(): EstadoCidadeUi {
@@ -61,7 +73,8 @@ export function renderizarCidade(
   torre?: EstadoTorre,
   diarioAbates?: Record<string, number>,
   npcAtivo?: NpcCidade | null,
-  aoEntrarTorre?: () => void
+  aoEntrarTorre?: () => void,
+  aoAnunciarRefino?: (nomeItem: string, nivelRefino: number) => void
 ): void {
   container.innerHTML = '';
 
@@ -367,12 +380,41 @@ export function renderizarCidade(
       const noMax = itemAlvo.nivelRefino >= NIVEL_REFINO_MAXIMO;
       const req = obterRequisitosRefino(itemAlvo.nivelRefino);
 
+      const showcase = document.createElement('div');
+      showcase.className = `forge-showcase${ui.ultimoRefinoFx ? ' forge-shake' : ''}`;
+      const stage = document.createElement('div');
+      stage.className = 'forge-weapon-stage';
+      const glowCanvas = document.createElement('canvas');
+      glowCanvas.width = 76;
+      glowCanvas.height = 76;
+      const gctx = glowCanvas.getContext('2d');
+      if (gctx && itemAlvo.nivelRefino >= 4) {
+        desenharBrilhoRefino(gctx, 38, 38, 34, itemAlvo.nivelRefino, performance.now());
+      }
+      const imgArma = document.createElement('img');
+      imgArma.src = iconeItem(itemAlvo.itemId);
+      imgArma.alt = itemAlvo.nome;
+      stage.append(glowCanvas, imgArma);
+      if (ui.ultimoRefinoFx) {
+        const fxEl = document.createElement('div');
+        fxEl.className = 'forge-fx-burst';
+        fxEl.textContent = ui.ultimoRefinoFx.tipo === 'sucesso' ? '🔨✨' : '💨';
+        stage.appendChild(fxEl);
+        ui.ultimoRefinoFx = undefined;
+      }
+      const tituloShowcase = document.createElement('strong');
+      tituloShowcase.className = classeCssRefino(itemAlvo.nivelRefino);
+      tituloShowcase.textContent = formatarNomeRefinado(itemAlvo.nome, itemAlvo.nivelRefino);
+      showcase.append(stage, tituloShowcase);
+      forgePanel.appendChild(showcase);
+
       const infoBox = document.createElement('div');
       infoBox.className = 'slot-row';
+      const nomeColorido = `<span class="${classeCssRefino(itemAlvo.nivelRefino)}">${formatarNomeRefinado(itemAlvo.nome, itemAlvo.nivelRefino)}</span>`;
       infoBox.innerHTML = noMax
-        ? `<div class="slot-meta"><strong>+${itemAlvo.nivelRefino} ${itemAlvo.nome}</strong><span>Refino máximo atingido!</span></div>`
+        ? `<div class="slot-meta"><strong>${nomeColorido}</strong><span>Refino máximo atingido!</span></div>`
         : `<div class="slot-meta">
-            <strong>${itemAlvo.nome} (+${itemAlvo.nivelRefino} → +${
+            <strong>${nomeColorido} (+${itemAlvo.nivelRefino} → +${
               itemAlvo.nivelRefino + 1
             })</strong>
             <span>Chance: ${req.chancePercent}% · Requer: 1x ${
@@ -393,6 +435,18 @@ export function renderizarCidade(
         estadoCaca.seed = res.proximaSeed;
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
+        ui.ultimoRefinoFx = {
+          tipo: res.sucesso ? 'sucesso' : 'falha',
+          seq: Date.now(),
+        };
+        if (res.sucesso) {
+          tocarSomRefinoSucesso();
+          if (itemAlvo.nivelRefino >= 9) {
+            aoAnunciarRefino?.(itemAlvo.nome, itemAlvo.nivelRefino);
+          }
+        } else {
+          tocarSomRefinoFalha();
+        }
         aoAtualizar();
       });
 

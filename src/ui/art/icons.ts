@@ -1,4 +1,5 @@
 import { iconeItem } from '../../game/data/itemIcones';
+import { classeCssRefino } from './refineGlow';
 import {
   ROTULOS_RARIDADE,
   buscarDefinicaoItem,
@@ -201,7 +202,7 @@ export function vincularTooltipItem(
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
         ${criarHtmlIconeItem(itemId, def.raridade, 40)}
         <div>
-          <div style="font-weight:bold;color:${cor}">${refTxt}${def.nome}</div>
+          <div class="${classeCssRefino(itemInstancia?.nivelRefino ?? 0)}" style="font-weight:bold;color:${cor}">${refTxt}${def.nome}</div>
           <div style="font-size:11px;color:#9aa6c8">${ROTULOS_RARIDADE[def.raridade]} · ${def.categoria}</div>
         </div>
       </div>

@@ -19,6 +19,7 @@ import type { JogadorNoMapaRemoto } from '../supabase';
 import { obterCorMonstro, obterVisualClasse } from '../sprites';
 import { PoolNumerosDano } from './damagePool';
 import { COR_RARIDADE_ICONE } from './icons';
+import { desenharBrilhoRefino } from './refineGlow';
 import {
   calcularDirecao4,
   desenharAtorNinja,
@@ -1069,6 +1070,11 @@ export class RenderizadorMapa60fps {
           ctx.restore();
         }
 
+        const nivelRefinoArma = personagem.equipamentos.arma?.nivelRefino ?? 0;
+        if (nivelRefinoArma >= 4) {
+          desenharBrilhoRefino(ctx, jx, jy - 2, 14, nivelRefinoArma, agoraMs);
+        }
+
         const ok = desenharAtorNinja(ctx, {
           tipo: 'classe',
           id: personagem.classe,
@@ -1091,6 +1097,16 @@ export class RenderizadorMapa60fps {
           ctx.beginPath();
           ctx.arc(jx, jy, 6, 0, Math.PI * 2);
           ctx.fill();
+        }
+        if (jogAtacando && nivelRefinoArma >= 10) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = `hsla(${Math.floor(agoraMs / 3) % 360}, 95%, 65%, 0.85)`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(jx, jy - 2, 13, -0.8, 0.9);
+          ctx.stroke();
+          ctx.restore();
         }
 
         const nomeExibido = estado.sentado

@@ -820,6 +820,13 @@ export function montarAplicacao(
           entrarArenaTorre(personagem, estadoCaca, save.torre!.andarAtual);
           renderizadorMapa.limparParaNovoMapa();
           render();
+        },
+        (nomeItem, nivelRefino) => {
+          const msg = `${personagem.nome} refinou +${nivelRefino} ${nomeItem}!`;
+          estadoCaca.logCombate = [...estadoCaca.logCombate.slice(-29), `[REFINO] ${msg}`];
+          if (estadoNuvemUi.usuario) {
+            void enviarMensagemChatNuvem('global', 'Anúncio', msg);
+          }
         }
       );
     } else if (janelaAtiva === 'masmorras') {

@@ -1,6 +1,11 @@
 import { encaixarCartaNoEquipamento } from '../game/cards';
 import { iconeItem } from '../game/data/itemIcones';
 import {
+  classeCssRefino,
+  desenharBrilhoRefino,
+  formatarNomeRefinado,
+} from './art/refineGlow';
+import {
   ROTULOS_SLOTS,
   buscarDefinicaoItem,
   type CategoriaItem,
@@ -198,6 +203,10 @@ export function renderizarMochila(
     c.clearRect(0, 0, charCanvas.width, charCanvas.height);
     c.save();
     c.imageSmoothingEnabled = false;
+    const refArma = personagem.equipamentos.arma?.nivelRefino ?? 0;
+    if (refArma >= 4) {
+      desenharBrilhoRefino(c, 58, 70, 44, refArma, performance.now());
+    }
     desenharAtorNinja(c, {
       tipo: 'classe',
       id: personagem.classe,
@@ -253,8 +262,9 @@ export function renderizarMochila(
 
       const refHtml =
         eq.nivelRefino > 0
-          ? `<span class="inv-slot-ref">+${eq.nivelRefino}</span>`
+          ? `<span class="inv-slot-ref ${classeCssRefino(eq.nivelRefino)}">+${eq.nivelRefino}</span>`
           : '';
+      slotEl.title = formatarNomeRefinado(eq.nome, eq.nivelRefino);
       const totalSockets = eq.slotsCarta ?? 0;
       const cheios = eq.cartasEncaixadas?.length ?? 0;
       const socketsHtml =
@@ -442,8 +452,9 @@ export function renderizarMochila(
 
       const refHtml =
         item.nivelRefino > 0
-          ? `<span class="inv-slot-ref">+${item.nivelRefino}</span>`
+          ? `<span class="inv-slot-ref ${classeCssRefino(item.nivelRefino)}">+${item.nivelRefino}</span>`
           : '';
+      slot.title = formatarNomeRefinado(item.nome, item.nivelRefino);
       const qtyHtml =
         item.quantidade > 1
           ? `<span class="inv-slot-qty">${item.quantidade}</span>`

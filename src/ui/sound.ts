@@ -219,3 +219,12 @@ export function tocarSomUiComprar(): void {
 export function tocarSomUiErro(): void {
   tocarTom(210, 140, 0.1, 'sawtooth', 0.045);
 }
+
+export function tocarSomRefinoSucesso(): void {
+  tocarTom(520, 980, 0.14, 'triangle', 0.07);
+  window.setTimeout(() => tocarTom(780, 1240, 0.16, 'sine', 0.06), 70);
+}
+
+export function tocarSomRefinoFalha(): void {
+  tocarTom(240, 110, 0.22, 'sawtooth', 0.06);
+}

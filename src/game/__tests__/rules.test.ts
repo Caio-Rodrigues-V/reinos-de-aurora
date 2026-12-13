@@ -34,6 +34,11 @@ import { buscarDefinicaoItem } from '../data/items';
 import { MAPAS } from '../data/maps';
 import { formatarCoroas } from '../currency';
 import {
+  classeCssRefino,
+  formatarNomeRefinado,
+  obterTierRefino,
+} from '../../ui/art/refineGlow';
+import {
   criarDefinicaoZona,
   nivelEfetivoMonstroNoPonto,
   obterZonaNoPonto,
@@ -440,5 +445,17 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(formatarCoroas(12450)).toBe('12.450');
     expect(formatarCoroas(1200000)).toBe('1,2 mi');
     expect(formatarCoroas(999999)).toBe('999.999');
+  });
+
+  it('R5: tiers de brilho e formatação de refino seguem +1..+10', () => {
+    expect(obterTierRefino(3)).toBe('nenhum');
+    expect(obterTierRefino(4)).toBe('branco');
+    expect(obterTierRefino(7)).toBe('azul');
+    expect(obterTierRefino(9)).toBe('dourado');
+    expect(obterTierRefino(10)).toBe('arco_iris');
+    expect(classeCssRefino(7)).toBe('refino-azul');
+    expect(classeCssRefino(9)).toBe('refino-dourado');
+    expect(classeCssRefino(10)).toBe('refino-arcoiris');
+    expect(formatarNomeRefinado('Lâmina de Solis', 9)).toBe('+9 Lâmina de Solis');
   });
 });
