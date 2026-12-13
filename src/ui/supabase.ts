@@ -1023,6 +1023,20 @@ export function entrarPresencaOnlineNuvem(
   };
 }
 
+export async function buscarPerfilPorNickNuvem(
+  nick: string
+): Promise<PersonagemNuvem | null> {
+  const sb = obterSupabase();
+  if (!sb) return null;
+  const { data } = await sb
+    .from('characters')
+    .select('id, user_id, nome, data, updated_at')
+    .ilike('nome', nick.trim())
+    .limit(1)
+    .maybeSingle();
+  return (data as PersonagemNuvem | null) ?? null;
+}
+
 export interface JogadorNoMapaRemoto {
   userId: string;
   nick: string;

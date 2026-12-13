@@ -125,6 +125,8 @@ export interface Personagem {
   caminhoClassePretendido?: ClasseId;
   selosCaca?: number;
   titulo?: string | null;
+  frasePerfil?: string;
+  criadoEmIso?: string;
   buffsTemporarios?: {
     xpAteMs?: number;
     cartaAteMs?: number;

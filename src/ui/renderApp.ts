@@ -145,6 +145,7 @@ import {
   type EstadoTrocaDireta,
 } from '../game/trade';
 import { renderizarJanelaTroca } from './renderTrade';
+import { renderizarPerfilJogador } from './renderProfile';
 import {
   carregarConfiguracoesLocais,
   type ConfiguracoesJogador,
@@ -190,6 +191,7 @@ import { buscarCartaPorId } from '../game/data/cards';
 import { apagarSaveLocal, existeSaveLocal, salvarJogoLocal } from './storage';
 import {
   assinarChatRealtime,
+  buscarPerfilPorNickNuvem,
   conectarCanalMapaRealtime,
   criarPersonagemNuvem,
   enviarAcaoServidor,
@@ -212,6 +214,7 @@ type JanelaAtiva =
   | 'mercado'
   | 'social'
   | 'troca'
+  | 'perfil'
   | 'configuracoes'
   | 'mais';
 
@@ -235,6 +238,7 @@ const TITULOS_JANELAS: Record<JanelaAtiva, string> = {
   mercado: 'Mercado & Ranking',
   social: 'Grupo, Clã & Chat',
   troca: 'Troca Direta',
+  perfil: 'Perfil do Jogador',
   configuracoes: 'Configurações',
   mais: 'Mais Opções',
 };
@@ -274,6 +278,7 @@ export function montarAplicacao(
   let trocaAtiva: EstadoTrocaDireta | null = null;
   let trocaMsg = '';
   let trocaErro = false;
+  let perfilAlvoSave: SaveJogo | null = null;
   let ultimoFrameDesenhoMs = 0;
 
   function convidarParaGrupo(nick: string): void {
@@ -873,6 +878,23 @@ export function montarAplicacao(
       );
     } else if (janelaAtiva === 'social') {
       renderizarSocial(body, save, estadoSocialUi, render, {
+        aoVerPerfil: (nickAlvo) => {
+          if (nickAlvo.toLowerCase() === personagem.nome.toLowerCase()) {
+            perfilAlvoSave = null;
+            janelaAtiva = 'perfil';
+            render();
+            return;
+          }
+          void buscarPerfilPorNickNuvem(nickAlvo).then((rem) => {
+            if (rem) {
+              perfilAlvoSave = rem.data;
+              janelaAtiva = 'perfil';
+              render();
+            } else {
+              adicionarToast(`Perfil de ${nickAlvo} não encontrado na nuvem.`, 'social');
+            }
+          });
+        },
         aoConvidarGrupo: convidarParaGrupo,
         aoIniciarTroca: (nickAlvo) => {
           trocaAtiva = criarTrocaDireta(
@@ -915,6 +937,19 @@ export function montarAplicacao(
           render();
         }
       );
+    } else if (janelaAtiva === 'perfil') {
+      const alvo = perfilAlvoSave ?? save;
+      renderizarPerfilJogador(body, alvo, {
+        ehProprio: alvo.personagem.nome === personagem.nome,
+        esconderCartas:
+          alvo.personagem.nome !== personagem.nome &&
+          configJogador.privacidade.esconderCartasPerfil,
+        aoSalvarProprio: () => {
+          salvarJogoLocal(save);
+          adicionarToast('Perfil atualizado!', 'perfil');
+          render();
+        },
+      });
     } else if (janelaAtiva === 'configuracoes') {
       renderizarConfiguracoes(
         body,
@@ -1130,6 +1165,12 @@ export function montarAplicacao(
     portrait.src = arteClasse.faceset;
     portrait.alt = classe.nome;
     portrait.className = 'hud-portrait';
+    portrait.style.cursor = 'pointer';
+    portrait.title = 'Ver seu Perfil';
+    portrait.addEventListener('click', () => {
+      perfilAlvoSave = null;
+      alternarJanela('perfil');
+    });
 
     const charMeta = document.createElement('div');
     charMeta.className = 'hud-char-meta';
