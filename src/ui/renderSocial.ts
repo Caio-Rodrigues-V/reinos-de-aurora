@@ -1,33 +1,54 @@
 import {
   LIMITE_MENSAGENS_POR_MINUTO,
-  filtrarPalavroes,
+  parsearComandoChat,
+  validarMensagemChat,
   verificarLimiteChat,
   type CanalChat,
 } from '../game/chatFilter';
 import type { SaveJogo } from '../game/save';
 import {
+  adicionarAmigoPorNickNuvem,
+  bloquearNickNuvem,
   criarClaNuvem,
   criarGrupoNuvem,
+  denunciarJogadorNuvem,
   entrarClaNuvem,
   entrarGrupoNuvem,
   enviarMensagemChatNuvem,
+  enviarSussurroNuvem,
+  listarAmigosNuvem,
   listarClasNuvem,
   listarGruposNuvem,
   listarMensagensChat,
+  listarSussurrosNuvem,
+  removerAmigoNuvem,
+  responderPedidoAmigoNuvem,
   supabaseConfigurado,
+  type AmigoNuvem,
   type ClaNuvem,
   type GrupoNuvem,
   type MensagemChatNuvem,
+  type PresencaJogadorOnline,
+  type SussurroNuvem,
 } from './supabase';
 
 export interface EstadoSocialUi {
-  subAba: 'chat' | 'grupo' | 'cla';
+  subAba: 'chat' | 'amigos' | 'grupo' | 'cla';
   canalChat: CanalChat;
   mensagensPorCanal: Record<CanalChat, MensagemChatNuvem[]>;
   timestampsEnvio: number[];
+  ultimoEnvioMs: number;
+  ultimaMensagem: string;
   textoChat: string;
   grupos: GrupoNuvem[];
   clas: ClaNuvem[];
+  amigos: AmigoNuvem[];
+  sussurros: SussurroNuvem[];
+  presencaOnline: Record<string, PresencaJogadorOnline>;
+  ignorados: string[];
+  ultimoSussurroDe: string | null;
+  nickMenuAberto: string | null;
+  nickAmigoInput: string;
   nomeClaInput: string;
   emblemaClaInput: string;
   mensagem: string;
@@ -37,17 +58,28 @@ export interface EstadoSocialUi {
 export function criarEstadoSocialUi(): EstadoSocialUi {
   return {
     subAba: 'chat',
-    canalChat: 'global',
+    canalChat: 'tudo',
     mensagensPorCanal: {
+      tudo: [],
       global: [],
       comercio: [],
       cla: [],
       grupo: [],
+      sussurro: [],
     },
     timestampsEnvio: [],
+    ultimoEnvioMs: 0,
+    ultimaMensagem: '',
     textoChat: '',
     grupos: [],
     clas: [],
+    amigos: [],
+    sussurros: [],
+    presencaOnline: {},
+    ignorados: [],
+    ultimoSussurroDe: null,
+    nickMenuAberto: null,
+    nickAmigoInput: '',
     nomeClaInput: '',
     emblemaClaInput: '★',
     mensagem: `Chat com limite de ${LIMITE_MENSAGENS_POR_MINUTO} msg/min e filtro ativo.`,
@@ -60,14 +92,22 @@ export async function carregarDadosSocial(
   aoAtualizar: () => void
 ): Promise<void> {
   if (!supabaseConfigurado()) return;
-  const [msgs, grps, clas] = await Promise.all([
-    listarMensagensChat(ui.canalChat),
+  const canalBusca =
+    ui.canalChat === 'tudo' || ui.canalChat === 'sussurro'
+      ? 'global'
+      : ui.canalChat;
+  const [msgs, grps, clas, amigos, sussurros] = await Promise.all([
+    listarMensagensChat(canalBusca),
     listarGruposNuvem(),
     listarClasNuvem(),
+    listarAmigosNuvem(),
+    listarSussurrosNuvem(),
   ]);
-  ui.mensagensPorCanal[ui.canalChat] = msgs;
+  ui.mensagensPorCanal[canalBusca] = msgs;
   ui.grupos = grps;
   ui.clas = clas;
+  ui.amigos = amigos;
+  ui.sussurros = sussurros;
   aoAtualizar();
 }
 
@@ -93,7 +133,11 @@ export function renderizarSocial(
   container: HTMLElement,
   save: SaveJogo,
   ui: EstadoSocialUi,
-  aoAtualizar: () => void
+  aoAtualizar: () => void,
+  callbacks?: {
+    aoVerPerfil?: (nick: string) => void;
+    aoConvidarGrupo?: (nick: string) => void;
+  }
 ): void {
   container.innerHTML = '';
   const { personagem } = save;
@@ -103,12 +147,13 @@ export function renderizarSocial(
 
   const header = document.createElement('div');
   header.className = 'panel-header';
-  header.innerHTML = `<h2>Social — Chat, Grupo e Clã</h2>`;
+  header.innerHTML = `<h2>Social — Chat, Amigos, Grupo e Clã</h2>`;
 
   const subTabs = document.createElement('div');
   subTabs.className = 'nav-tabs';
   const abas: Array<{ id: EstadoSocialUi['subAba']; label: string }> = [
     { id: 'chat', label: 'Chat' },
+    { id: 'amigos', label: `Amigos (${ui.amigos.filter((a) => a.status === 'accepted').length})` },
     { id: 'grupo', label: 'Grupo (até 6)' },
     { id: 'cla', label: 'Clã' },
   ];
@@ -130,10 +175,12 @@ export function renderizarSocial(
     const canaisRow = document.createElement('div');
     canaisRow.className = 'nav-tabs';
     const canais: Array<{ id: CanalChat; label: string }> = [
+      { id: 'tudo', label: 'Tudo' },
       { id: 'global', label: 'Global' },
       { id: 'comercio', label: 'Comércio' },
-      { id: 'cla', label: 'Clã' },
       { id: 'grupo', label: 'Grupo' },
+      { id: 'cla', label: 'Guilda' },
+      { id: 'sussurro', label: 'Sussurros' },
     ];
     for (const c of canais) {
       const b = document.createElement('button');
@@ -151,24 +198,146 @@ export function renderizarSocial(
 
     const log = document.createElement('div');
     log.className = 'combat-log';
-    const msgs = ui.mensagensPorCanal[ui.canalChat];
-    if (msgs.length === 0) {
+    const msgs: MensagemChatNuvem[] =
+      ui.canalChat === 'tudo'
+        ? [
+            ...ui.mensagensPorCanal.global,
+            ...ui.mensagensPorCanal.comercio,
+            ...ui.mensagensPorCanal.grupo,
+            ...ui.mensagensPorCanal.cla,
+            ...ui.sussurros.map((s) => ({
+              id: s.id,
+              canal: 'sussurro' as CanalChat,
+              sender_name: `${s.sender_nick} → ${s.receiver_nick}`,
+              mensagem: s.mensagem,
+              created_at: s.created_at,
+            })),
+          ].sort((a, b) => a.created_at.localeCompare(b.created_at))
+        : ui.canalChat === 'sussurro'
+          ? ui.sussurros.map((s) => ({
+              id: s.id,
+              canal: 'sussurro' as CanalChat,
+              sender_name: `${s.sender_nick} → ${s.receiver_nick}`,
+              mensagem: s.mensagem,
+              created_at: s.created_at,
+            }))
+          : ui.mensagensPorCanal[ui.canalChat];
+
+    const filtradas = msgs.filter(
+      (m) =>
+        !ui.ignorados.includes(
+          m.sender_name.replace('[VIP] ', '').split(' → ')[0]
+        )
+    );
+
+    if (filtradas.length === 0) {
       const p = document.createElement('div');
       p.className = 'log-line';
       p.textContent = 'Nenhuma mensagem neste canal ainda.';
       log.appendChild(p);
     } else {
-      for (const m of msgs) {
+      for (const m of filtradas) {
         const p = document.createElement('div');
         p.className = 'log-line';
         if (m.sender_name.startsWith('[VIP]')) {
           p.style.color = '#f5b942';
+        } else if (m.canal === 'sussurro') {
+          p.style.color = '#e0aaff';
         }
-        p.textContent = `[${m.sender_name}]: ${m.mensagem}`;
+        const nickLimpo = m.sender_name.replace('[VIP] ', '').split(' → ')[0];
+        const btnNick = document.createElement('button');
+        btnNick.type = 'button';
+        btnNick.style.cssText =
+          'background:none;border:none;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline';
+        btnNick.textContent = `[${m.sender_name}]`;
+        btnNick.addEventListener('click', () => {
+          ui.nickMenuAberto = ui.nickMenuAberto === nickLimpo ? null : nickLimpo;
+          aoAtualizar();
+        });
+        p.append(btnNick, document.createTextNode(`: ${m.mensagem}`));
         log.appendChild(p);
       }
     }
     panel.appendChild(log);
+
+    if (ui.nickMenuAberto) {
+      const alvo = ui.nickMenuAberto;
+      const menu = document.createElement('div');
+      menu.className = 'tooltip-box';
+      menu.style.marginBottom = '6px';
+      menu.innerHTML = `<div class="tooltip-title">Ações para ${alvo}</div>`;
+      const rowA = document.createElement('div');
+      rowA.className = 'slot-buttons';
+      const acoes: Array<{ label: string; fn: () => void }> = [
+        {
+          label: 'Sussurrar',
+          fn: () => {
+            ui.textoChat = `/w ${alvo} `;
+            ui.nickMenuAberto = null;
+            aoAtualizar();
+          },
+        },
+        {
+          label: 'Ver perfil',
+          fn: () => {
+            ui.nickMenuAberto = null;
+            callbacks?.aoVerPerfil?.(alvo);
+          },
+        },
+        {
+          label: 'Convidar',
+          fn: () => {
+            ui.nickMenuAberto = null;
+            callbacks?.aoConvidarGrupo?.(alvo);
+          },
+        },
+        {
+          label: 'Adicionar amigo',
+          fn: () => {
+            void adicionarAmigoPorNickNuvem(alvo).then((r) => {
+              ui.mensagem = r.mensagem;
+              ui.erro = !r.sucesso;
+              ui.nickMenuAberto = null;
+              aoAtualizar();
+            });
+          },
+        },
+        {
+          label: 'Ignorar',
+          fn: () => {
+            if (!ui.ignorados.includes(alvo)) ui.ignorados.push(alvo);
+            ui.mensagem = `${alvo} ignorado nesta sessão.`;
+            ui.erro = false;
+            ui.nickMenuAberto = null;
+            aoAtualizar();
+          },
+        },
+        {
+          label: 'Denunciar',
+          fn: () => {
+            void denunciarJogadorNuvem(alvo, 'Comportamento inadequado no chat').then(
+              (r) => {
+                ui.mensagem = r.mensagem;
+                ui.erro = !r.sucesso;
+                ui.nickMenuAberto = null;
+                aoAtualizar();
+              }
+            );
+          },
+        },
+      ];
+      for (const a of acoes) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn';
+        b.style.fontSize = '11px';
+        b.textContent = a.label;
+        b.addEventListener('click', a.fn);
+        rowA.appendChild(b);
+      }
+      menu.appendChild(rowA);
+      panel.appendChild(menu);
+    }
 
     const sendRow = document.createElement('div');
     sendRow.className = 'actions-row';
@@ -179,7 +348,7 @@ export function renderizarSocial(
     inp.maxLength = 200;
     inp.className = 'name-input';
     inp.style.flex = '1';
-    inp.placeholder = `Escreva em ${ui.canalChat}...`;
+    inp.placeholder = `Escreva em ${ui.canalChat} (ou /w nick, /r, /g, /p, /convidar, /ignorar)...`;
     inp.value = ui.textoChat;
     inp.addEventListener('input', () => {
       ui.textoChat = inp.value;
@@ -190,6 +359,33 @@ export function renderizarSocial(
     btnEnviar.className = 'btn btn-tab active';
     btnEnviar.textContent = 'Enviar';
     btnEnviar.addEventListener('click', async () => {
+      const cmd = parsearComandoChat(ui.textoChat);
+      if (cmd.tipo === 'ignorar') {
+        if (!ui.ignorados.includes(cmd.nick)) ui.ignorados.push(cmd.nick);
+        ui.textoChat = '';
+        ui.mensagem = `${cmd.nick} ignorado.`;
+        ui.erro = false;
+        aoAtualizar();
+        return;
+      }
+      if (cmd.tipo === 'convidar') {
+        ui.textoChat = '';
+        callbacks?.aoConvidarGrupo?.(cmd.nick);
+        return;
+      }
+
+      const canalAlvo: CanalChat =
+        cmd.tipo === 'guilda'
+          ? 'cla'
+          : cmd.tipo === 'grupo'
+            ? 'grupo'
+            : cmd.tipo === 'sussurro' || cmd.tipo === 'responder'
+              ? 'sussurro'
+              : ui.canalChat === 'tudo'
+                ? 'global'
+                : ui.canalChat;
+      const textoBase = cmd.mensagem;
+
       const lim = verificarLimiteChat(ui.timestampsEnvio, Date.now());
       if (!lim.permitido) {
         ui.mensagem = `Limite de ${LIMITE_MENSAGENS_POR_MINUTO} mensagens por minuto atingido.`;
@@ -197,12 +393,59 @@ export function renderizarSocial(
         aoAtualizar();
         return;
       }
-
-      const limpo = filtrarPalavroes(ui.textoChat.trim());
-      if (!limpo) return;
+      const val = validarMensagemChat(
+        canalAlvo,
+        textoBase,
+        ui.ultimoEnvioMs,
+        ui.ultimaMensagem,
+        Date.now()
+      );
+      if (!val.permitido) {
+        ui.mensagem = val.motivo ?? 'Mensagem bloqueada.';
+        ui.erro = true;
+        aoAtualizar();
+        return;
+      }
 
       ui.timestampsEnvio = lim.proximosTimestamps;
+      ui.ultimoEnvioMs = Date.now();
+      ui.ultimaMensagem = textoBase.trim();
       ui.textoChat = '';
+
+      if (cmd.tipo === 'sussurro' || cmd.tipo === 'responder') {
+        const dest =
+          cmd.tipo === 'sussurro' ? cmd.nick : ui.ultimoSussurroDe ?? '';
+        if (!dest) {
+          ui.mensagem = 'Ninguém para responder com /r ainda.';
+          ui.erro = true;
+          aoAtualizar();
+          return;
+        }
+        if (supabaseConfigurado()) {
+          const r = await enviarSussurroNuvem(
+            personagem.nome,
+            dest,
+            val.mensagemLimpa
+          );
+          ui.mensagem = r.mensagem;
+          ui.erro = !r.sucesso;
+          await carregarDadosSocial(ui, aoAtualizar);
+        } else {
+          ui.sussurros.push({
+            id: `local-${Date.now()}`,
+            sender_user_id: 'local',
+            sender_nick: personagem.nome,
+            receiver_user_id: 'dest',
+            receiver_nick: dest,
+            mensagem: val.mensagemLimpa,
+            created_at: new Date().toISOString(),
+          });
+          ui.mensagem = `Sussurro local para ${dest}.`;
+          ui.erro = false;
+          aoAtualizar();
+        }
+        return;
+      }
 
       const nomeRemetente = save.isVip
         ? `[VIP] ${personagem.nome}`
@@ -210,9 +453,9 @@ export function renderizarSocial(
 
       if (supabaseConfigurado()) {
         const res = await enviarMensagemChatNuvem(
-          ui.canalChat,
+          canalAlvo,
           nomeRemetente,
-          limpo
+          val.mensagemLimpa
         );
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
@@ -220,21 +463,117 @@ export function renderizarSocial(
           await carregarDadosSocial(ui, aoAtualizar);
         }
       } else {
-        ui.mensagensPorCanal[ui.canalChat].push({
+        ui.mensagensPorCanal[canalAlvo].push({
           id: `local-${Date.now()}`,
-          canal: ui.canalChat,
+          canal: canalAlvo,
           sender_name: nomeRemetente,
-          mensagem: limpo,
+          mensagem: val.mensagemLimpa,
           created_at: new Date().toISOString(),
         });
         ui.mensagem = 'Mensagem enviada (modo local).';
         ui.erro = false;
+        aoAtualizar();
       }
-      aoAtualizar();
     });
 
     sendRow.append(inp, btnEnviar);
     panel.appendChild(sendRow);
+  } else if (ui.subAba === 'amigos') {
+    const addRow = document.createElement('div');
+    addRow.className = 'actions-row';
+    const inpAm = document.createElement('input');
+    inpAm.type = 'text';
+    inpAm.className = 'name-input';
+    inpAm.placeholder = 'Nick do jogador para adicionar...';
+    inpAm.value = ui.nickAmigoInput;
+    inpAm.addEventListener('input', () => {
+      ui.nickAmigoInput = inpAm.value;
+    });
+    const btnAdd = document.createElement('button');
+    btnAdd.type = 'button';
+    btnAdd.className = 'btn btn-tab active';
+    btnAdd.textContent = 'Adicionar';
+    btnAdd.addEventListener('click', async () => {
+      const r = await adicionarAmigoPorNickNuvem(ui.nickAmigoInput);
+      ui.mensagem = r.mensagem;
+      ui.erro = !r.sucesso;
+      ui.nickAmigoInput = '';
+      await carregarDadosSocial(ui, aoAtualizar);
+    });
+    const btnBlk = document.createElement('button');
+    btnBlk.type = 'button';
+    btnBlk.className = 'btn';
+    btnBlk.textContent = 'Bloquear';
+    btnBlk.addEventListener('click', async () => {
+      const r = await bloquearNickNuvem(ui.nickAmigoInput);
+      ui.mensagem = r.mensagem;
+      ui.erro = !r.sucesso;
+      ui.nickAmigoInput = '';
+      await carregarDadosSocial(ui, aoAtualizar);
+    });
+    addRow.append(inpAm, btnAdd, btnBlk);
+    panel.appendChild(addRow);
+
+    const ordenados = [...ui.amigos].sort((a, b) => {
+      const onA = ui.presencaOnline[a.friend_user_id]?.online ? 1 : 0;
+      const onB = ui.presencaOnline[b.friend_user_id]?.online ? 1 : 0;
+      return onB - onA;
+    });
+
+    const list = document.createElement('div');
+    list.className = 'slot-list';
+    if (ordenados.length === 0) {
+      list.innerHTML = '<div class="bot-hint">Nenhum amigo ou pedido ainda.</div>';
+    } else {
+      for (const am of ordenados) {
+        const pres = ui.presencaOnline[am.friend_user_id];
+        const row = document.createElement('div');
+        row.className = 'slot-row';
+        const statusTxt =
+          am.status === 'pending'
+            ? 'Pedido pendente'
+            : am.status === 'blocked'
+              ? 'Bloqueado'
+              : pres?.online
+                ? `Online · ${pres.mapa} · Nv.${pres.nivel}`
+                : 'Offline';
+        row.innerHTML = `<div class="slot-meta"><strong>${am.friend_nick}</strong><span>${statusTxt}</span></div>`;
+        const btns = document.createElement('div');
+        btns.className = 'slot-buttons';
+        if (am.status === 'pending') {
+          const bAc = document.createElement('button');
+          bAc.type = 'button';
+          bAc.className = 'btn btn-tab active';
+          bAc.textContent = 'Aceitar';
+          bAc.addEventListener('click', async () => {
+            await responderPedidoAmigoNuvem(am.id, true);
+            await carregarDadosSocial(ui, aoAtualizar);
+          });
+          const bRec = document.createElement('button');
+          bRec.type = 'button';
+          bRec.className = 'btn';
+          bRec.textContent = 'Recusar';
+          bRec.addEventListener('click', async () => {
+            await responderPedidoAmigoNuvem(am.id, false);
+            await carregarDadosSocial(ui, aoAtualizar);
+          });
+          btns.append(bAc, bRec);
+        } else {
+          const bRem = document.createElement('button');
+          bRem.type = 'button';
+          bRem.className = 'btn';
+          bRem.textContent = 'Remover';
+          bRem.addEventListener('click', async () => {
+            await removerAmigoNuvem(am.id);
+            await carregarDadosSocial(ui, aoAtualizar);
+          });
+          btns.appendChild(bRem);
+        }
+        row.appendChild(btns);
+        list.appendChild(row);
+      }
+    }
+    panel.appendChild(list);
   } else if (ui.subAba === 'grupo') {
     const info = document.createElement('div');
     info.className = 'tooltip-box';

@@ -4,7 +4,7 @@ import { criarConfiguracaoBotPadrao } from '../bot';
 import { calcularBonusAlbum } from '../cards';
 import { criarSavePadrao } from '../save';
 import { criarPersonagem } from '../character';
-import { validarNick } from '../chatFilter';
+import { parsearComandoChat, validarMensagemChat, validarNick } from '../chatFilter';
 import {
   criarEstadoCaca,
   moverJogadorParaCelula,
@@ -293,5 +293,26 @@ describe('Regras principais de progressão, drops e sistemas', () => {
       nivelClasse: 1,
     });
     expect(cheatDrop.valido).toBe(false);
+  });
+
+  it('C5: anti-spam de chat (2s, duplicado, link fora de Comércio) e comandos', () => {
+    const agora = 10000;
+    expect(validarMensagemChat('global', 'Oi', agora - 500, 'Outro', agora).permitido).toBe(false);
+    expect(validarMensagemChat('global', 'Oi', agora - 3000, 'Oi', agora).permitido).toBe(false);
+    expect(
+      validarMensagemChat('global', 'Veja https://site.com', agora - 3000, '', agora).permitido
+    ).toBe(false);
+    expect(
+      validarMensagemChat('comercio', 'Veja https://site.com', agora - 3000, '', agora).permitido
+    ).toBe(true);
+    expect(parsearComandoChat('/w Kael oi tudo bem')).toEqual({
+      tipo: 'sussurro',
+      nick: 'Kael',
+      mensagem: 'oi tudo bem',
+    });
+    expect(parsearComandoChat('/r valeu!')).toEqual({
+      tipo: 'responder',
+      mensagem: 'valeu!',
+    });
   });
 });

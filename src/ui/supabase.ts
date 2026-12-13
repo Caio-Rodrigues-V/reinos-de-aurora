@@ -816,3 +816,209 @@ export async function consultarVipServidor(): Promise<number | null> {
   if (!data?.expires_at) return null;
   return new Date(String(data.expires_at)).getTime();
 }
+
+export interface AmigoNuvem {
+  id: string;
+  user_id: string;
+  friend_user_id: string;
+  friend_nick: string;
+  status: 'pending' | 'accepted' | 'blocked';
+  created_at: string;
+}
+
+export interface SussurroNuvem {
+  id: string;
+  sender_user_id: string;
+  sender_nick: string;
+  receiver_user_id: string;
+  receiver_nick: string;
+  mensagem: string;
+  created_at: string;
+}
+
+export interface PresencaJogadorOnline {
+  user_id: string;
+  nick: string;
+  nivel: number;
+  mapa: string;
+  online: boolean;
+  vistoEmMs: number;
+}
+
+export async function listarAmigosNuvem(): Promise<AmigoNuvem[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const { data } = await sb
+    .from('friends')
+    .select('*')
+    .order('created_at', { ascending: false });
+  return (data ?? []) as AmigoNuvem[];
+}
+
+export async function adicionarAmigoPorNickNuvem(
+  nick: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const user = await obterUsuarioAtual();
+  if (!user) return { sucesso: false, mensagem: 'Faça login primeiro.' };
+
+  const { data: target } = await sb
+    .from('characters')
+    .select('user_id, nome')
+    .ilike('nome', nick.trim())
+    .limit(1)
+    .maybeSingle();
+  if (!target) {
+    return { sucesso: false, mensagem: `Jogador "${nick}" não encontrado.` };
+  }
+  if (target.user_id === user.id) {
+    return { sucesso: false, mensagem: 'Você não pode adicionar a si mesmo.' };
+  }
+
+  const { error } = await sb.from('friends').upsert({
+    user_id: user.id,
+    friend_user_id: target.user_id,
+    friend_nick: target.nome,
+    status: 'pending',
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `Pedido enviado para ${target.nome}!` };
+}
+
+export async function responderPedidoAmigoNuvem(
+  id: string,
+  aceitar: boolean
+): Promise<boolean> {
+  const sb = obterSupabase();
+  if (!sb) return false;
+  if (!aceitar) {
+    const { error } = await sb.from('friends').delete().eq('id', id);
+    return !error;
+  }
+  const { error } = await sb
+    .from('friends')
+    .update({ status: 'accepted' })
+    .eq('id', id);
+  return !error;
+}
+
+export async function removerAmigoNuvem(id: string): Promise<boolean> {
+  const sb = obterSupabase();
+  if (!sb) return false;
+  const { error } = await sb.from('friends').delete().eq('id', id);
+  return !error;
+}
+
+export async function bloquearNickNuvem(
+  nick: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const user = await obterUsuarioAtual();
+  if (!user) return { sucesso: false, mensagem: 'Faça login primeiro.' };
+  const { data: target } = await sb
+    .from('characters')
+    .select('user_id, nome')
+    .ilike('nome', nick.trim())
+    .limit(1)
+    .maybeSingle();
+  if (!target) {
+    return { sucesso: false, mensagem: `Jogador "${nick}" não encontrado.` };
+  }
+  const { error } = await sb.from('friends').upsert({
+    user_id: user.id,
+    friend_user_id: target.user_id,
+    friend_nick: target.nome,
+    status: 'blocked',
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `${target.nome} bloqueado.` };
+}
+
+export async function listarSussurrosNuvem(): Promise<SussurroNuvem[]> {
+  const sb = obterSupabase();
+  if (!sb) return [];
+  const { data } = await sb
+    .from('whispers')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(40);
+  return ((data ?? []) as SussurroNuvem[]).reverse();
+}
+
+export async function enviarSussurroNuvem(
+  senderNick: string,
+  receiverNick: string,
+  mensagem: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const user = await obterUsuarioAtual();
+  if (!user) return { sucesso: false, mensagem: 'Faça login primeiro.' };
+
+  const { data: target } = await sb
+    .from('characters')
+    .select('user_id, nome')
+    .ilike('nome', receiverNick.trim())
+    .limit(1)
+    .maybeSingle();
+  if (!target) {
+    return { sucesso: false, mensagem: `Jogador "${receiverNick}" não encontrado.` };
+  }
+
+  const { error } = await sb.from('whispers').insert({
+    sender_user_id: user.id,
+    sender_nick: senderNick,
+    receiver_user_id: target.user_id,
+    receiver_nick: target.nome,
+    mensagem,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `Sussurro enviado para ${target.nome}.` };
+}
+
+export async function denunciarJogadorNuvem(
+  targetNick: string,
+  motivo: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const user = await obterUsuarioAtual();
+  if (!user) return { sucesso: false, mensagem: 'Faça login primeiro.' };
+  const { error } = await sb.from('reports').insert({
+    reporter_user_id: user.id,
+    target_nick: targetNick,
+    motivo,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: `Denúncia contra ${targetNick} registrada.` };
+}
+
+export function entrarPresencaOnlineNuvem(
+  info: PresencaJogadorOnline,
+  onSync: (mapa: Record<string, PresencaJogadorOnline>) => void
+): () => void {
+  const sb = obterSupabase();
+  if (!sb) return () => {};
+  const channel = sb.channel('online', {
+    config: { presence: { key: info.user_id } },
+  });
+  channel
+    .on('presence', { event: 'sync' }, () => {
+      const state = channel.presenceState<PresencaJogadorOnline>();
+      const out: Record<string, PresencaJogadorOnline> = {};
+      for (const [k, arr] of Object.entries(state)) {
+        if (arr[0]) out[k] = arr[0];
+      }
+      onSync(out);
+    })
+    .subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        await channel.track(info);
+      }
+    });
+  return () => {
+    void sb.removeChannel(channel);
+  };
+}

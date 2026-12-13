@@ -76,6 +76,62 @@ create policy "user_settings_own"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- C5: Amigos, Sussurros e Denúncias
+create table if not exists public.friends (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  friend_user_id uuid not null references auth.users(id) on delete cascade,
+  friend_nick text not null,
+  status text not null check (status in ('pending', 'accepted', 'blocked')),
+  created_at timestamptz not null default now(),
+  unique (user_id, friend_user_id)
+);
+
+alter table public.friends enable row level security;
+
+create policy "friends_own_read"
+  on public.friends for select
+  using (auth.uid() = user_id or auth.uid() = friend_user_id);
+
+create policy "friends_own_write"
+  on public.friends for all
+  using (auth.uid() = user_id or auth.uid() = friend_user_id)
+  with check (auth.uid() = user_id or auth.uid() = friend_user_id);
+
+create table if not exists public.whispers (
+  id uuid primary key default gen_random_uuid(),
+  sender_user_id uuid not null references auth.users(id) on delete cascade,
+  sender_nick text not null,
+  receiver_user_id uuid not null references auth.users(id) on delete cascade,
+  receiver_nick text not null,
+  mensagem text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.whispers enable row level security;
+
+create policy "whispers_participants"
+  on public.whispers for select
+  using (auth.uid() = sender_user_id or auth.uid() = receiver_user_id);
+
+create policy "whispers_insert_sender"
+  on public.whispers for insert
+  with check (auth.uid() = sender_user_id);
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_user_id uuid not null references auth.users(id) on delete cascade,
+  target_nick text not null,
+  motivo text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.reports enable row level security;
+
+create policy "reports_insert_own"
+  on public.reports for insert
+  with check (auth.uid() = reporter_user_id);
+
 -- Usuário só exclui os próprios personagens
 create policy "characters_delete_own"
   on public.characters
