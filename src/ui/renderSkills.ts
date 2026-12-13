@@ -4,12 +4,18 @@ import {
   CATALOGO_CLASSES,
   obterTodasHabilidadesClasse,
 } from '../game/data/classes';
-import { COR_ELEMENTO, SKILLS } from '../game/data/skills';
-import { calcularEstatisticas } from '../game/formulas';
+import {
+  CAMINHO,
+  COR_ELEMENTO,
+  SKILLS,
+  type Elemento,
+  type TipoSkill,
+} from '../game/data/skills';
 import {
   chanceRealDropJogador,
   melhoresFontesItem,
 } from '../game/drops';
+import { calcularEstatisticas } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
 import {
   bonusXpAlmasPercent,
@@ -30,15 +36,13 @@ import {
   type RascunhoHabilidades,
 } from '../game/skills';
 import type { ClasseId, Personagem } from '../game/types';
-import {
-  criarHtmlIconeSkill,
-  criarTooltipSkillHtml,
-  vincularTooltipSkill,
-} from './art/skillIcons';
+import { criarHtmlIconeSkill } from './art/skillIcons';
 
 export interface EstadoSkillsUi {
   rascunho: RascunhoHabilidades | null;
   confirmarRenascer: boolean;
+  abaClasseId?: ClasseId;
+  skillSelecionadaId?: string;
   mensagem: string;
   erro: boolean;
 }
@@ -47,9 +51,77 @@ export function criarEstadoSkillsUi(): EstadoSkillsUi {
   return {
     rascunho: null,
     confirmarRenascer: false,
-    mensagem: 'Teste alterações no modo rascunho antes de aplicar.',
+    mensagem: 'Clique em uma habilidade na árvore para ver detalhes e distribuir pontos.',
     erro: false,
   };
+}
+
+const ROTULO_TIPO: Record<TipoSkill, string> = {
+  ativa: 'Ativa',
+  area: 'Área',
+  buff: 'Buff',
+  cura: 'Cura',
+  passiva: 'Passiva',
+  invocacao: 'Invocação',
+};
+
+const ROTULO_ELEMENTO: Record<Elemento, string> = {
+  neutro: 'Neutro',
+  fogo: 'Fogo',
+  agua: 'Água',
+  terra: 'Terra',
+  vento: 'Vento',
+  sagrado: 'Sagrado',
+  sombra: 'Sombra',
+  veneno: 'Veneno',
+};
+
+function obterAbasCaminhoJogador(personagem: Personagem): Array<{
+  classeId: ClasseId;
+  desbloqueada: boolean;
+}> {
+  const atual = personagem.classe;
+  const baseApr: ClasseId = personagem.transcendido
+    ? 'aprendiz-celeste'
+    : 'aprendiz';
+
+  if (atual === 'aprendiz' || atual === 'aprendiz-celeste') {
+    return [{ classeId: atual, desbloqueada: true }];
+  }
+
+  for (const [prim, info] of Object.entries(CAMINHO)) {
+    if (atual === prim) {
+      const seg0 = info.segunda[0] as ClasseId;
+      const trans0 = info.transcendida[seg0] as ClasseId;
+      return [
+        { classeId: baseApr, desbloqueada: true },
+        { classeId: prim as ClasseId, desbloqueada: true },
+        { classeId: seg0, desbloqueada: false },
+        { classeId: trans0, desbloqueada: false },
+      ];
+    }
+    if (info.segunda.includes(atual)) {
+      const trans = info.transcendida[atual] as ClasseId;
+      return [
+        { classeId: baseApr, desbloqueada: true },
+        { classeId: prim as ClasseId, desbloqueada: true },
+        { classeId: atual, desbloqueada: true },
+        { classeId: trans, desbloqueada: false },
+      ];
+    }
+    for (const [seg, trans] of Object.entries(info.transcendida)) {
+      if (atual === trans) {
+        return [
+          { classeId: baseApr, desbloqueada: true },
+          { classeId: prim as ClasseId, desbloqueada: true },
+          { classeId: seg as ClasseId, desbloqueada: true },
+          { classeId: atual, desbloqueada: true },
+        ];
+      }
+    }
+  }
+
+  return [{ classeId: atual, desbloqueada: true }];
 }
 
 export function renderizarHabilidades(
@@ -88,141 +160,308 @@ export function renderizarHabilidades(
   }
   const rascunho = ui.rascunho;
   const classeAtual = CATALOGO_CLASSES[personagem.classe];
+  const abas = obterAbasCaminhoJogador(personagem);
 
-  const grid = document.createElement('div');
-  grid.className = 'sheet-grid';
+  if (!ui.abaClasseId || !abas.some((a) => a.classeId === ui.abaClasseId)) {
+    ui.abaClasseId = personagem.classe;
+  }
+  const abaAtualInfo =
+    abas.find((a) => a.classeId === ui.abaClasseId) ?? abas[0];
+  const abaClasseId = abaAtualInfo.classeId;
+  const abaDesbloqueada = abaAtualInfo.desbloqueada;
 
-  // Esquerda: Habilidades da classe + Modo Rascunho
-  const skillsPanel = document.createElement('section');
-  skillsPanel.className = 'panel';
-  skillsPanel.innerHTML = `
-    <div class="panel-header">
-      <h2>Habilidades — ${classeAtual.nome}</h2>
-      <span class="points-pill">Pts no rascunho: ${rascunho.pontosRestantes}</span>
+  const classeParaSkills =
+    abaClasseId === 'aprendiz-celeste' ? 'aprendiz' : abaClasseId;
+  const skillsAba = SKILLS.filter((s) => s.classe === classeParaSkills);
+  const todasHabsClasse = obterTodasHabilidadesClasse(personagem.classe);
+
+  if (
+    !ui.skillSelecionadaId ||
+    !skillsAba.some((s) => s.id === ui.skillSelecionadaId)
+  ) {
+    ui.skillSelecionadaId = skillsAba[0]?.id;
+  }
+
+  const pontosGastosAba = skillsAba.reduce(
+    (acc, s) => acc + (rascunho.niveis[s.id] ?? 0),
+    0
+  );
+
+  // Painel principal: Árvore de Habilidades
+  const treePanel = document.createElement('section');
+  treePanel.className = 'panel';
+
+  const header = document.createElement('div');
+  header.className = 'panel-header';
+  header.innerHTML = `
+    <h2>Árvore de Habilidades — ${CATALOGO_CLASSES[abaClasseId].nome}</h2>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <span class="points-pill">Livres: ${rascunho.pontosRestantes}</span>
+      <span class="points-pill">Gastos na aba: ${pontosGastosAba}</span>
     </div>
   `;
   if (aoAbrirCodice) {
     const btnCodice = document.createElement('button');
     btnCodice.type = 'button';
     btnCodice.className = 'btn';
-    btnCodice.style.marginBottom = '8px';
     btnCodice.textContent = 'Ver no Códice (C)';
     btnCodice.addEventListener('click', () => aoAbrirCodice());
-    skillsPanel.appendChild(btnCodice);
+    header.appendChild(btnCodice);
+  }
+  treePanel.appendChild(header);
+
+  // Abas por classe do caminho
+  const tabsRow = document.createElement('div');
+  tabsRow.className = 'rpg-skill-tabs';
+  for (const aba of abas) {
+    const defC = CATALOGO_CLASSES[aba.classeId];
+    const arte = obterArteClasse(
+      aba.classeId,
+      aba.classeId === 'aprendiz' || aba.classeId === 'aprendiz-celeste'
+        ? personagem.visualAprendizId
+        : undefined
+    );
+    const btnTab = document.createElement('button');
+    btnTab.type = 'button';
+    btnTab.className = `rpg-skill-tab${
+      aba.classeId === abaClasseId ? ' active' : ''
+    }${!aba.desbloqueada ? ' locked' : ''}`;
+    btnTab.innerHTML = `
+      <img src="${arte.faceset}" alt="" width="20" height="20" style="image-rendering:pixelated;border-radius:3px" />
+      <span>${defC.nome}${aba.desbloqueada ? '' : ' 🔒'}</span>
+    `;
+    btnTab.addEventListener('click', () => {
+      ui.abaClasseId = aba.classeId;
+      const proxClasse =
+        aba.classeId === 'aprendiz-celeste' ? 'aprendiz' : aba.classeId;
+      ui.skillSelecionadaId = SKILLS.find((s) => s.classe === proxClasse)?.id;
+      aoAtualizar();
+    });
+    tabsRow.appendChild(btnTab);
+  }
+  treePanel.appendChild(tabsRow);
+
+  // Layout: Grade 7x5 à esquerda + Painel de Detalhe à direita (ou embaixo no mobile)
+  const layout = document.createElement('div');
+  layout.className = 'rpg-skill-layout';
+
+  const gridWrap = document.createElement('div');
+  gridWrap.className = 'rpg-skill-grid-wrap';
+  const gridStage = document.createElement('div');
+  gridStage.className = 'rpg-skill-grid-stage';
+
+  // Linhas SVG entre skill e requisitos
+  const svgNs = 'http://www.w3.org/2000/svg';
+  const svgLines = document.createElementNS(svgNs, 'svg');
+  svgLines.setAttribute('class', 'rpg-skill-lines');
+  svgLines.setAttribute('viewBox', '0 0 700 500');
+  svgLines.setAttribute('preserveAspectRatio', 'none');
+
+  for (const sk of skillsAba) {
+    for (const req of sk.requisitos ?? []) {
+      const origem = skillsAba.find((x) => x.id === req.id);
+      if (!origem) continue;
+      const x1 = origem.pos.col * 100 + 50;
+      const y1 = origem.pos.lin * 100 + 50;
+      const x2 = sk.pos.col * 100 + 50;
+      const y2 = sk.pos.lin * 100 + 50;
+      const cumprido = (rascunho.niveis[req.id] ?? 0) >= req.nivel;
+
+      const path = document.createElementNS(svgNs, 'path');
+      const midX = (x1 + x2) / 2;
+      const d =
+        y1 === y2
+          ? `M ${x1} ${y1} L ${x2} ${y2}`
+          : `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', cumprido ? '#ffd75e' : '#556080');
+      path.setAttribute('stroke-width', cumprido ? '3' : '2');
+      svgLines.appendChild(path);
+    }
+  }
+  gridStage.appendChild(svgLines);
+
+  const gridSlots = document.createElement('div');
+  gridSlots.className = 'rpg-skill-grid';
+
+  for (const sk of skillsAba) {
+    const nivelReal = personagem.habilidadesAprendidas[sk.id] ?? 0;
+    const nivelRasc = rascunho.niveis[sk.id] ?? 0;
+    const reqCheck = abaDesbloqueada
+      ? requisitosHabilidadeAtendidos(personagem.classe, rascunho.niveis, sk.id)
+      : { atendidos: false, faltando: ['Classe ainda não alcançada'] };
+    const bloqueada = !abaDesbloqueada || (nivelRasc === 0 && !reqCheck.atendidos);
+    const selecionada = ui.skillSelecionadaId === sk.id;
+    const corEl = COR_ELEMENTO[sk.elemento];
+
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = `rpg-skill-node${selecionada ? ' selected' : ''}${
+      bloqueada ? ' locked' : ''
+    }`;
+    node.style.gridColumn = String(sk.pos.col + 1);
+    node.style.gridRow = String(sk.pos.lin + 1);
+    node.style.borderColor = selecionada ? '#ffd75e' : corEl;
+    node.title = `${sk.nome} (${nivelRasc}/${sk.nivelMax})`;
+
+    if (sk.tipo !== 'passiva' && nivelReal > 0) {
+      node.draggable = true;
+      node.addEventListener('dragstart', (ev) => {
+        ev.dataTransfer?.setData('text/plain', sk.id);
+      });
+    }
+
+    node.innerHTML = `
+      ${criarHtmlIconeSkill(sk.id, sk.tipo, sk.elemento, {
+        bloqueada,
+        tamanho: 40,
+      })}
+      <span class="rpg-skill-lvl" style="color:${
+        nivelRasc > 0 ? '#ffd75e' : '#cbd5f0'
+      }">${nivelRasc}/${sk.nivelMax}</span>
+    `;
+    node.addEventListener('click', () => {
+      ui.skillSelecionadaId = sk.id;
+      aoAtualizar();
+    });
+
+    gridSlots.appendChild(node);
   }
 
-  const skillsList = document.createElement('div');
-  skillsList.className = 'slots-list';
+  gridStage.appendChild(gridSlots);
+  gridWrap.appendChild(gridStage);
+  layout.appendChild(gridWrap);
 
-  // Agrupa em colunas/etapas da árvore (1ª classe -> 2ª classe -> Transcendida)
-  const todasSkills = obterTodasHabilidadesClasse(personagem.classe);
-  const grupos = Array.from(new Set(todasSkills.map((h) => h.classe)));
+  // Painel lateral (ou embaixo no mobile): Detalhes da Skill selecionada
+  const detailPanel = document.createElement('div');
+  detailPanel.className = 'tooltip-box';
+  detailPanel.style.marginTop = '0';
 
-  const treeColumns = document.createElement('div');
-  treeColumns.className = 'skill-tree-cols';
+  const skSel =
+    skillsAba.find((s) => s.id === ui.skillSelecionadaId) ?? skillsAba[0];
 
-  for (const grupoClasse of grupos) {
-    const col = document.createElement('div');
-    col.className = 'skill-tree-col';
-    const nomeGrupo =
-      CATALOGO_CLASSES[grupoClasse as ClasseId]?.nome ?? grupoClasse;
-    col.innerHTML = `<div class="skill-col-title">${nomeGrupo}</div>`;
+  if (skSel) {
+    const nivelReal = personagem.habilidadesAprendidas[skSel.id] ?? 0;
+    const nivelRasc = rascunho.niveis[skSel.id] ?? 0;
+    const habMeta = todasHabsClasse.find((h) => h.id === skSel.id);
+    const reqCheck = abaDesbloqueada
+      ? requisitosHabilidadeAtendidos(
+          personagem.classe,
+          rascunho.niveis,
+          skSel.id
+        )
+      : { atendidos: false, faltando: ['Classe ainda não alcançada'] };
+    const bloqueada =
+      !abaDesbloqueada || (nivelRasc === 0 && !reqCheck.atendidos);
+    const corEl = COR_ELEMENTO[skSel.elemento];
+    const custoSp =
+      skSel.sp > 0
+        ? Math.round(skSel.sp * (1 + Math.max(0, nivelRasc - 1) * 0.1))
+        : 0;
 
-    for (const hab of todasSkills.filter((h) => h.classe === grupoClasse)) {
-      const nivelReal = personagem.habilidadesAprendidas[hab.id] ?? 0;
-      const nivelRasc = rascunho.niveis[hab.id] ?? 0;
-      const req = requisitosHabilidadeAtendidos(
-        personagem.classe,
-        rascunho.niveis,
-        hab.id
-      );
+    const reqHtml =
+      skSel.requisitos && skSel.requisitos.length > 0
+        ? skSel.requisitos
+            .map((r) => {
+              const defReq = SKILLS.find((x) => x.id === r.id);
+              const nvAtualReq = rascunho.niveis[r.id] ?? 0;
+              const ok = nvAtualReq >= r.nivel;
+              return `<div style="font-size:12px;color:${
+                ok ? '#8fdc5a' : '#ff6b6b'
+              }">• ${defReq?.nome ?? r.id} ${Math.min(nvAtualReq, r.nivel)}/${
+                r.nivel
+              } ${ok ? '✓' : '✗'}</div>`;
+            })
+            .join('')
+        : '<div style="font-size:12px;color:#9aa6c8">Sem pré-requisitos</div>';
 
-      const row = document.createElement('div');
-      row.className = req.atendidos ? 'slot-row' : 'slot-row skill-locked';
-      if (!req.atendidos) {
-        row.style.opacity = '0.55';
-      }
-      if (hab.tipo !== 'passiva' && nivelReal > 0) {
-        row.draggable = true;
-        row.style.cursor = 'grab';
-        row.addEventListener('dragstart', (ev) => {
-          ev.dataTransfer?.setData('text/plain', hab.id);
-        });
-      }
-      const skillDef = SKILLS.find((x) => x.id === hab.id);
-      if (skillDef) {
-        vincularTooltipSkill(row, () =>
-          criarTooltipSkillHtml(skillDef, nivelRasc, req.faltando)
-        );
-      }
+    const proximoHtml =
+      nivelRasc < skSel.nivelMax
+        ? `<div style="margin-top:6px;font-size:12px;color:#9aa6c8">Próximo (Nv.${
+            nivelRasc + 1
+          }): ${skSel.efeito}</div>`
+        : `<div style="margin-top:6px;font-size:12px;color:#ffd75e">Nível máximo atingido!</div>`;
 
-      const recargaSeg = Math.round((hab.recargaTicks / 4) * 10) / 10;
-      const corEl = COR_ELEMENTO[hab.elemento];
-      const reqTexto =
-        hab.requisitos && hab.requisitos.length > 0
-          ? ` · Req: ${hab.requisitos
-              .map((r) => `${r.id} Nv.${r.nivel}`)
-              .join(', ')}`
-          : '';
-      const infoDetalhe = `${hab.tipo.toUpperCase()} · <span style="color:${corEl}">${
-        hab.elemento
-      }</span> · ${hab.custoSp} SP · ${recargaSeg}s${reqTexto}`;
+    detailPanel.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        ${criarHtmlIconeSkill(skSel.id, skSel.tipo, skSel.elemento, {
+          bloqueada,
+          tamanho: 44,
+        })}
+        <div>
+          <strong style="color:${corEl};font-size:14px">${skSel.nome} (${nivelRasc}/${skSel.nivelMax})</strong>
+          <div style="font-size:11px;color:#cbd5f0">
+            ${ROTULO_TIPO[skSel.tipo]} · <span style="color:${corEl}">${
+              ROTULO_ELEMENTO[skSel.elemento]
+            }</span> · ${custoSp} SP · ${
+              skSel.recargaSeg > 0 ? `recarga ${skSel.recargaSeg}s` : 'sem recarga'
+            }
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#f5f2ec;margin-bottom:4px">
+        ${nivelRasc > 0 ? `Atual (Nv.${nivelRasc}): ` : ''}${skSel.efeito}
+      </div>
+      ${proximoHtml}
+      <div style="margin-top:8px;padding-top:6px;border-top:1px solid #2b3556">
+        <div style="font-size:11px;color:#ffd75e;font-weight:bold;margin-bottom:2px">Requisitos:</div>
+        ${reqHtml}
+      </div>
+    `;
 
-      const meta = document.createElement('div');
-      meta.className = 'slot-meta';
-      meta.title = `${hab.nome}\nTipo: ${hab.tipo} | Elemento: ${hab.elemento}\nSP: ${hab.custoSp} | Recarga: ${recargaSeg}s\n${hab.descricao}${
-        req.faltando.length > 0 ? `\nFalta: ${req.faltando.join(', ')}` : ''
-      }`;
-      meta.innerHTML = `
-        <strong style="display:flex;align-items:center;gap:8px">
-          ${criarHtmlIconeSkill(hab.id, hab.tipo, hab.elemento, {
-            bloqueada: nivelRasc === 0 && !req.atendidos,
-            tamanho: 32,
-          })}
-          <span>${hab.nome} (${nivelRasc}/${hab.nivelMaximo})</span>
-        </strong>
-        <span>${infoDetalhe}</span>
-        <span>${hab.descricao}</span>
-      `;
+    if (skSel.tipo !== 'passiva' && nivelReal > 0) {
+      const hintDrag = document.createElement('div');
+      hintDrag.style.fontSize = '11px';
+      hintDrag.style.color = '#8fdc5a';
+      hintDrag.style.marginTop = '6px';
+      hintDrag.textContent =
+        'Dica: arraste o ícone da árvore para a barra de atalhos (1–9).';
+      detailPanel.appendChild(hintDrag);
+    }
 
+    if (abaDesbloqueada && habMeta) {
       const btns = document.createElement('div');
       btns.className = 'slot-buttons';
+      btns.style.marginTop = '10px';
 
       const btnMenos = document.createElement('button');
       btnMenos.type = 'button';
       btnMenos.className = 'btn';
-      btnMenos.textContent = '-';
+      btnMenos.textContent = '- Remover';
       btnMenos.disabled = nivelRasc <= nivelReal;
       btnMenos.addEventListener('click', () => {
-        decrementarRascunhoHabilidade(personagem, rascunho, hab.id);
+        decrementarRascunhoHabilidade(personagem, rascunho, skSel.id);
         aoAtualizar();
       });
 
       const btnMais = document.createElement('button');
       btnMais.type = 'button';
       btnMais.className = 'btn btn-plus';
-      btnMais.style.width = '30px';
-      btnMais.style.height = '30px';
-      btnMais.textContent = '+';
+      btnMais.textContent = '+ Upar';
       btnMais.disabled =
-        !req.atendidos ||
+        !reqCheck.atendidos ||
         rascunho.pontosRestantes <= 0 ||
-        nivelRasc >= hab.nivelMaximo;
+        nivelRasc >= skSel.nivelMax;
       btnMais.addEventListener('click', () => {
-        incrementarRascunhoHabilidade(personagem, rascunho, hab.id);
+        incrementarRascunhoHabilidade(personagem, rascunho, skSel.id);
         aoAtualizar();
       });
 
       btns.append(btnMenos, btnMais);
-      row.append(meta, btns);
-      col.appendChild(row);
+      detailPanel.appendChild(btns);
+    } else if (!abaDesbloqueada) {
+      const lockMsg = document.createElement('div');
+      lockMsg.className = 'bot-hint';
+      lockMsg.style.marginTop = '8px';
+      lockMsg.textContent =
+        'Classe ainda não alcançada. Prévia somente leitura.';
+      detailPanel.appendChild(lockMsg);
     }
-
-    treeColumns.appendChild(col);
   }
 
-  skillsList.appendChild(treeColumns);
-  skillsPanel.appendChild(skillsList);
+  layout.appendChild(detailPanel);
+  treePanel.appendChild(layout);
 
   // Prévia do rascunho nas estatísticas
   const statsAtuais = calcularEstatisticas(personagem);
@@ -234,6 +473,7 @@ export function renderizarHabilidades(
 
   const previewBox = document.createElement('div');
   previewBox.className = 'tooltip-box';
+  previewBox.style.marginTop = '10px';
   previewBox.innerHTML = `
     <div class="tooltip-title">Prévia do rascunho (antes de aplicar)</div>
     <div class="tooltip-deltas">
@@ -245,7 +485,7 @@ export function renderizarHabilidades(
       <span class="delta-chip">HP Máx: ${statsAtuais.hpMaximo} → ${statsPrev.hpMaximo}</span>
     </div>
   `;
-  skillsPanel.appendChild(previewBox);
+  treePanel.appendChild(previewBox);
 
   const rascActions = document.createElement('div');
   rascActions.className = 'actions-row';
@@ -258,18 +498,6 @@ export function renderizarHabilidades(
     ui.rascunho = criarRascunhoHabilidades(personagem);
     ui.mensagem = 'Rascunho restaurado.';
     ui.erro = false;
-    aoAtualizar();
-  });
-
-  const btnAplicar = document.createElement('button');
-  btnAplicar.type = 'button';
-  btnAplicar.className = 'btn btn-tab active';
-  btnAplicar.textContent = 'Aplicar habilidades';
-  btnAplicar.addEventListener('click', () => {
-    const res = aplicarRascunhoHabilidades(personagem, rascunho);
-    ui.rascunho = criarRascunhoHabilidades(personagem);
-    ui.mensagem = res.mensagem;
-    ui.erro = !res.sucesso;
     aoAtualizar();
   });
 
@@ -298,18 +526,32 @@ export function renderizarHabilidades(
       if (!progrediu) break;
       guard += 1;
     }
-    ui.mensagem = 'Pontos distribuídos no rascunho conforme a classe. Clique em Aplicar!';
+    ui.mensagem =
+      'Pontos distribuídos no rascunho conforme a classe. Clique em Aplicar!';
     ui.erro = false;
     aoAtualizar();
   });
 
-  rascActions.append(btnDescartar, btnSugerido, btnAplicar);
-  skillsPanel.appendChild(rascActions);
-  grid.appendChild(skillsPanel);
+  const btnAplicar = document.createElement('button');
+  btnAplicar.type = 'button';
+  btnAplicar.className = 'btn btn-tab active';
+  btnAplicar.textContent = 'Aplicar habilidades';
+  btnAplicar.addEventListener('click', () => {
+    const res = aplicarRascunhoHabilidades(personagem, rascunho);
+    ui.rascunho = criarRascunhoHabilidades(personagem);
+    ui.mensagem = res.mensagem;
+    ui.erro = !res.sucesso;
+    aoAtualizar();
+  });
 
-  // Direita: Classe atual, Armas permitidas, Perfil sugerido e Prova de 1ª Classe
+  rascActions.append(btnDescartar, btnSugerido, btnAplicar);
+  treePanel.appendChild(rascActions);
+  container.appendChild(treePanel);
+
+  // Abaixo: Classe e Evolução + Renascer
   const classPanel = document.createElement('section');
   classPanel.className = 'panel';
+  classPanel.style.marginTop = '12px';
   classPanel.innerHTML = `
     <div class="panel-header">
       <h2>Classe e Evolução</h2>
@@ -320,8 +562,9 @@ export function renderizarHabilidades(
   const infoClasse = document.createElement('div');
   infoClasse.className = 'tooltip-box';
   infoClasse.innerHTML = `
-    <div class="tooltip-title">Armas permitidas: ${classeAtual.armasPermitidas.join(', ')}</div>
+    <div class="tooltip-title">${classeAtual.nome}</div>
     <div>${classeAtual.descricao}</div>
+    <div style="margin-top:6px;color:#cbd5f0">Armas permitidas: ${classeAtual.armasPermitidas.join(', ')}</div>
   `;
   classPanel.appendChild(infoClasse);
 
@@ -340,17 +583,15 @@ export function renderizarHabilidades(
   }
 
   const opcoesEvolucao = obterOpcoesEvolucaoClasse(personagem);
-
   if (opcoesEvolucao.length > 0) {
     const checagem = podeIniciarProvaClasse(personagem);
-
     if (personagem.provaClasseAtiva) {
       const alvo = CATALOGO_CLASSES[personagem.provaClasseAtiva.classeAlvoId];
       const p = alvo.prova!;
       const qtdItens = contarItemPorId(personagem, p.itemId);
-
       const faltaProva = Math.max(0, p.quantidadeItem - qtdItens);
-      const fonteProva = faltaProva > 0 ? melhoresFontesItem(p.itemId, 1)[0] : undefined;
+      const fonteProva =
+        faltaProva > 0 ? melhoresFontesItem(p.itemId, 1)[0] : undefined;
       const faltaHtml =
         faltaProva > 0
           ? `<br/><span style="color:#ffd75e">Faltam ${faltaProva} ${p.itemNome}${
@@ -374,7 +615,6 @@ export function renderizarHabilidades(
           Entrega: ${qtdItens} / ${p.quantidadeItem} ${p.itemNome}${faltaHtml}
         </p>
       `;
-
       const btnsProva = document.createElement('div');
       btnsProva.className = 'slot-buttons';
       if (fonteProva && aoCacarAqui) {
@@ -382,12 +622,11 @@ export function renderizarHabilidades(
         btnCacarProva.type = 'button';
         btnCacarProva.className = 'btn';
         btnCacarProva.textContent = 'Caçar aqui';
-        btnCacarProva.addEventListener('click', () => {
-          aoCacarAqui(fonteProva.mapaId, fonteProva.monstroId);
-        });
+        btnCacarProva.addEventListener('click', () =>
+          aoCacarAqui(fonteProva.mapaId, fonteProva.monstroId)
+        );
         btnsProva.appendChild(btnCacarProva);
       }
-
       const btnConcluir = document.createElement('button');
       btnConcluir.type = 'button';
       btnConcluir.className = 'btn btn-tab active';
@@ -395,11 +634,11 @@ export function renderizarHabilidades(
       btnConcluir.addEventListener('click', () => {
         const res = concluirProvaClasse(personagem);
         ui.rascunho = criarRascunhoHabilidades(personagem);
+        ui.abaClasseId = personagem.classe;
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();
       });
-
       const btnCancelar = document.createElement('button');
       btnCancelar.type = 'button';
       btnCancelar.className = 'btn';
@@ -410,7 +649,6 @@ export function renderizarHabilidades(
         ui.erro = false;
         aoAtualizar();
       });
-
       btnsProva.append(btnConcluir, btnCancelar);
       provaCard.appendChild(btnsProva);
       classPanel.appendChild(provaCard);
@@ -452,7 +690,6 @@ export function renderizarHabilidades(
             }</span>
           </div>
         `;
-
         const btnIniciar = document.createElement('button');
         btnIniciar.type = 'button';
         btnIniciar.className = 'btn';
@@ -464,7 +701,6 @@ export function renderizarHabilidades(
           ui.erro = !res.sucesso;
           aoAtualizar();
         });
-
         row.appendChild(btnIniciar);
         listClasses.appendChild(row);
       }
@@ -475,7 +711,6 @@ export function renderizarHabilidades(
   // Seção Renascer (Transclasse)
   const previaRenascer = obterPreviaRenascer(personagem);
   const bonusAtualXp = bonusXpAlmasPercent(personagem.almasEstelares ?? 0);
-
   const rebirthCard = document.createElement('div');
   rebirthCard.className = 'tooltip-box';
   rebirthCard.innerHTML = `
@@ -518,7 +753,6 @@ export function renderizarHabilidades(
   } else {
     const confirmBtns = document.createElement('div');
     confirmBtns.className = 'slot-buttons';
-
     const btnConf = document.createElement('button');
     btnConf.type = 'button';
     btnConf.className = 'btn btn-tab active';
@@ -527,11 +761,11 @@ export function renderizarHabilidades(
       const res = executarRenascer(personagem);
       ui.confirmarRenascer = false;
       ui.rascunho = criarRascunhoHabilidades(personagem);
+      ui.abaClasseId = personagem.classe;
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
       aoAtualizar();
     });
-
     const btnCanc = document.createElement('button');
     btnCanc.type = 'button';
     btnCanc.className = 'btn';
@@ -540,7 +774,6 @@ export function renderizarHabilidades(
       ui.confirmarRenascer = false;
       aoAtualizar();
     });
-
     confirmBtns.append(btnConf, btnCanc);
     rebirthCard.appendChild(confirmBtns);
   }
@@ -551,6 +784,5 @@ export function renderizarHabilidades(
   feedback.textContent = ui.mensagem;
   classPanel.appendChild(feedback);
 
-  grid.appendChild(classPanel);
-  container.appendChild(grid);
+  container.appendChild(classPanel);
 }

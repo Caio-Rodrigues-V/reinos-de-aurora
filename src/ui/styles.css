@@ -1128,3 +1128,129 @@ body {
     display: none;
   }
 }
+
+.rpg-skill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.rpg-skill-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: #171c33;
+  border: 1px solid #354166;
+  border-radius: 6px;
+  color: #cbd5f0;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rpg-skill-tab.active {
+  background: #232c4f;
+  border-color: #ffd75e;
+  color: #fbf6ea;
+}
+
+.rpg-skill-tab.locked {
+  opacity: 0.7;
+}
+
+.rpg-skill-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.rpg-skill-grid-wrap {
+  position: relative;
+  background: rgba(13, 11, 18, 0.72);
+  border: 1px solid #354166;
+  border-radius: 8px;
+  padding: 8px;
+  overflow-x: auto;
+}
+
+.rpg-skill-grid-stage {
+  position: relative;
+  width: 100%;
+  min-width: 392px;
+  height: 360px;
+}
+
+.rpg-skill-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.rpg-skill-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(5, 72px);
+  width: 100%;
+  height: 100%;
+}
+
+.rpg-skill-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: rgba(20, 26, 48, 0.92);
+  border: 2px solid #354166;
+  border-radius: 6px;
+  margin: auto;
+  width: 54px;
+  height: 62px;
+  padding: 3px;
+  cursor: pointer;
+  color: #e8ecf8;
+  font-family: inherit;
+}
+
+.rpg-skill-node:hover {
+  border-color: #5fd3f5;
+}
+
+.rpg-skill-node.selected {
+  box-shadow: 0 0 0 2px #ffd75e;
+}
+
+.rpg-skill-node.locked {
+  opacity: 0.65;
+}
+
+.rpg-skill-lvl {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: bold;
+}
+
+@media (max-width: 767px) {
+  .rpg-skill-layout {
+    grid-template-columns: 1fr;
+  }
+  .rpg-skill-grid-stage {
+    min-width: 322px;
+    height: 310px;
+  }
+  .rpg-skill-grid {
+    grid-template-rows: repeat(5, 62px);
+  }
+  .rpg-skill-node {
+    width: 44px;
+    height: 56px;
+  }
+}
