@@ -2003,13 +2003,17 @@ export function montarAplicacao(
         1,
         Math.max(0, acumuladorTickMs / DURACAO_TICK_MS)
       );
-      renderizadorMapa.desenhar(
-        canvasMapa,
-        save.personagem,
-        save.estadoCaca,
-        alphaTick,
-        agoraPerfMs
-      );
+      try {
+        renderizadorMapa.desenhar(
+          canvasMapa,
+          save.personagem,
+          save.estadoCaca,
+          alphaTick,
+          agoraPerfMs
+        );
+      } catch (err) {
+        console.error('[MapRenderer]', err);
+      }
     }
     window.requestAnimationFrame(loopAnimacao);
   }

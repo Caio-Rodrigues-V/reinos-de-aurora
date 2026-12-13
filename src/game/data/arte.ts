@@ -516,10 +516,10 @@ export const ARTE_MAPAS: Record<string, ArteMapaNinja> = {
   },
   'pico-estelar': {
     tilesetChao: `${BASE_NINJA}/Backgrounds/Tilesets/TilesetFloorB.png`,
-    tileChaoX: 16,
+    tileChaoX: 112,
     tileChaoY: 16,
     tileDetalheX: 0,
-    tileDetalheY: 80,
+    tileDetalheY: 112,
     filtroEscuro: 'rgba(18, 28, 66, 0.44)',
     particulas: 'estrelas',
     props: [

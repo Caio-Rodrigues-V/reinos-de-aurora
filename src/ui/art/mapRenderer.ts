@@ -504,6 +504,7 @@ export class RenderizadorMapa60fps {
           ctx.fill();
           ctx.globalAlpha = 1;
           ctx.fillRect(sx - 2, sy - 2, 4, 4);
+          ctx.restore();
           ctx.save();
           ctx.translate(sx, sy - 6);
           ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
