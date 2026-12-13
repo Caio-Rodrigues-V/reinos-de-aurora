@@ -40,7 +40,10 @@ import {
   fraquezaElemental,
 } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
-import { buscarMascotePorMonstroId } from '../game/pets';
+import {
+  buscarMascotePorId,
+  buscarMascotePorMonstroId,
+} from '../game/pets';
 import { usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES } from '../game/missions';
 import {
@@ -880,6 +883,18 @@ export function montarAplicacao(
     sub.innerHTML = `<span>${classe.nome}</span><strong id="hud-niveis">Nv.${personagem.nivelBase} · Cl.${personagem.nivelClasse}</strong>`;
 
     charMeta.append(nameInput, sub);
+    if (personagem.mascoteAtivoId) {
+      const petInst = personagem.mascotes?.[personagem.mascoteAtivoId];
+      const petDef = buscarMascotePorId(personagem.mascoteAtivoId);
+      if (petInst && petDef) {
+        const petRow = document.createElement('div');
+        petRow.id = 'hud-pet-intimacy';
+        petRow.style.cssText =
+          'font-size:11px;color:#ff9bb3;display:flex;align-items:center;gap:4px;margin-top:2px';
+        petRow.textContent = `♥ ${petDef.nome} · Intim. ${Math.floor(petInst.intimidade)}`;
+        charMeta.appendChild(petRow);
+      }
+    }
     charRow.append(portrait, charMeta);
 
     const bars = document.createElement('div');

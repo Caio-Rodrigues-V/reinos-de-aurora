@@ -597,6 +597,9 @@ export function renderizarEnciclopedia(
             const res = alimentarMascote(p, pet.id);
             ui.mensagem = res.mensagem;
             ui.erro = !res.sucesso;
+            if (res.sucesso && typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('aurora:pet-fed'));
+            }
             aoAtualizar();
           });
           btns.append(btnAtivar, btnAlimentar);

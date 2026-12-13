@@ -45,6 +45,7 @@ interface GolpeAnimacao {
   cor: string;
   grande: boolean;
   isCrit: boolean;
+  vantagemElem?: 'fraco' | 'resiste';
 }
 
 interface MorteNinja {
@@ -95,6 +96,15 @@ export class RenderizadorMapa60fps {
   private skillId: string | null = null;
   private skillAteMs = 0;
   private levelUpAteMs = 0;
+  private petCoracaoAteMs = 0;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('aurora:pet-fed', () => {
+        this.petCoracaoAteMs = performance.now() + 2400;
+      });
+    }
+  }
 
   private jogadorAtaqueAteMs = 0;
   private readonly monstroAtaqueAteMs = new Map<number, number>();
@@ -205,6 +215,33 @@ export class RenderizadorMapa60fps {
       return;
     }
 
+    if (ev.tipo === 'chefe_spawn') {
+      if (!reduzido) {
+        this.tremorAteMs = agoraMs + 420;
+      }
+      this.poolDano.spawn(
+        ev.x,
+        ev.y - 24,
+        `CHEFE: ${ev.texto}`,
+        '#ff5e6c',
+        agoraMs,
+        true
+      );
+      return;
+    }
+
+    if (ev.tipo === 'evento_inicio') {
+      this.poolDano.spawn(
+        ev.x,
+        ev.y - 24,
+        ev.texto,
+        '#ffd75e',
+        agoraMs,
+        true
+      );
+      return;
+    }
+
     if (ev.tipo === 'nivel') {
       this.levelUpAteMs = agoraMs + 1400;
       this.poolDano.spawn(ev.x, ev.y - 16, ev.texto, '#ffd75e', agoraMs, true);
@@ -288,8 +325,9 @@ export class RenderizadorMapa60fps {
         danoAplicado: false,
         texto: ev.texto,
         cor,
-        grande: ev.tipo === 'critico',
+        grande: ev.tipo === 'critico' || ev.vantagemElem === 'fraco',
         isCrit: ev.tipo === 'critico' && !reduzido,
+        vantagemElem: ev.vantagemElem,
       });
       return;
     }
@@ -429,13 +467,20 @@ export class RenderizadorMapa60fps {
 
       if (!g.danoAplicado && dec >= g.atrasoMs) {
         g.danoAplicado = true;
+        const txtDano =
+          g.vantagemElem === 'fraco'
+            ? `${g.texto} FRACO!`
+            : g.vantagemElem === 'resiste'
+              ? `${g.texto} RESISTE`
+              : g.texto;
+        const corDano = g.vantagemElem === 'resiste' ? '#9ca3b8' : g.cor;
         this.poolDano.spawn(
           g.alvoX,
           g.alvoY - 12,
-          g.texto,
-          g.cor,
+          txtDano,
+          corDano,
           agoraMs,
-          g.grande
+          g.grande || g.vantagemElem === 'fraco'
         );
         if (g.ehJogador && !g.isSkill) {
           this.efeitos.push({
@@ -722,6 +767,30 @@ export class RenderizadorMapa60fps {
             ctx.stroke();
           }
 
+          if (m.isChefe) {
+            const p = 0.35 + 0.15 * Math.sin(agoraMs / 180);
+            ctx.save();
+            const gChefe = ctx.createRadialGradient(sx, sy, 2, sx, sy, 18);
+            gChefe.addColorStop(0, `rgba(142, 27, 42, ${p})`);
+            gChefe.addColorStop(1, 'rgba(13, 11, 18, 0)');
+            ctx.fillStyle = gChefe;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else if (m.isDourado) {
+            const p = 0.4 + 0.2 * Math.sin(agoraMs / 150);
+            ctx.save();
+            const gGold = ctx.createRadialGradient(sx, sy, 2, sx, sy, 14);
+            gGold.addColorStop(0, `rgba(255, 215, 94, ${p})`);
+            gGold.addColorStop(1, 'rgba(255, 215, 94, 0)');
+            ctx.fillStyle = gGold;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
           const ok = desenharAtorNinja(ctx, {
             tipo: 'monstro',
             id: m.definicao.id,
@@ -743,12 +812,71 @@ export class RenderizadorMapa60fps {
             ctx.fill();
           }
 
+          const statuses = m.statusAtivos ?? [];
+          if (statuses.some((s) => s.tipo === 'veneno')) {
+            const pv = 0.22 + 0.14 * Math.sin(agoraMs / 140);
+            ctx.save();
+            ctx.fillStyle = `rgba(95, 174, 79, ${pv.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy - 2, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          if (statuses.some((s) => s.tipo === 'congelar')) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(95, 211, 245, 0.35)';
+            ctx.fillRect(sx - 6, sy - 9, 12, 14);
+            ctx.restore();
+          }
+          if (statuses.some((s) => s.tipo === 'atordoar')) {
+            ctx.save();
+            ctx.fillStyle = '#ffd75e';
+            for (let sIdx = 0; sIdx < 3; sIdx += 1) {
+              const ang = agoraMs / 170 + (sIdx * Math.PI * 2) / 3;
+              const starX = sx + Math.cos(ang) * 6;
+              const starY = sy - 11 + Math.sin(ang) * 2;
+              ctx.fillRect(Math.round(starX) - 1, Math.round(starY) - 1, 2, 2);
+            }
+            ctx.restore();
+          }
+
           const w = 18;
           const pct = Math.max(0, m.hpAtual / m.hpMaximo);
           ctx.fillStyle = '#0d0b12';
           ctx.fillRect(sx - w / 2 - 1, sy - 13, w + 2, 3);
-          ctx.fillStyle = m.isElite ? '#ffd75e' : '#e8505b';
+          ctx.fillStyle = m.isDourado
+            ? '#ffd75e'
+            : m.isElite
+              ? '#ffd75e'
+              : '#e8505b';
           ctx.fillRect(sx - w / 2, sy - 12.5, w * pct, 2);
+
+          if (statuses.length > 0) {
+            this.desenharBadgesStatus(
+              ctx,
+              sx,
+              sy - 17,
+              statuses.map((s) => ({
+                simbolo:
+                  s.tipo === 'veneno'
+                    ? '☠'
+                    : s.tipo === 'atordoar'
+                      ? '⚡'
+                      : s.tipo === 'congelar'
+                        ? '❄'
+                        : '🩸',
+                cor:
+                  s.tipo === 'veneno'
+                    ? '#5fae4f'
+                    : s.tipo === 'atordoar'
+                      ? '#ffd75e'
+                      : s.tipo === 'congelar'
+                        ? '#5fd3f5'
+                        : '#e8505b',
+                seg: Math.max(1, Math.ceil(s.ticksRestantes / 20)),
+              }))
+            );
+          }
 
           ctx.save();
           ctx.translate(sx, sy + 11);
@@ -803,6 +931,35 @@ export class RenderizadorMapa60fps {
               tempoSeg: agoraMs / 1000 + 0.5,
               escala: 0.65,
             });
+            if (agoraMs < this.petCoracaoAteMs) {
+              ctx.save();
+              ctx.translate(petX, petY - 12 - ((this.petCoracaoAteMs - agoraMs) < 1200 ? 0 : 1));
+              ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+              ctx.font = '700 13px "Nunito", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#ff6b8b';
+              ctx.fillText('♥', 0, 0);
+              ctx.restore();
+            } else {
+              const ciclo = agoraMs % 9500;
+              if (ciclo < 1700) {
+                const emotes = ['♪', '♥', '!'];
+                const emote = emotes[Math.floor(agoraMs / 9500) % emotes.length];
+                ctx.save();
+                ctx.translate(petX, petY - 11);
+                ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+                ctx.fillStyle = 'rgba(20, 17, 30, 0.88)';
+                ctx.strokeStyle = '#ffd75e';
+                ctx.lineWidth = 1.5;
+                ctx.fillRect(-9, -12, 18, 13);
+                ctx.strokeRect(-9, -12, 18, 13);
+                ctx.font = '700 10px "Nunito", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fbf6ea';
+                ctx.fillText(emote, 0, -2);
+                ctx.restore();
+              }
+            }
           }
         }
         if (agoraMs < this.levelUpAteMs) {
@@ -860,6 +1017,27 @@ export class RenderizadorMapa60fps {
         ctx.fillStyle = '#fbf6ea';
         ctx.fillText(nomeExibido, 0, 0);
         ctx.restore();
+
+        const badgesJog: { simbolo: string; cor: string; seg: number }[] = [];
+        const xpAte = personagem.buffsTemporarios?.xpAteMs ?? 0;
+        if (xpAte > agoraMs) {
+          badgesJog.push({
+            simbolo: '✦',
+            cor: '#ffd75e',
+            seg: Math.max(1, Math.ceil((xpAte - agoraMs) / 1000)),
+          });
+        }
+        const cartaAte = personagem.buffsTemporarios?.cartaAteMs ?? 0;
+        if (cartaAte > agoraMs) {
+          badgesJog.push({
+            simbolo: '★',
+            cor: '#5fd3f5',
+            seg: Math.max(1, Math.ceil((cartaAte - agoraMs) / 1000)),
+          });
+        }
+        if (badgesJog.length > 0) {
+          this.desenharBadgesStatus(ctx, jx, jy - 18, badgesJog);
+        }
 
         if (agoraMs < this.skillAteMs && this.skillTexto) {
           const rest = (this.skillAteMs - agoraMs) / 800;
@@ -938,6 +1116,94 @@ export class RenderizadorMapa60fps {
     }
 
     this.poolDano.atualizarEDesenhar(ctx, camRenderX, camRenderY, agoraMs);
+
+    // Visuais de eventos de mapa (Horda, Hora Dourada, Seta Monstro Dourado)
+    if (estado.eventoMapa?.tipo === 'horda' && !estado.emCidade) {
+      ctx.save();
+      const vig = ctx.createRadialGradient(
+        viewMundoW / 2,
+        viewMundoH / 2,
+        viewMundoH * 0.28,
+        viewMundoW / 2,
+        viewMundoH / 2,
+        viewMundoW * 0.65
+      );
+      vig.addColorStop(0, 'rgba(170, 20, 30, 0)');
+      vig.addColorStop(1, 'rgba(170, 20, 30, 0.34)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, viewMundoW, viewMundoH);
+      ctx.restore();
+    } else if (
+      estado.eventoMapa?.tipo === 'hora_dourada' &&
+      !estado.emCidade &&
+      !this.prefereMovimentoReduzido()
+    ) {
+      ctx.save();
+      const t = agoraMs / 1000;
+      for (let i = 0; i < 18; i += 1) {
+        const px = ((i * 67 + Math.floor(t * 14)) % viewMundoW);
+        const py = viewMundoH - ((i * 43 + Math.floor(t * 18)) % viewMundoH);
+        const alpha = 0.4 + 0.35 * Math.sin(t * 3 + i);
+        ctx.fillStyle = `rgba(255, 215, 94, ${alpha.toFixed(2)})`;
+        ctx.fillRect(px, py, 2, 2);
+      }
+      ctx.restore();
+    }
+
+    const dourado = estado.monstrosNoMapa.find((m) => m.vivo && m.isDourado);
+    if (dourado && !estado.emCidade) {
+      const dx = dourado.x - camRenderX;
+      const dy = dourado.y - camRenderY;
+      if (dx < 8 || dx > viewMundoW - 8 || dy < 8 || dy > viewMundoH - 8) {
+        const cx = viewMundoW / 2;
+        const cy = viewMundoH / 2;
+        const ang = Math.atan2(dy - cy, dx - cx);
+        const edgeX = Math.max(12, Math.min(viewMundoW - 12, dx));
+        const edgeY = Math.max(12, Math.min(viewMundoH - 12, dy));
+        ctx.save();
+        ctx.translate(edgeX, edgeY);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#ffd75e';
+        ctx.strokeStyle = '#0d0b12';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(5, 0);
+        ctx.lineTo(-4, -3.5);
+        ctx.lineTo(-4, 3.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private desenharBadgesStatus(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    badges: { simbolo: string; cor: string; seg: number }[]
+  ): void {
+    const gap = 22;
+    const totalW = badges.length * gap;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+    ctx.font = '700 9px "Nunito", sans-serif';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < badges.length; i += 1) {
+      const b = badges[i];
+      const bx = -totalW / 2 + gap / 2 + i * gap;
+      ctx.fillStyle = 'rgba(13, 11, 18, 0.86)';
+      ctx.fillRect(bx - 10, -9, 20, 11);
+      ctx.strokeStyle = b.cor;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - 10, -9, 20, 11);
+      ctx.fillStyle = b.cor;
+      ctx.fillText(`${b.simbolo}${b.seg}`, bx, 0);
+    }
     ctx.restore();
   }
 }

@@ -134,12 +134,15 @@ export interface EventoVisualCombate {
     | 'nivel'
     | 'loot'
     | 'carta'
+    | 'chefe_spawn'
+    | 'evento_inicio'
     | 'morte_monstro'
     | 'coleta';
   x: number;
   y: number;
   texto: string;
   cor?: string;
+  vantagemElem?: 'fraco' | 'resiste';
   habilidadeNome?: string;
   skillId?: string;
   fxTipo?: TipoFxNinja;
@@ -895,12 +898,15 @@ export function usarHabilidadeAtalho(
   estado.ultimoAlvoY = alvo.y;
 
   const fxTipo = escolherFxSkill(defHab);
+  const vantagemElem =
+    multElem >= 1.25 ? 'fraco' : multElem <= 0.75 ? 'resiste' : undefined;
   emitirEventoVisual(estado, {
     tipo: 'skill',
     x: alvo.x,
     y: alvo.y - 18,
     texto: `${danoSkill}`,
     cor: COR_ELEMENTO[defHab.elemento],
+    vantagemElem,
     habilidadeNome: `${defHab.nome}!`,
     skillId: habId,
     fxTipo,
@@ -1290,6 +1296,12 @@ function atualizarEventoMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
     estado,
     `[EVENTO] ${estado.eventoMapa.nome}: ${estado.eventoMapa.descricao}`
   );
+  emitirEventoVisual(estado, {
+    tipo: 'evento_inicio',
+    x: estado.jogadorX,
+    y: estado.jogadorY,
+    texto: `${estado.eventoMapa.nome}: ${estado.eventoMapa.descricao}`,
+  });
 }
 
 function finalizarMorteMonstro(
@@ -1402,6 +1414,12 @@ function finalizarMorteMonstro(
       });
       estado.avisoChefe = `O chefe ${mapa.chefe.nome} apareceu!`;
       registrarLog(estado, `[CHEFE] ${estado.avisoChefe}`);
+      emitirEventoVisual(estado, {
+        tipo: 'chefe_spawn',
+        x: posChefe.x,
+        y: posChefe.y,
+        texto: mapa.chefe.nome,
+      });
     }
   }
 
@@ -1915,12 +1933,19 @@ export function processarTickCombate(
           }
 
           const fxTipo = escolherFxSkill(defHab);
+          const vantagemElem =
+            multElem >= 1.25
+              ? 'fraco'
+              : multElem <= 0.75
+                ? 'resiste'
+                : undefined;
           emitirEventoVisual(estado, {
             tipo: 'skill',
             x: alvo.x,
             y: alvo.y - 18,
             texto: `${danoSkill}`,
             cor: COR_ELEMENTO[defHab.elemento],
+            vantagemElem,
             habilidadeNome: `${defHab.nome}!`,
             skillId: habId,
             fxTipo,
@@ -2023,11 +2048,18 @@ export function processarTickCombate(
     estado.ultimoAlvoX = alvo.x;
     estado.ultimoAlvoY = alvo.y;
 
+    const vantagemElem =
+      multElemBasico >= 1.25
+        ? 'fraco'
+        : multElemBasico <= 0.75
+          ? 'resiste'
+          : undefined;
     emitirEventoVisual(estado, {
       tipo: isCrit ? 'critico' : 'dano',
       x: alvo.x,
       y: alvo.y - 18,
       texto: isCrit ? `${danoFinal}!` : `${danoFinal}`,
+      vantagemElem,
       atacanteX: estado.jogadorX,
       atacanteY: estado.jogadorY,
       alvoX: alvo.x,

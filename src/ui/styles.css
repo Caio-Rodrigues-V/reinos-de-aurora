@@ -1007,6 +1007,17 @@ body {
   flex: 1;
 }
 
+@keyframes hudBannerPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 .hud-alert-banner {
   position: absolute;
   top: 12px;
@@ -1015,6 +1026,7 @@ body {
   z-index: 35;
   padding: 8px 12px;
   max-width: min(480px, calc(100vw - 24px));
+  animation: hudBannerPop 0.22s ease-out;
 }
 
 @media (max-width: 768px) {
