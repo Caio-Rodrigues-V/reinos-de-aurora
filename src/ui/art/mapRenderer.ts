@@ -356,10 +356,20 @@ export class RenderizadorMapa60fps {
     personagem: Personagem,
     estado: EstadoCaca,
     alphaTick: number,
-    agoraMs: number
+    agoraMs: number,
+    opcoes?: {
+      qualidade?: 'alta' | 'baixa';
+      mostrarNomes?: boolean;
+      mostrarHp?: boolean;
+      mostrarDano?: boolean;
+    }
   ): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    const qualidadeBaixa = opcoes?.qualidade === 'baixa';
+    const mostrarNomes = opcoes?.mostrarNomes !== false;
+    const mostrarHp = opcoes?.mostrarHp !== false;
+    const mostrarDano = opcoes?.mostrarDano !== false;
 
     this.consumirEventos(estado, agoraMs);
 
@@ -442,7 +452,7 @@ export class RenderizadorMapa60fps {
     }
 
     const particulaTipo = ARTE_MAPAS[mapaAtual.id]?.particulas;
-    if (particulaTipo) {
+    if (particulaTipo && !qualidadeBaixa) {
       ctx.save();
       const t = agoraMs / 1000;
       for (let i = 0; i < 18; i += 1) {
@@ -851,16 +861,18 @@ export class RenderizadorMapa60fps {
             ctx.restore();
           }
 
-          const w = 18;
-          const pct = Math.max(0, m.hpAtual / m.hpMaximo);
-          ctx.fillStyle = '#0d0b12';
-          ctx.fillRect(sx - w / 2 - 1, sy - 13, w + 2, 3);
-          ctx.fillStyle = m.isDourado
-            ? '#ffd75e'
-            : m.isElite
+          if (mostrarHp) {
+            const w = 18;
+            const pct = Math.max(0, m.hpAtual / m.hpMaximo);
+            ctx.fillStyle = '#0d0b12';
+            ctx.fillRect(sx - w / 2 - 1, sy - 13, w + 2, 3);
+            ctx.fillStyle = m.isDourado
               ? '#ffd75e'
-              : '#e8505b';
-          ctx.fillRect(sx - w / 2, sy - 12.5, w * pct, 2);
+              : m.isElite
+                ? '#ffd75e'
+                : '#e8505b';
+            ctx.fillRect(sx - w / 2, sy - 12.5, w * pct, 2);
+          }
 
           if (statuses.length > 0) {
             this.desenharBadgesStatus(
@@ -889,18 +901,20 @@ export class RenderizadorMapa60fps {
             );
           }
 
-          ctx.save();
-          ctx.translate(sx, sy + 11);
-          ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
-          ctx.font = '700 11px "Nunito", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.lineJoin = 'round';
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#000000';
-          ctx.strokeText(m.definicao.nome, 0, 0);
-          ctx.fillStyle = '#e8ecf8';
-          ctx.fillText(m.definicao.nome, 0, 0);
-          ctx.restore();
+          if (mostrarNomes) {
+            ctx.save();
+            ctx.translate(sx, sy + 11);
+            ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+            ctx.font = '700 11px "Nunito", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#000000';
+            ctx.strokeText(m.definicao.nome, 0, 0);
+            ctx.fillStyle = '#e8ecf8';
+            ctx.fillText(m.definicao.nome, 0, 0);
+            ctx.restore();
+          }
         },
       });
     }
@@ -1130,7 +1144,9 @@ export class RenderizadorMapa60fps {
       );
     }
 
-    this.poolDano.atualizarEDesenhar(ctx, camRenderX, camRenderY, agoraMs);
+    if (mostrarDano) {
+      this.poolDano.atualizarEDesenhar(ctx, camRenderX, camRenderY, agoraMs);
+    }
 
     // Visuais de eventos de mapa (Horda, Hora Dourada, Seta Monstro Dourado)
     if (estado.eventoMapa?.tipo === 'horda' && !estado.emCidade) {

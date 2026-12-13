@@ -201,6 +201,62 @@ export async function sairDaConta(): Promise<void> {
   await sb.auth.signOut();
 }
 
+export async function carregarConfiguracoesNuvem(): Promise<Record<string, unknown> | null> {
+  const sb = obterSupabase();
+  if (!sb) return null;
+  const user = await obterUsuarioAtual();
+  if (!user) return null;
+  const { data, error } = await sb
+    .from('user_settings')
+    .select('data')
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return (data.data as Record<string, unknown>) ?? null;
+}
+
+export async function salvarConfiguracoesNuvem(
+  cfg: Record<string, unknown>
+): Promise<boolean> {
+  const sb = obterSupabase();
+  if (!sb) return false;
+  const user = await obterUsuarioAtual();
+  if (!user) return false;
+  const { error } = await sb.from('user_settings').upsert({
+    user_id: user.id,
+    data: cfg,
+    updated_at: new Date().toISOString(),
+  });
+  return !error;
+}
+
+export async function alterarSenhaNuvem(
+  novaSenha: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const { error } = await sb.auth.updateUser({ password: novaSenha });
+  if (error) return { sucesso: false, mensagem: error.message };
+  return { sucesso: true, mensagem: 'Senha atualizada com sucesso.' };
+}
+
+export async function excluirContaEDadosNuvem(): Promise<{
+  sucesso: boolean;
+  mensagem: string;
+}> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const user = await obterUsuarioAtual();
+  if (!user) return { sucesso: false, mensagem: 'Você não está logado.' };
+  await sb.from('characters').delete().eq('user_id', user.id);
+  await sb.from('user_settings').delete().eq('user_id', user.id);
+  await sb.auth.signOut();
+  return {
+    sucesso: true,
+    mensagem: 'Personagens, configurações e sessão removidos.',
+  };
+}
+
 export async function verificarNickDisponivelNuvem(
   nome: string
 ): Promise<boolean | null> {

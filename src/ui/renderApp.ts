@@ -135,6 +135,14 @@ import {
   type EstadoMercadoRankingUi,
 } from './renderMarketRanking';
 import {
+  carregarConfiguracoesLocais,
+  type ConfiguracoesJogador,
+} from '../game/settings';
+import {
+  criarEstadoConfigUi,
+  renderizarConfiguracoes,
+} from './renderSettings';
+import {
   criarEstadoSkillsUi,
   renderizarHabilidades,
   type EstadoSkillsUi,
@@ -190,6 +198,7 @@ type JanelaAtiva =
   | 'mapas'
   | 'mercado'
   | 'social'
+  | 'configuracoes'
   | 'mais';
 
 type SubAbaMais =
@@ -211,6 +220,7 @@ const TITULOS_JANELAS: Record<JanelaAtiva, string> = {
   mapas: 'Mapas de Caça',
   mercado: 'Mercado & Ranking',
   social: 'Grupo, Clã & Chat',
+  configuracoes: 'Configurações',
   mais: 'Mais Opções',
 };
 
@@ -243,6 +253,23 @@ export function montarAplicacao(
   let npcPendenteCidade: NpcCidade | null = null;
   let menuMobileAberto = false;
   let subAbaMais: SubAbaMais = 'analise';
+  let configJogador: ConfiguracoesJogador = carregarConfiguracoesLocais();
+  const estadoConfigUi = criarEstadoConfigUi();
+  let ultimoFrameDesenhoMs = 0;
+
+  function aplicarPreferencias(): void {
+    const g = configJogador.audio.geral / 100;
+    definirVolumeMusica((configJogador.audio.musica / 100) * g);
+    definirVolumeEfeitos((configJogador.audio.efeitos / 100) * g);
+    document.documentElement.style.fontSize = `${configJogador.interface.tamanhoTexto}px`;
+  }
+  aplicarPreferencias();
+
+  document.addEventListener('visibilitychange', () => {
+    if (configJogador.audio.mudoSemFoco) {
+      definirMudo(document.hidden);
+    }
+  });
   let janelaPos: { x: number; y: number } | null = null;
   let telaInicial: 'titulo' | 'selecao' | 'criacao' | null = existeSaveLocal()
     ? 'titulo'
@@ -497,6 +524,18 @@ export function montarAplicacao(
     ) {
       return;
     }
+    if (estadoConfigUi.capturandoAtalho) {
+      ev.preventDefault();
+      const k = ev.key.toLowerCase();
+      if (k !== 'escape') {
+        configJogador.controles[estadoConfigUi.capturandoAtalho] = k;
+        estadoConfigUi.mensagem = `Atalho atualizado para "${k.toUpperCase()}".`;
+        estadoConfigUi.erro = false;
+      }
+      estadoConfigUi.capturandoAtalho = null;
+      render();
+      return;
+    }
     if (ev.key === 'Escape') {
       if (mostrarModalLoginDiario) {
         mostrarModalLoginDiario = false;
@@ -510,32 +549,41 @@ export function montarAplicacao(
         render();
         return;
       }
+      if (telaInicial === null) {
+        alternarJanela('configuracoes');
+        return;
+      }
     }
     const tecla = ev.key.toLowerCase();
-    if (tecla === 'i') {
+    const ctrl = configJogador.controles;
+    if (tecla === ctrl.mochila) {
       alternarJanela('mochila');
       return;
     }
-    if (tecla === 'k') {
+    if (tecla === ctrl.habilidades) {
       alternarJanela('habilidades');
       return;
     }
-    if (tecla === 'p') {
+    if (tecla === ctrl.ficha) {
       alternarJanela('ficha');
       return;
     }
-    if (tecla === 'm') {
+    if (tecla === ctrl.mapas) {
       alternarJanela('mapas');
       return;
     }
-    if (tecla === 'b') {
+    if (tecla === ctrl.bot) {
       alternarJanela('bot');
       return;
     }
-    if (tecla === 'c') {
+    if (tecla === ctrl.codice) {
       estadoCodiceUi.compararIds = null;
       estadoCodiceUi.classeSelecionadaId = save.personagem.classe;
       alternarJanela('codice');
+      return;
+    }
+    if (tecla === ctrl.amigos) {
+      alternarJanela('social');
       return;
     }
     const num = Number(ev.key);
@@ -719,6 +767,24 @@ export function montarAplicacao(
       );
     } else if (janelaAtiva === 'social') {
       renderizarSocial(body, save, estadoSocialUi, render);
+    } else if (janelaAtiva === 'configuracoes') {
+      renderizarConfiguracoes(
+        body,
+        configJogador,
+        estadoConfigUi,
+        estadoNuvemUi,
+        () => {
+          aplicarPreferencias();
+          render();
+        },
+        () => {
+          apagarSaveLocal();
+          save = criarSavePadrao();
+          janelaAtiva = null;
+          telaInicial = 'criacao';
+          render();
+        }
+      );
     } else if (janelaAtiva === 'mais') {
       const subTabs = document.createElement('div');
       subTabs.className = 'slot-buttons';
@@ -997,7 +1063,17 @@ export function montarAplicacao(
       definirMudo(!estaMudo());
       render();
     });
-    trRow.append(coroasSpan, btnSom);
+    const btnConfig = document.createElement('button');
+    btnConfig.id = 'btn-hud-config';
+    btnConfig.type = 'button';
+    btnConfig.className = 'btn';
+    btnConfig.style.padding = '3px 7px';
+    btnConfig.style.fontSize = '0.8rem';
+    btnConfig.title = 'Configurações (Esc)';
+    btnConfig.textContent = '⚙';
+    btnConfig.addEventListener('click', () => alternarJanela('configuracoes'));
+
+    trRow.append(coroasSpan, btnSom, btnConfig);
 
     const minimap = document.createElement('canvas');
     minimap.id = 'hud-minimap';
@@ -2462,16 +2538,26 @@ export function montarAplicacao(
         1,
         Math.max(0, acumuladorTickMs / DURACAO_TICK_MS)
       );
-      try {
-        renderizadorMapa.desenhar(
-          canvasMapa,
-          save.personagem,
-          save.estadoCaca,
-          alphaTick,
-          agoraPerfMs
-        );
-      } catch (err) {
-        console.error('[MapRenderer]', err);
+      const minDelta = configJogador.graficos.fpsLimite === 30 ? 32 : 0;
+      if (agoraPerfMs - ultimoFrameDesenhoMs >= minDelta) {
+        ultimoFrameDesenhoMs = agoraPerfMs;
+        try {
+          renderizadorMapa.desenhar(
+            canvasMapa,
+            save.personagem,
+            save.estadoCaca,
+            alphaTick,
+            agoraPerfMs,
+            {
+              qualidade: configJogador.graficos.qualidade,
+              mostrarNomes: configJogador.graficos.mostrarNomes,
+              mostrarHp: configJogador.graficos.mostrarHp,
+              mostrarDano: configJogador.graficos.mostrarDano,
+            }
+          );
+        } catch (err) {
+          console.error('[MapRenderer]', err);
+        }
       }
     }
     window.requestAnimationFrame(loopAnimacao);
