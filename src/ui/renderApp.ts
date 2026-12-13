@@ -1,6 +1,5 @@
 import type { AcaoJogo } from '../game/actions';
 import { filtrarPalavroes } from '../game/chatFilter';
-import { ganharXpBase, ganharXpClasse } from '../game/character';
 import {
   DURACAO_TICK_MS,
   MAPA_ALTURA,
@@ -30,11 +29,11 @@ import {
   PONTOS_INICIAIS_ATRIBUTO,
 } from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
-import { MAPAS, buscarMapaPorId } from '../game/data/maps';
+import { MAPAS } from '../game/data/maps';
 import { iconeSkill } from '../game/data/skillIcones';
 import { SKILLS } from '../game/data/skills';
 import { calcularEstatisticas } from '../game/formulas';
-import { adicionarItemMochila, usarConsumivel } from '../game/inventory';
+import { usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES } from '../game/missions';
 import {
   criarSavePadrao,
@@ -198,14 +197,7 @@ export function montarAplicacao(
     save,
     agoraBootMs
   );
-  let resumoFora: {
-    minutos: number;
-    xpBase: number;
-    xpClasse: number;
-    niveisBase: number;
-    coroas: number;
-    itens: string[];
-  } | null = null;
+  let minutosForaSemDormir: number | null = null;
 
   if (
     !resumoDormir &&
@@ -213,36 +205,7 @@ export function montarAplicacao(
     save.salvoEmMs > 0 &&
     agoraBootMs - save.salvoEmMs >= 5 * 60 * 1000
   ) {
-    const limiteMin = save.isVip ? 480 : 240;
-    const minutos = Math.min(
-      limiteMin,
-      Math.floor((agoraBootMs - save.salvoEmMs) / 60000)
-    );
-    const mapaOff = buscarMapaPorId(save.estadoCaca.mapaAtualId);
-    const monRef = mapaOff.monstros[0];
-    const abatesEst = Math.max(1, Math.floor(minutos * 8 * 0.7));
-    const xpBase = abatesEst * monRef.xpBase;
-    const xpClasse = abatesEst * monRef.xpClasse;
-    const coroas = abatesEst * monRef.coroas;
-    const niveisBase = ganharXpBase(save.personagem, xpBase);
-    ganharXpClasse(save.personagem, xpClasse);
-    save.personagem.coroas += coroas;
-    const itensGanhos: string[] = [];
-    for (const d of monRef.tabelaDrops.slice(0, 2)) {
-      const qtd = Math.max(1, Math.floor((abatesEst * d.chancePercent) / 300));
-      if (adicionarItemMochila(save.personagem, d.itemId, qtd).sucesso) {
-        itensGanhos.push(`${qtd}x ${d.nome}`);
-      }
-    }
-    resumoFora = {
-      minutos,
-      xpBase,
-      xpClasse,
-      niveisBase,
-      coroas,
-      itens: itensGanhos,
-    };
-    salvarJogoLocal(save);
+    minutosForaSemDormir = Math.floor((agoraBootMs - save.salvoEmMs) / 60000);
   }
   if (resumoDormir) {
     salvarJogoLocal(save);
@@ -1133,10 +1096,27 @@ export function montarAplicacao(
       });
     }
 
-    // Tutorial guiado de 6 passos
+    // Ordem estrita: criação -> escolha da trilha -> tutorial (nunca 2 modais juntos)
     avancarTutorialSeNecessario();
-    if (
+    if (telaInicial === null && save.trilhaMissao === null) {
+      const modal = document.createElement('section');
+      modal.className = 'game-window';
+      modal.style.maxWidth = '420px';
+      modal.style.top = '140px';
+      modal.innerHTML = `
+        <div class="game-window-header"><strong>Como você quer jogar sua jornada?</strong></div>
+        <div class="game-window-body">
+          <p style="margin-bottom:10px">Você pode trocar depois em Mais &gt; Enciclopédia.</p>
+          <div class="slot-buttons">
+            <button type="button" class="btn btn-tab active" id="btn-trilha-historia">Com história</button>
+            <button type="button" class="btn" id="btn-trilha-direto">Direto ao ponto</button>
+          </div>
+        </div>
+      `;
+      viewport.appendChild(modal);
+    } else if (
       telaInicial === null &&
+      save.trilhaMissao !== null &&
       typeof save.tutorialPasso === 'number' &&
       save.tutorialPasso >= 0 &&
       save.tutorialPasso <= 5
@@ -1172,6 +1152,7 @@ export function montarAplicacao(
       if (alvoBtn) alvoBtn.classList.add('tutorial-highlight');
 
       const bubble = document.createElement('div');
+      bubble.id = 'hud-tutorial-bubble';
       bubble.className = 'hud-box';
       bubble.style.position = 'absolute';
       bubble.style.bottom = '92px';
@@ -1179,7 +1160,7 @@ export function montarAplicacao(
       bubble.style.transform = 'translateX(-50%)';
       bubble.style.zIndex = '45';
       bubble.style.borderColor = '#ffd75e';
-      bubble.style.maxWidth = '360px';
+      bubble.style.maxWidth = 'min(360px, calc(100vw - 16px))';
       bubble.style.display = 'flex';
       bubble.style.alignItems = 'center';
       bubble.style.gap = '10px';
@@ -1197,25 +1178,6 @@ export function montarAplicacao(
       });
       bubble.appendChild(btnPular);
       viewport.appendChild(bubble);
-    }
-
-    // Escolha inicial "Com história / Direto ao ponto" como janela na primeira vez
-    if (save.trilhaMissao === null) {
-      const modal = document.createElement('section');
-      modal.className = 'game-window';
-      modal.style.maxWidth = '420px';
-      modal.style.top = '140px';
-      modal.innerHTML = `
-        <div class="game-window-header"><strong>Como você quer jogar sua jornada?</strong></div>
-        <div class="game-window-body">
-          <p style="margin-bottom:10px">Você pode trocar depois em Mais &gt; Enciclopédia.</p>
-          <div class="slot-buttons">
-            <button type="button" class="btn btn-tab active" id="btn-trilha-historia">Com história</button>
-            <button type="button" class="btn" id="btn-trilha-direto">Direto ao ponto</button>
-          </div>
-        </div>
-      `;
-      viewport.appendChild(modal);
     }
 
     // Painel de alvo no topo (estilo MMO)
@@ -1307,34 +1269,37 @@ export function montarAplicacao(
         <div>${estadoCaca.destaqueCarta.efeitoDescricao}</div>
       `;
       viewport.appendChild(banner);
-    } else if (resumoFora) {
+    } else if (telaInicial === null && save.trilhaMissao !== null && minutosForaSemDormir !== null) {
       const banner = document.createElement('div');
       banner.className = 'hud-box hud-alert-banner';
       banner.innerHTML = `
         <div class="panel-header">
-          <strong style="color:#ffd75e">Enquanto você estava fora (${resumoFora.minutos} min)</strong>
-          <button type="button" class="btn" id="btn-fechar-resumo-fora">X</button>
+          <strong style="color:#ffd75e">Enquanto você estava fora</strong>
+          <button type="button" class="btn" id="btn-fechar-fora-sem-dormir">X</button>
         </div>
-        <div style="font-size:12px">
-          +${resumoFora.xpBase} XP Base${
-            resumoFora.niveisBase > 0 ? ` (+${resumoFora.niveisBase} Nv.)` : ''
-          } · +${resumoFora.xpClasse} XP Classe · +${resumoFora.coroas} Coroas
-          ${
-            resumoFora.itens.length > 0
-              ? `<div>Itens: ${resumoFora.itens.join(', ')}</div>`
-              : ''
-          }
+        <div style="font-size:12px;margin-bottom:6px">
+          Você ficou fora ${minutosForaSemDormir} min. Ative o Dormir antes de sair para ganhar XP.
         </div>
+        <button type="button" class="btn btn-tab active" id="btn-abrir-dormir">Ativar Dormir</button>
       `;
       viewport.appendChild(banner);
       banner
-        .querySelector('#btn-fechar-resumo-fora')
+        .querySelector('#btn-fechar-fora-sem-dormir')
         ?.addEventListener('click', () => {
-          resumoFora = null;
+          minutosForaSemDormir = null;
+          render();
+        });
+      banner
+        .querySelector('#btn-abrir-dormir')
+        ?.addEventListener('click', () => {
+          minutosForaSemDormir = null;
+          janelaAtiva = 'mais';
+          subAbaMais = 'analise';
           render();
         });
     } else if (
       telaInicial === null &&
+      save.trilhaMissao !== null &&
       save.loginDiario &&
       !save.loginDiario.resgatadoHoje
     ) {

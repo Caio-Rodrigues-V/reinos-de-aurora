@@ -752,7 +752,7 @@ body {
   inset: 0;
   overflow: hidden;
   background: #0d0b12;
-  font-family: 'NinjaPixel', 'Nunito Sans', system-ui, sans-serif;
+  font-family: 'Pixelify Sans', 'Nunito Sans', system-ui, sans-serif;
 }
 
 .hud-box,
@@ -1044,10 +1044,18 @@ body {
     height: 48px;
   }
   #hud-target-panel {
-    top: 86px !important;
-    min-width: 180px !important;
-    max-width: calc(100vw - 16px);
+    top: 96px !important;
+    left: 4px !important;
+    transform: none !important;
+    width: min(210px, 56vw) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 8px);
     padding: 4px 8px !important;
+  }
+  #hud-tutorial-bubble,
+  #hud-toast-wrap {
+    bottom: 120px !important;
+    max-width: calc(100vw - 16px) !important;
   }
   .hud-bottom-left {
     display: none;

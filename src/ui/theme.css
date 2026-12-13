@@ -37,27 +37,29 @@
   --ok: #8fdc5a;
 }
 
-body {
-  background: var(--fundo);
-  color: var(--texto);
+body,
+.game-window-body,
+.hud-bottom-left,
+.hud-box,
+.tooltip-box,
+label,
+input,
+select,
+button,
+.name-input {
   font-family: 'Pixelify Sans', 'Nunito Sans', system-ui, -apple-system, sans-serif;
 }
 
+body {
+  background: var(--fundo);
+  color: var(--texto);
+}
+
 .game-window-header strong,
-.panel-header h2,
 .topbar h1 {
   font-family: 'NinjaPixel', 'Pixelify Sans', sans-serif;
   word-spacing: 0.35em;
   letter-spacing: 0.03em;
-}
-
-h1,
-h2,
-.name-input,
-button,
-input,
-select {
-  font-family: 'Pixelify Sans', 'Nunito Sans', sans-serif;
 }
 
 .topbar,
