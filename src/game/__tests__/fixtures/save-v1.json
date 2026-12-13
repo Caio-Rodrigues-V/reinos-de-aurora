@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "salvoEmMs": 1700000000000,
+  "personagem": {
+    "nome": "HeroiAntigo",
+    "classe": "espadachim",
+    "nivelBase": 18,
+    "nivelClasse": 12,
+    "xpBase": 99999999,
+    "xpBaseProximo": 100,
+    "xpClasse": 99999999,
+    "xpClasseProximo": 100,
+    "hp": 180,
+    "sp": 40,
+    "atributos": {
+      "forca": 20,
+      "agilidade": 10,
+      "vitalidade": 15,
+      "inteligencia": 1,
+      "destreza": 10,
+      "sorte": 5
+    },
+    "pontosAtributoLivres": 0,
+    "pontosHabilidadeLivres": 2,
+    "habilidadesAprendidas": {
+      "golpe-pesado": 5
+    },
+    "provaClasseAtiva": null,
+    "slotsDistribuicao": [],
+    "mochila": [],
+    "equipamentos": {
+      "arma": null,
+      "escudo": null,
+      "cabeca": null,
+      "armadura": null,
+      "capa": null,
+      "botas": null,
+      "acessorio1": null,
+      "acessorio2": null
+    },
+    "proximoItemUid": 1
+  },
+  "estadoCaca": {
+    "seed": 12345,
+    "proximoUid": 1,
+    "mapaAtualId": "campos-de-aurora",
+    "emCidade": true,
+    "cacando": false,
+    "sentado": false,
+    "jogadorX": 512,
+    "jogadorY": 320,
+    "jogadorAnteriorX": 512,
+    "jogadorAnteriorY": 320,
+    "jogadorAndando": false,
+    "caminhoJogador": [],
+    "acumuladorMovJogMs": 0,
+    "alvoMonstroUid": null,
+    "alvoLootUid": null,
+    "monstrosNoMapa": [],
+    "lootsNoChao": [],
+    "monstrosComunsMortos": 0,
+    "totalAbates": 0,
+    "ticksRecuperacaoRestantes": 0,
+    "ticksReabastecendoCidade": 0,
+    "pocoesHp": 10,
+    "pocoesSp": 10,
+    "pesoAtual": 0,
+    "pesoMaximo": 200,
+    "acumuladorAtaqueJogador": 0,
+    "tickAtual": 0,
+    "recargaHabilidades": {},
+    "acaoAtualBot": "Na cidade",
+    "destaqueCarta": null,
+    "eventosVisuais": [],
+    "ultimoAtaqueTick": -100,
+    "ultimoAlvoX": 512,
+    "ultimoAlvoY": 320,
+    "contadoresSessao": {
+      "abates": 0,
+      "pocoesHpUsadas": 0,
+      "pocoesSpUsadas": 0,
+      "itensColetados": 0,
+      "idasCidade": 0
+    },
+    "logCombate": [],
+    "itensColetados": {}
+  },
+  "configBot": {
+    "ligado": false,
+    "alvosPorMapa": {},
+    "ataque": {
+      "modo": "habilidades_e_basico",
+      "rotacaoHabilidades": [],
+      "reservaSpBuffs": 30
+    },
+    "suporte": {
+      "fila": []
+    },
+    "sobrevivencia": {
+      "usarPocaoHpAbaixoPercent": 50,
+      "usarPocaoSpAbaixoPercent": 50,
+      "sentarAbaixoPercent": 30
+    },
+    "coleta": {
+      "pegarItens": true,
+      "raioCelulas": 12,
+      "itensIgnorados": [],
+      "ignorarMateriaisComuns": false
+    },
+    "cidade": {
+      "voltarPesoAcimaPercent": 85,
+      "voltarSemPocoes": true
+    },
+    "perfis": []
+  },
+  "analise": {
+    "sessaoAtual": null,
+    "historico": []
+  },
+  "modoDormir": null,
+  "diarioAbates": {},
+  "trilhaMissao": null,
+  "missoesConcluidas": []
+}

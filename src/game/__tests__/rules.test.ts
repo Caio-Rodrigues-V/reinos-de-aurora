@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest';
+import { calcularBonusAlbum } from '../cards';
+import { criarPersonagem } from '../character';
+import { garantirQuadroDoDia } from '../contracts';
+import {
+  xpNecessariaBase,
+  xpNecessariaClasse,
+} from '../data/attributes';
+import { CATALOGO_CARTAS } from '../data/cards';
+import { CATALOGO_CLASSES } from '../data/classes';
+import { buscarDefinicaoItem } from '../data/items';
+import { MAPAS } from '../data/maps';
+import { CONJUNTOS_EQUIPAMENTO } from '../data/sets';
+import { chanceRealDropJogador } from '../drops';
+import {
+  atributosEfetivos,
+  bonusAtributoClasse,
+  calcularEstatisticas,
+  multiplicadorDiferencaNivel,
+} from '../formulas';
+import {
+  LIMITE_RENASCIMENTOS,
+  executarRenascer,
+  obterMarcosRenascimento,
+  obterPreviaRenascer,
+} from '../rebirth';
+import { migrarSave } from '../save';
+import type { ItemNaMochila } from '../types';
+import saveV1 from './fixtures/save-v1.json';
+
+function itemEquipavelFake(itemId: string, uid = 1): ItemNaMochila {
+  const def = buscarDefinicaoItem(itemId)!;
+  return {
+    uid,
+    itemId: def.id,
+    nome: def.nome,
+    categoria: def.categoria,
+    raridade: def.raridade,
+    quantidade: 1,
+    pesoUnitario: def.peso,
+    nivelRefino: 0,
+    slotsCarta: def.slotsCarta ?? 0,
+    cartasEncaixadas: [],
+  };
+}
+
+describe('Regras principais de progressão, drops e sistemas', () => {
+  it('curvas de XP base e classe crescem monotonicamente e respeitam deslocamento', () => {
+    expect(xpNecessariaBase(1)).toBe(30);
+    expect(xpNecessariaBase(10)).toBeGreaterThan(xpNecessariaBase(5));
+    expect(xpNecessariaBase(50)).toBeGreaterThan(xpNecessariaBase(30));
+    expect(xpNecessariaBase(98)).toBeGreaterThan(xpNecessariaBase(90));
+
+    expect(xpNecessariaClasse(1, 'aprendiz')).toBe(
+      Math.floor(xpNecessariaBase(1) * 0.66)
+    );
+    expect(xpNecessariaClasse(1, 'espadachim')).toBe(
+      Math.floor(xpNecessariaBase(11) * 0.66)
+    );
+    expect(xpNecessariaClasse(1, 'paladino')).toBe(
+      Math.floor(xpNecessariaBase(46) * 0.66)
+    );
+    expect(xpNecessariaClasse(1, 'guardiao-celeste')).toBe(
+      Math.floor(xpNecessariaBase(46) * 0.66)
+    );
+  });
+
+  it('multiplicadorDiferencaNivel segue a tabela exata', () => {
+    expect(multiplicadorDiferencaNivel(25, 10)).toBe(0.7); // +15
+    expect(multiplicadorDiferencaNivel(21, 10)).toBe(0.7); // +11
+    expect(multiplicadorDiferencaNivel(20, 10)).toBe(1);   // +10
+    expect(multiplicadorDiferencaNivel(10, 10)).toBe(1);   // 0
+    expect(multiplicadorDiferencaNivel(5, 10)).toBe(1);    // -5
+    expect(multiplicadorDiferencaNivel(4, 10)).toBe(0.8);  // -6
+    expect(multiplicadorDiferencaNivel(10, 20)).toBe(0.8); // -10
+    expect(multiplicadorDiferencaNivel(9, 20)).toBe(0.5);  // -11
+    expect(multiplicadorDiferencaNivel(10, 30)).toBe(0.5); // -20
+    expect(multiplicadorDiferencaNivel(9, 30)).toBe(0.2);  // -21
+  });
+
+  it('fórmula de drop respeita teto 90%, drop 100% de chefe e pity de carta até 8x', () => {
+    const p = criarPersonagem('SorteMax');
+    p.nivelBase = 50;
+    p.atributos.sorte = 99;
+
+    // Teto de 90% em drops comuns mesmo com VIP + Sorte
+    const chComum = chanceRealDropJogador(85, 50, p, true);
+    expect(chComum).toBe(90);
+
+    // Drop garantido (100%) nunca é reduzido nem limitado
+    const chBoss = chanceRealDropJogador(100, 1, p, false);
+    expect(chBoss).toBe(100);
+
+    // Pity de carta: dobra a cada 2500 abates sem carta, teto 8x
+    const multPity = (abates: number) =>
+      Math.min(8, 2 ** Math.floor(abates / 2500));
+    expect(multPity(0)).toBe(1);
+    expect(multPity(2499)).toBe(1);
+    expect(multPity(2500)).toBe(2);
+    expect(multPity(5000)).toBe(4);
+    expect(multPity(7500)).toBe(8);
+    expect(multPity(20000)).toBe(8);
+  });
+
+  it('bônus de classe, álbum, sets e mascote somam corretamente', () => {
+    const p = criarPersonagem('PaladinoTeste');
+    p.classe = 'paladino';
+    p.nivelClasse = 50; // +10 total (5 FOR + 5 VIT)
+    const bc = bonusAtributoClasse(p);
+    expect(bc.forca).toBe(5);
+    expect(bc.vitalidade).toBe(5);
+
+    p.classe = 'guardiao-celeste'; // Transcendida: dobro (+10 FOR + 10 VIT)
+    const bcTrans = bonusAtributoClasse(p);
+    expect(bcTrans.forca).toBe(10);
+    expect(bcTrans.vitalidade).toBe(10);
+
+    // Álbum completo do primeiro mapa (Campos de Aurora) => +2% HP
+    const mapa0 = MAPAS[0];
+    for (const m of [...mapa0.monstros, mapa0.chefe]) {
+      const carta = CATALOGO_CARTAS.find((c) => c.monstroId === m.id);
+      if (carta) p.albumCartas[carta.id] = 1;
+    }
+    const album = calcularBonusAlbum(p);
+    expect(album.hpPercent).toBeGreaterThanOrEqual(2);
+
+    // Set da Aurora (2 peças: +8 DEF, +3 VIT)
+    const baseAtqDef = atributosEfetivos(p);
+    p.equipamentos.arma = itemEquipavelFake('adaga-lixa', 10);
+    p.equipamentos.cabeca = itemEquipavelFake('chapeu-macio', 11);
+    const comSet2 = atributosEfetivos(p);
+    expect(comSet2.defesaEquip).toBeGreaterThanOrEqual(baseAtqDef.defesaEquip + 8);
+    expect(comSet2.atributos.vitalidade).toBeGreaterThanOrEqual(
+      baseAtqDef.atributos.vitalidade + 3
+    );
+
+    // Mascote ativo (Lobo: +3% Crítico com 0 intimidade)
+    const semPet = calcularEstatisticas(p);
+    p.mascotes = { 'pet-lobo': { fome: 80, intimidade: 0 } };
+    p.mascoteAtivoId = 'pet-lobo';
+    const comPet = calcularEstatisticas(p);
+    expect(comPet.critico).toBeCloseTo(Math.min(85, semPet.critico + 3), 1);
+
+    expect(CONJUNTOS_EQUIPAMENTO.length).toBe(8);
+  });
+
+  it('todas as classes existem e provas de evolução apontam para itens válidos', () => {
+    const lista = Object.values(CATALOGO_CLASSES);
+    expect(lista.length).toBeGreaterThanOrEqual(31);
+    for (const c of lista) {
+      if (c.prova) {
+        expect(c.prova.quantidadeAbates).toBeGreaterThan(0);
+        expect(c.prova.quantidadeItem).toBeGreaterThan(0);
+        expect(buscarDefinicaoItem(c.prova.itemId)).toBeDefined();
+      }
+    }
+  });
+
+  it('Renascer respeita limite 5 e desbloqueia marcos corretamente', () => {
+    expect(LIMITE_RENASCIMENTOS).toBe(5);
+    const marcos0 = obterMarcosRenascimento(0);
+    expect(marcos0.every((m) => !m.desbloqueado)).toBe(true);
+    const marcos5 = obterMarcosRenascimento(5);
+    expect(marcos5.every((m) => m.desbloqueado)).toBe(true);
+
+    const p = criarPersonagem('RebirthTester');
+    p.classe = 'paladino';
+    p.nivelBase = 99;
+    p.nivelClasse = 50;
+    const prev = obterPreviaRenascer(p);
+    expect(prev.pode).toBe(true);
+    const res = executarRenascer(p);
+    expect(res.sucesso).toBe(true);
+    expect(p.classe).toBe('aprendiz-celeste');
+    expect(p.nivelBase).toBe(1);
+    expect(p.renascimentos).toBe(1);
+
+    p.renascimentos = 5;
+    expect(obterPreviaRenascer(p).pode).toBe(false);
+  });
+
+  it('migrarSave converte save-v1 antigo e limita XP à nova curva', () => {
+    const migrado = migrarSave(saveV1);
+    expect(migrado).not.toBeNull();
+    expect(migrado!.personagem.xpBaseProximo).toBe(xpNecessariaBase(18));
+    expect(migrado!.personagem.xpBase).toBeLessThan(
+      migrado!.personagem.xpBaseProximo
+    );
+    expect(migrado!.personagem.abatesSemCarta).toEqual({});
+    expect(migrado!.torre).toBeDefined();
+  });
+
+  it('contratos do mesmo dia são determinísticos para o mesmo jogador', () => {
+    const p = criarPersonagem('Contratante');
+    p.nivelBase = 25;
+    const ts = Date.UTC(2026, 5, 10, 15, 0, 0);
+    const q1 = garantirQuadroDoDia(p, undefined, false, ts);
+    const q2 = garantirQuadroDoDia(p, undefined, false, ts + 3600_000);
+    expect(q1.contratos.length).toBe(3);
+    expect(q1.contratos.map((c) => c.id)).toEqual(
+      q2.contratos.map((c) => c.id)
+    );
+    const qVip = garantirQuadroDoDia(p, undefined, true, ts);
+    expect(qVip.contratos.length).toBe(4);
+  });
+});

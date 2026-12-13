@@ -163,6 +163,7 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
     modoDormir: obj.modoDormir ?? null,
     diarioAbates: obj.diarioAbates ?? {},
     trilhaMissao: obj.trilhaMissao ?? null,
+    torre: obj.torre ?? criarEstadoTorrePadrao(),
     missoesConcluidas: obj.missoesConcluidas ?? [],
   };
 }
