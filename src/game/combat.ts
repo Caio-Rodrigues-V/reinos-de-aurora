@@ -202,6 +202,7 @@ export interface EstadoCaca {
   chefesDerrotados?: Record<string, number>;
   eventoMapa?: EventoMapaAtivo | null;
   ticksAteEventoMapa?: number;
+  modoRapido?: boolean;
 }
 
 export const TAMANHO_CELULA = 16;
@@ -290,6 +291,7 @@ export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
 }
 
 function registrarLog(estado: EstadoCaca, mensagem: string): void {
+  if (estado.modoRapido) return;
   estado.logCombate.unshift(mensagem);
   if (estado.logCombate.length > MAX_LINHAS_LOG) {
     estado.logCombate.length = MAX_LINHAS_LOG;
@@ -300,6 +302,7 @@ function emitirEventoVisual(
   estado: EstadoCaca,
   ev: Omit<EventoVisualCombate, 'id' | 'ticksRestantes'>
 ): void {
+  if (estado.modoRapido) return;
   estado.eventosVisuais.push({
     ...ev,
     id: estado.proximoUid++,
@@ -1288,6 +1291,235 @@ function atualizarEventoMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
   );
 }
 
+function finalizarMorteMonstro(
+  personagem: Personagem,
+  estado: EstadoCaca,
+  mapa: DefinicaoMapa,
+  alvo: MonstroNoMapa,
+  analise?: EstadoAnalise,
+  agoraMs = Date.now(),
+  diarioAbates?: Record<string, number>,
+  isVip = false,
+  quadroContratos?: EstadoQuadroContratos
+): void {
+  if (!alvo.vivo) return;
+  alvo.vivo = false;
+  alvo.ticksRespawnRestantes = TICKS_RESPAWN_MONSTRO;
+  if (estado.alvoMonstroUid === alvo.uid) {
+    estado.alvoMonstroUid = null;
+  }
+
+  emitirEventoVisual(estado, {
+    tipo: 'morte_monstro',
+    x: alvo.x,
+    y: alvo.y,
+    texto: '',
+    alvoUid: alvo.uid,
+    spriteId: alvo.definicao.sprite ?? alvo.definicao.id,
+  });
+
+  const mult = alvo.isElite ? 3 : 1;
+  const multNivel = multiplicadorDiferencaNivel(
+    alvo.definicao.nivel,
+    personagem.nivelBase
+  );
+  const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
+  const bonusVipXp = isVip ? 30 : 0;
+  const buffXpAtivo = (personagem.buffsTemporarios?.xpAteMs ?? 0) > agoraMs;
+  const multPergaminhoXp = buffXpAtivo ? 1.5 : 1;
+  const multAlmas =
+    1 +
+    (bonusXpAlmasPercent(personagem.almasEstelares ?? 0) +
+      bonusDiario.bonusXpPercent +
+      bonusVipXp) /
+      100;
+  const multEventoXp = estado.eventoMapa?.tipo === 'horda' ? 1.5 : 1;
+  const multEventoCoroas = estado.eventoMapa?.tipo === 'hora_dourada' ? 2 : 1;
+  const xpBaseGanho = Math.floor(
+    alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
+  );
+  const xpClasseGanho = Math.floor(
+    alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
+  );
+  const coroasGanhas = alvo.definicao.coroas * mult * multEventoCoroas;
+
+  const subiuBase = ganharXpBase(personagem, xpBaseGanho);
+  const subiuClasse = ganharXpClasse(personagem, xpClasseGanho);
+  personagem.coroas += coroasGanhas;
+  estado.totalAbates += 1;
+  estado.contadoresSessao.abates += 1;
+  if (diarioAbates) {
+    registrarAbateDiario(diarioAbates, alvo.definicao.id);
+  }
+  registrarAbateContrato(quadroContratos, alvo.definicao.id);
+  registrarAbateProvaClasse(personagem, alvo.definicao.id);
+
+  if (analise) {
+    registrarEventoAnalise(
+      analise,
+      agoraMs,
+      xpBaseGanho,
+      xpClasseGanho,
+      1,
+      0
+    );
+  }
+
+  if (alvo.isChefe) {
+    estado.avisoChefe = null;
+    estado.chefesDerrotados = estado.chefesDerrotados ?? {};
+    estado.chefesDerrotados[mapa.id] = (estado.chefesDerrotados[mapa.id] ?? 0) + 1;
+  } else {
+    if (!alvo.isElite) {
+      estado.monstrosComunsMortos += 1;
+    }
+    estado.abatesPorMapa = estado.abatesPorMapa ?? {};
+    const abatesMapa = (estado.abatesPorMapa[mapa.id] ?? 0) + 1;
+    estado.abatesPorMapa[mapa.id] = abatesMapa;
+    const jaTemChefeVivo = estado.monstrosNoMapa.some((m) => m.vivo && m.isChefe);
+    if (abatesMapa % 300 === 0 && !jaTemChefeVivo) {
+      const posChefe = sortearPosicaoMapa(estado);
+      estado.monstrosNoMapa.push({
+        uid: estado.proximoUid++,
+        definicao: mapa.chefe,
+        x: posChefe.x,
+        y: posChefe.y,
+        anteriorX: posChefe.x,
+        anteriorY: posChefe.y,
+        andando: false,
+        caminho: [],
+        acumuladorMovMs: 0,
+        ticksAteVagar: 50,
+        hpAtual: mapa.chefe.hpMaximo,
+        hpMaximo: mapa.chefe.hpMaximo,
+        isElite: false,
+        isChefe: true,
+        ticksRestantesDespawn: 6000,
+        vivo: true,
+        ticksRespawnRestantes: 0,
+        acumuladorAtaque: 0,
+      });
+      estado.avisoChefe = `O chefe ${mapa.chefe.nome} apareceu!`;
+      registrarLog(estado, `[CHEFE] ${estado.avisoChefe}`);
+    }
+  }
+
+  const multDropVip = isVip ? 1.2 : 1;
+  const multDourado = alvo.isDourado ? 3 : 1;
+  const multSorteDrop =
+    1 + atributosEfetivos(personagem).atributos.sorte / 200;
+  for (const drop of alvo.definicao.tabelaDrops) {
+    const chance =
+      drop.chancePercent >= 100
+        ? 100
+        : Math.min(
+            90,
+            drop.chancePercent *
+              multNivel *
+              multSorteDrop *
+              multDropVip *
+              mult *
+              multDourado
+          );
+    const rDrop = proximoRng(estado.seed);
+    estado.seed = rDrop.proximaSeed;
+    if (rDrop.valor * 100 < chance) {
+      const celX = pxParaCelula(alvo.x, GRID_COLS);
+      const celY = pxParaCelula(alvo.y, GRID_ROWS);
+      const ox = rngInteiro(estado.seed, -1, 1);
+      estado.seed = ox.proximaSeed;
+      const oy = rngInteiro(estado.seed, -1, 1);
+      estado.seed = oy.proximaSeed;
+      const destCelX = Math.max(1, Math.min(GRID_COLS - 2, celX + ox.valor));
+      const destCelY = Math.max(1, Math.min(GRID_ROWS - 2, celY + oy.valor));
+      const defDrop = buscarDefinicaoItem(drop.itemId);
+      const rar: RaridadeItem = defDrop?.raridade ?? 'comum';
+      estado.lootsNoChao.push({
+        uid: estado.proximoUid++,
+        itemId: drop.itemId,
+        nome: drop.nome,
+        raridade: rar,
+        x: celulaParaPx(destCelX),
+        y: celulaParaPx(destCelY),
+        origemX: alvo.x,
+        origemY: alvo.y,
+        criadoTick: estado.tickAtual,
+      });
+      if (rar === 'raro' || rar === 'epico' || rar === 'lendario') {
+        emitirEventoVisual(estado, {
+          tipo: 'loot',
+          x: celulaParaPx(destCelX),
+          y: celulaParaPx(destCelY),
+          texto: drop.nome,
+          cor: rar === 'epico' ? '#b57cf0' : '#ffd75e',
+        });
+        registrarLog(
+          estado,
+          `[DROP ${rar.toUpperCase()}!] ${drop.nome} caiu no chão!`
+        );
+      }
+    }
+  }
+
+  const cartaMonstro = buscarCartaPorMonstroId(alvo.definicao.id);
+  if (cartaMonstro) {
+    personagem.abatesSemCarta = personagem.abatesSemCarta ?? {};
+    const semCarta = personagem.abatesSemCarta[alvo.definicao.id] ?? 0;
+    const multPity = Math.min(8, 2 ** Math.floor(semCarta / 2500));
+    const buffCartaAtivo =
+      (personagem.buffsTemporarios?.cartaAteMs ?? 0) > agoraMs;
+    const multPergaminhoCarta = buffCartaAtivo ? 2 : 1;
+    const chanceCarta =
+      cartaMonstro.chanceDropPercent *
+      multNivel *
+      multDropVip *
+      mult *
+      multPity *
+      multPergaminhoCarta;
+    const rCarta = proximoRng(estado.seed);
+    estado.seed = rCarta.proximaSeed;
+    if (rCarta.valor * 100 < chanceCarta) {
+      personagem.abatesSemCarta[alvo.definicao.id] = 0;
+      registrarCartaObtida(personagem, cartaMonstro.id);
+      estado.destaqueCarta = {
+        cartaId: cartaMonstro.id,
+        nome: cartaMonstro.nome,
+        efeitoDescricao: cartaMonstro.efeitoDescricao,
+      };
+      if (analise) {
+        registrarEventoAnalise(analise, agoraMs, 0, 0, 0, 1);
+      }
+      registrarLog(
+        estado,
+        `[CARTA RARA!] ${cartaMonstro.nome} obtida (${cartaMonstro.efeitoDescricao})`
+      );
+    } else {
+      personagem.abatesSemCarta[alvo.definicao.id] = semCarta + 1;
+    }
+  }
+
+  const prefixo = alvo.isChefe ? '[CHEFE] ' : alvo.isElite ? '[ELITE] ' : '';
+  registrarLog(
+    estado,
+    `${prefixo}${alvo.definicao.nome} derrotado (+${xpBaseGanho} XP, +${coroasGanhas} Coroas).`
+  );
+  if (subiuBase > 0) {
+    emitirEventoVisual(estado, {
+      tipo: 'nivel',
+      x: estado.jogadorX,
+      y: estado.jogadorY - 30,
+      texto: `NÍVEL ${personagem.nivelBase}!`,
+    });
+    registrarLog(estado, `Subiu para Nível Base ${personagem.nivelBase}!`);
+  }
+  if (subiuClasse > 0) {
+    registrarLog(
+      estado,
+      `Subiu para Nível de Classe ${personagem.nivelClasse}!`
+    );
+  }
+}
+
 export function processarTickCombate(
   personagem: Personagem,
   estado: EstadoCaca,
@@ -1372,6 +1604,21 @@ export function processarTickCombate(
   atualizarRespawnsMapa(estado, mapa);
   atualizarEventoMapa(estado, mapa);
   atualizarMonstrosVivos(estado);
+  for (const m of estado.monstrosNoMapa) {
+    if (m.vivo && m.hpAtual <= 0) {
+      finalizarMorteMonstro(
+        personagem,
+        estado,
+        mapa,
+        m,
+        analise,
+        agoraMs,
+        diarioAbates,
+        isVip,
+        quadroContratos
+      );
+    }
+  }
   if (
     personagem.mascoteAtivoId &&
     personagem.mascotes?.[personagem.mascoteAtivoId] &&
@@ -1790,221 +2037,12 @@ export function processarTickCombate(
     }
   }
 
-  if (alvo.hpAtual <= 0) {
-    alvo.vivo = false;
-    alvo.ticksRespawnRestantes = TICKS_RESPAWN_MONSTRO;
-    estado.alvoMonstroUid = null;
-
-    emitirEventoVisual(estado, {
-      tipo: 'morte_monstro',
-      x: alvo.x,
-      y: alvo.y,
-      texto: '',
-      alvoUid: alvo.uid,
-      spriteId: alvo.definicao.sprite ?? alvo.definicao.id,
-    });
-
-    const mult = alvo.isElite ? 3 : 1;
-    const multNivel = multiplicadorDiferencaNivel(
-      alvo.definicao.nivel,
-      personagem.nivelBase
-    );
-    const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
-    const bonusVipXp = isVip ? 30 : 0;
-    const buffXpAtivo = (personagem.buffsTemporarios?.xpAteMs ?? 0) > agoraMs;
-    const multPergaminhoXp = buffXpAtivo ? 1.5 : 1;
-    const multAlmas =
-      1 +
-      (bonusXpAlmasPercent(personagem.almasEstelares ?? 0) +
-        bonusDiario.bonusXpPercent +
-        bonusVipXp) /
-        100;
-    const multEventoXp = estado.eventoMapa?.tipo === 'horda' ? 1.5 : 1;
-    const multEventoCoroas = estado.eventoMapa?.tipo === 'hora_dourada' ? 2 : 1;
-    const xpBaseGanho = Math.floor(
-      alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
-    );
-    const xpClasseGanho = Math.floor(
-      alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp
-    );
-    const coroasGanhas = alvo.definicao.coroas * mult * multEventoCoroas;
-
-    const subiuBase = ganharXpBase(personagem, xpBaseGanho);
-    const subiuClasse = ganharXpClasse(personagem, xpClasseGanho);
-    personagem.coroas += coroasGanhas;
-    estado.totalAbates += 1;
-    estado.contadoresSessao.abates += 1;
-    if (diarioAbates) {
-      registrarAbateDiario(diarioAbates, alvo.definicao.id);
+  for (const m of estado.monstrosNoMapa) {
+    if (m.vivo && m.hpAtual <= 0) {
+      finalizarMorteMonstro(personagem, estado, mapa, m, analise, agoraMs, diarioAbates, isVip, quadroContratos);
     }
-    registrarAbateContrato(quadroContratos, alvo.definicao.id);
-    registrarAbateProvaClasse(personagem, alvo.definicao.id);
-
-    if (analise) {
-      registrarEventoAnalise(
-        analise,
-        agoraMs,
-        xpBaseGanho,
-        xpClasseGanho,
-        1,
-        0
-      );
-    }
-
-    if (alvo.isChefe) {
-      estado.avisoChefe = null;
-      estado.chefesDerrotados = estado.chefesDerrotados ?? {};
-      estado.chefesDerrotados[mapa.id] = (estado.chefesDerrotados[mapa.id] ?? 0) + 1;
-    } else {
-      if (!alvo.isElite) {
-        estado.monstrosComunsMortos += 1;
-      }
-      estado.abatesPorMapa = estado.abatesPorMapa ?? {};
-      const abatesMapa = (estado.abatesPorMapa[mapa.id] ?? 0) + 1;
-      estado.abatesPorMapa[mapa.id] = abatesMapa;
-      const jaTemChefeVivo = estado.monstrosNoMapa.some((m) => m.vivo && m.isChefe);
-      if (abatesMapa % 300 === 0 && !jaTemChefeVivo) {
-        const posChefe = sortearPosicaoMapa(estado);
-        estado.monstrosNoMapa.push({
-          uid: estado.proximoUid++,
-          definicao: mapa.chefe,
-          x: posChefe.x,
-          y: posChefe.y,
-          anteriorX: posChefe.x,
-          anteriorY: posChefe.y,
-          andando: false,
-          caminho: [],
-          acumuladorMovMs: 0,
-          ticksAteVagar: 50,
-          hpAtual: mapa.chefe.hpMaximo,
-          hpMaximo: mapa.chefe.hpMaximo,
-          isElite: false,
-          isChefe: true,
-          ticksRestantesDespawn: 6000,
-          vivo: true,
-          ticksRespawnRestantes: 0,
-          acumuladorAtaque: 0,
-        });
-        estado.avisoChefe = `O chefe ${mapa.chefe.nome} apareceu!`;
-        registrarLog(estado, `[CHEFE] ${estado.avisoChefe}`);
-      }
-    }
-
-    const multDropVip = isVip ? 1.2 : 1;
-    const multDourado = alvo.isDourado ? 3 : 1;
-    const multSorteDrop =
-      1 + atributosEfetivos(personagem).atributos.sorte / 200;
-    for (const drop of alvo.definicao.tabelaDrops) {
-      const chance =
-        drop.chancePercent >= 100
-          ? 100
-          : Math.min(
-              90,
-              drop.chancePercent *
-                multNivel *
-                multSorteDrop *
-                multDropVip *
-                mult *
-                multDourado
-            );
-      const rDrop = proximoRng(estado.seed);
-      estado.seed = rDrop.proximaSeed;
-      if (rDrop.valor * 100 < chance) {
-        const celX = pxParaCelula(alvo.x, GRID_COLS);
-        const celY = pxParaCelula(alvo.y, GRID_ROWS);
-        const ox = rngInteiro(estado.seed, -1, 1);
-        estado.seed = ox.proximaSeed;
-        const oy = rngInteiro(estado.seed, -1, 1);
-        estado.seed = oy.proximaSeed;
-        const destCelX = Math.max(1, Math.min(GRID_COLS - 2, celX + ox.valor));
-        const destCelY = Math.max(1, Math.min(GRID_ROWS - 2, celY + oy.valor));
-        const defDrop = buscarDefinicaoItem(drop.itemId);
-
-        const rar = defDrop?.raridade ?? 'comum';
-        estado.lootsNoChao.push({
-          uid: estado.proximoUid++,
-          itemId: drop.itemId,
-          nome: drop.nome,
-          raridade: rar,
-          x: celulaParaPx(destCelX),
-          y: celulaParaPx(destCelY),
-          origemX: alvo.x,
-          origemY: alvo.y,
-          criadoTick: estado.tickAtual,
-        });
-        if (rar === 'raro' || rar === 'lendario' || rar === 'epico') {
-          emitirEventoVisual(estado, {
-            tipo: 'loot',
-            x: celulaParaPx(destCelX),
-            y: celulaParaPx(destCelY),
-            texto: drop.nome,
-            cor: rar === 'epico' ? '#b57cf0' : '#ffd75e',
-          });
-          registrarLog(
-            estado,
-            `[DROP ${rar.toUpperCase()}!] ${drop.nome} caiu no chão!`
-          );
-        }
-      }
-    }
-
-    const cartaMonstro = buscarCartaPorMonstroId(alvo.definicao.id);
-    if (cartaMonstro) {
-      personagem.abatesSemCarta = personagem.abatesSemCarta ?? {};
-      const semCarta = personagem.abatesSemCarta[alvo.definicao.id] ?? 0;
-      const multPity = Math.min(8, 2 ** Math.floor(semCarta / 2500));
-      const buffCartaAtivo =
-        (personagem.buffsTemporarios?.cartaAteMs ?? 0) > agoraMs;
-      const multPergaminhoCarta = buffCartaAtivo ? 2 : 1;
-      const chanceCarta =
-        cartaMonstro.chanceDropPercent *
-        multNivel *
-        multDropVip *
-        mult *
-        multPity *
-        multPergaminhoCarta;
-      const rCarta = proximoRng(estado.seed);
-      estado.seed = rCarta.proximaSeed;
-      if (rCarta.valor * 100 < chanceCarta) {
-        personagem.abatesSemCarta[alvo.definicao.id] = 0;
-        registrarCartaObtida(personagem, cartaMonstro.id);
-        estado.destaqueCarta = {
-          cartaId: cartaMonstro.id,
-          nome: cartaMonstro.nome,
-          efeitoDescricao: cartaMonstro.efeitoDescricao,
-        };
-        if (analise) {
-          registrarEventoAnalise(analise, agoraMs, 0, 0, 0, 1);
-        }
-        registrarLog(
-          estado,
-          `[CARTA RARA!] ${cartaMonstro.nome} obtida (${cartaMonstro.efeitoDescricao})`
-        );
-      } else {
-        personagem.abatesSemCarta[alvo.definicao.id] = semCarta + 1;
-      }
-    }
-
-    const prefixo = alvo.isChefe ? '[CHEFE] ' : alvo.isElite ? '[ELITE] ' : '';
-    registrarLog(
-      estado,
-      `${prefixo}${alvo.definicao.nome} derrotado (+${xpBaseGanho} XP, +${coroasGanhas} Coroas).`
-    );
-    if (subiuBase > 0) {
-      emitirEventoVisual(estado, {
-        tipo: 'nivel',
-        x: estado.jogadorX,
-        y: estado.jogadorY - 30,
-        texto: `NÍVEL ${personagem.nivelBase}!`,
-      });
-      registrarLog(estado, `Subiu para Nível Base ${personagem.nivelBase}!`);
-    }
-    if (subiuClasse > 0) {
-      registrarLog(
-        estado,
-        `Subiu para Nível de Classe ${personagem.nivelClasse}!`
-      );
-    }
+  }
+  if (!alvo.vivo) {
     return;
   }
 
