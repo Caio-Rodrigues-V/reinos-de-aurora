@@ -84,6 +84,7 @@ export interface ItemNaMochila {
   slotsCarta: number;
   cartasEncaixadas: string[];
   encanto?: { atributo: AtributoId; valor: number };
+  travado?: boolean;
 }
 
 export type EquipamentosPersonagem = Record<

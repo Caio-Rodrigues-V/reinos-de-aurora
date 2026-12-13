@@ -1,8 +1,11 @@
+import { iconeItem } from '../../game/data/itemIcones';
 import {
   ROTULOS_RARIDADE,
   buscarDefinicaoItem,
   type RaridadeItem,
+  type SlotEquipamento,
 } from '../../game/data/items';
+import { buscarCartaPorId } from '../../game/data/cards';
 import {
   buscarConjuntoPorItemId,
   contarPecasConjuntoEquipadas,
@@ -40,25 +43,6 @@ export const COR_RARIDADE_ICONE: Record<RaridadeItem, string> = {
   lendario: '#ffd75e',
 };
 
-const SVG_CAMINHOS: Record<TipoIconeItem, string> = {
-  espada: '<path d="M13 2l3 3-8 8-2 3-2-2 3-2 6-10zM4 13l3 3" stroke="currentColor" stroke-width="2" fill="none"/>',
-  adaga: '<path d="M12 4l2 2-5 5-3 1 1-3 5-5zM5 12l2 2" stroke="currentColor" stroke-width="2" fill="none"/>',
-  cajado: '<path d="M5 15L13 5" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="4" r="2.5" fill="currentColor"/>',
-  arco: '<path d="M5 3c5 2 5 10 0 12M5 3l8 6-8 6" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-  maca: '<path d="M5 14l6-6" stroke="currentColor" stroke-width="2"/><rect x="10" y="3" width="5" height="5" fill="currentColor"/>',
-  escudo: '<path d="M4 3h10v6c0 4-5 6-5 6s-5-2-5-6V3z" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-  elmo: '<path d="M4 12V8a5 5 0 0 1 10 0v4H4z" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-  armadura: '<path d="M5 3l2 2h4l2-2 2 3-2 2v7H5V8L3 6l2-3z" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-  capa: '<path d="M6 3h6l2 12H4L6 3z" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-  botas: '<path d="M6 3v8h6v3H5V3h1z" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-  anel: '<circle cx="9" cy="10" r="4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="8" y="4" width="2" height="2" fill="currentColor"/>',
-  'pocao-hp': '<path d="M7 3h4v2l3 4v6H4V9l3-4V3z" stroke="currentColor" stroke-width="1.8" fill="none"/><rect x="6" y="10" width="6" height="3" fill="currentColor"/>',
-  'pocao-sp': '<path d="M7 3h4v2l3 4v6H4V9l3-4V3z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="9" cy="11" r="2.2" fill="currentColor"/>',
-  minerio: '<polygon points="5,14 3,8 8,3 14,6 13,14" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-  carta: '<rect x="4" y="2" width="10" height="14" rx="1" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="9" cy="9" r="2" fill="currentColor"/>',
-  material: '<circle cx="9" cy="9" r="4.5" stroke="currentColor" stroke-width="1.8" fill="none"/>',
-};
-
 export function resolverTipoIconeItem(itemId: string): TipoIconeItem {
   if (itemId.startsWith('carta-')) return 'carta';
   const def = buscarDefinicaoItem(itemId);
@@ -88,12 +72,12 @@ export function resolverTipoIconeItem(itemId: string): TipoIconeItem {
 
 export function criarHtmlIconeItem(
   itemId: string,
-  raridade: RaridadeItem = 'comum'
+  raridade: RaridadeItem = 'comum',
+  tamanho = 24
 ): string {
-  const tipo = resolverTipoIconeItem(itemId);
   const cor = COR_RARIDADE_ICONE[raridade];
-  const svg = SVG_CAMINHOS[tipo];
-  return `<span class="item-icon" style="color:${cor}" aria-hidden="true"><svg viewBox="0 0 18 18">${svg}</svg></span>`;
+  const src = iconeItem(itemId);
+  return `<span class="item-icon" style="display:inline-flex;align-items:center;justify-content:center;width:${tamanho}px;height:${tamanho}px;border:1px solid ${cor};border-radius:4px;background:rgba(13,11,18,0.85);flex-shrink:0" aria-hidden="true"><img src="${src}" alt="" width="${tamanho - 4}" height="${tamanho - 4}" style="image-rendering:pixelated;object-fit:contain" /></span>`;
 }
 
 let itemTooltipEl: HTMLDivElement | null = null;
@@ -128,7 +112,8 @@ export function vincularTooltipItem(
   itemId: string,
   personagem: Personagem,
   isVip: boolean,
-  aoCacarAqui?: (mapaId: string, monstroId: string) => void
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void,
+  itemInstancia?: { nivelRefino?: number; cartasEncaixadas?: string[] }
 ): void {
   el.addEventListener('mouseenter', (ev) => {
     window.clearTimeout(itemTooltipTimer);
@@ -138,6 +123,63 @@ export function vincularTooltipItem(
     const fontes = melhoresFontesItem(itemId, 3);
     const todasFontes = indiceFontes()[itemId];
     const cor = COR_RARIDADE_ICONE[def.raridade];
+
+    const statsList: string[] = [];
+    if (def.ataqueBonus) statsList.push(`ATQ +${def.ataqueBonus}`);
+    if (def.defesaBonus) statsList.push(`DEF +${def.defesaBonus}`);
+    if (def.bonusAtributos) {
+      for (const [k, v] of Object.entries(def.bonusAtributos)) {
+        if (v) statsList.push(`${k.slice(0, 3).toUpperCase()} +${v}`);
+      }
+    }
+    const statsHtml =
+      statsList.length > 0
+        ? `<div style="font-size:12px;color:#cbd5f0;margin-bottom:4px">${statsList.join(' · ')}</div>`
+        : '';
+
+    let compHtml = '';
+    if (def.categoria === 'equipamento' && def.slotEquipamento) {
+      const slotComp: SlotEquipamento =
+        def.slotEquipamento === 'acessorio' ? 'acessorio1' : def.slotEquipamento;
+      const atualEq = personagem.equipamentos[slotComp];
+      const dAtq =
+        (def.ataqueBonus ?? 0) -
+        (atualEq ? (buscarDefinicaoItem(atualEq.itemId)?.ataqueBonus ?? 0) : 0);
+      const dDef =
+        (def.defesaBonus ?? 0) -
+        (atualEq ? (buscarDefinicaoItem(atualEq.itemId)?.defesaBonus ?? 0) : 0);
+      const partes: string[] = [];
+      if (dAtq !== 0) {
+        partes.push(
+          `<span style="color:${dAtq > 0 ? '#8fdc5a' : '#ff6b6b'}">ATQ ${
+            dAtq > 0 ? `+${dAtq} ▲` : `${dAtq} ▼`
+          }</span>`
+        );
+      }
+      if (dDef !== 0) {
+        partes.push(
+          `<span style="color:${dDef > 0 ? '#8fdc5a' : '#ff6b6b'}">DEF ${
+            dDef > 0 ? `+${dDef} ▲` : `${dDef} ▼`
+          }</span>`
+        );
+      }
+      if (partes.length > 0) {
+        compHtml = `<div style="font-size:11px;margin-bottom:4px">Comparação: ${partes.join(' · ')}</div>`;
+      }
+    }
+
+    const cartas = itemInstancia?.cartasEncaixadas ?? [];
+    const cartasHtml =
+      cartas.length > 0
+        ? `<div style="font-size:11px;color:#5fd3f5;margin-bottom:4px">Cartas: ${cartas
+            .map((cid) => buscarCartaPorId(cid)?.nome ?? cid)
+            .join(', ')}</div>`
+        : '';
+
+    const refTxt =
+      itemInstancia?.nivelRefino && itemInstancia.nivelRefino > 0
+        ? `+${itemInstancia.nivelRefino} `
+        : '';
 
     const conjunto = buscarConjuntoPorItemId(itemId);
     const setHtml = conjunto
@@ -156,8 +198,16 @@ export function vincularTooltipItem(
       : '';
 
     box.innerHTML = `
-      <div style="font-weight:bold;color:${cor}">${def.nome}</div>
-      <div style="font-size:11px;color:#9aa6c8;margin-bottom:4px">${ROTULOS_RARIDADE[def.raridade]} · ${def.categoria}</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        ${criarHtmlIconeItem(itemId, def.raridade, 40)}
+        <div>
+          <div style="font-weight:bold;color:${cor}">${refTxt}${def.nome}</div>
+          <div style="font-size:11px;color:#9aa6c8">${ROTULOS_RARIDADE[def.raridade]} · ${def.categoria}</div>
+        </div>
+      </div>
+      ${statsHtml}
+      ${compHtml}
+      ${cartasHtml}
       <div style="margin-bottom:6px">${def.descricao}</div>
       ${setHtml}
       <div style="font-weight:bold;color:#ffd75e;font-size:11px;margin-bottom:3px">Onde conseguir:</div>

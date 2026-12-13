@@ -1,11 +1,12 @@
+import { iconeItem } from '../game/data/itemIcones';
 import {
-  ROTULOS_RARIDADE,
   ROTULOS_SLOTS,
   buscarDefinicaoItem,
   type CategoriaItem,
   type SlotEquipamento,
 } from '../game/data/items';
 import {
+  alternarTravaItem,
   calcularPesoAtual,
   calcularPesoMaximo,
   depositarNoArmazem,
@@ -19,6 +20,7 @@ import {
 } from '../game/inventory';
 import type { ItemNaMochila, Personagem } from '../game/types';
 import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
+import { desenharAtorNinja } from './art/ninjaArt';
 
 export interface EstadoMochilaUi {
   categoria: 'todos' | CategoriaItem;
@@ -33,21 +35,34 @@ export function criarEstadoMochilaUi(): EstadoMochilaUi {
     categoria: 'todos',
     busca: '',
     ordenarPor: 'raridade',
-    mensagem: 'Gerencie seus equipamentos, consumíveis e materiais.',
+    mensagem: 'Arraste para equipar ou clique com botão direito para opções.',
     erro: false,
   };
 }
 
-const SLOTS_ORDEM: SlotEquipamento[] = [
-  'arma',
-  'escudo',
-  'cabeca',
-  'armadura',
-  'capa',
-  'botas',
-  'acessorio1',
-  'acessorio2',
+const POSICOES_BONECO: Array<{
+  slot: SlotEquipamento;
+  col: number;
+  row: number;
+  silhueta: string;
+}> = [
+  { slot: 'cabeca', col: 2, row: 1, silhueta: 'Elmo' },
+  { slot: 'arma', col: 1, row: 2, silhueta: 'Arma' },
+  { slot: 'escudo', col: 3, row: 2, silhueta: 'Escudo' },
+  { slot: 'armadura', col: 1, row: 3, silhueta: 'Peito' },
+  { slot: 'capa', col: 3, row: 3, silhueta: 'Capa' },
+  { slot: 'acessorio1', col: 1, row: 4, silhueta: 'Anel 1' },
+  { slot: 'botas', col: 2, row: 4, silhueta: 'Botas' },
+  { slot: 'acessorio2', col: 3, row: 4, silhueta: 'Anel 2' },
 ];
+
+let ctxMenuAtual: HTMLDivElement | null = null;
+function fecharMenuContexto(): void {
+  if (ctxMenuAtual) {
+    ctxMenuAtual.remove();
+    ctxMenuAtual = null;
+  }
+}
 
 export function renderizarMochila(
   container: HTMLElement,
@@ -59,101 +74,243 @@ export function renderizarMochila(
   aoCacarAqui?: (mapaId: string, monstroId: string) => void
 ): void {
   container.innerHTML = '';
+  fecharMenuContexto();
 
-  const grid = document.createElement('div');
-  grid.className = 'sheet-grid';
+  const pesoAtual = calcularPesoAtual(personagem);
+  const pesoMax = calcularPesoMaximo(personagem);
+  const pesoPercent =
+    pesoMax > 0 ? Math.min(100, Math.round((pesoAtual / pesoMax) * 100)) : 0;
 
-  // Esquerda: 8 slots de equipamento
-  const equipPanel = document.createElement('section');
-  equipPanel.className = 'panel';
-  equipPanel.innerHTML = `<div class="panel-header"><h2>Equipamentos (8 Slots)</h2></div>`;
+  const abrirMenuItem = (
+    x: number,
+    y: number,
+    item: ItemNaMochila
+  ): void => {
+    fecharMenuContexto();
+    const menu = document.createElement('div');
+    menu.className = 'inv-ctx-menu';
+    menu.style.left = `${Math.min(window.innerWidth - 150, x)}px`;
+    menu.style.top = `${Math.min(window.innerHeight - 170, y)}px`;
 
-  const equipList = document.createElement('div');
-  equipList.className = 'slots-list';
+    const addAcao = (label: string, fn: () => void, disabled = false) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      b.style.textAlign = 'left';
+      b.style.padding = '5px 8px';
+      b.textContent = label;
+      b.disabled = disabled;
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        fecharMenuContexto();
+        fn();
+      });
+      menu.appendChild(b);
+    };
 
-  for (const slot of SLOTS_ORDEM) {
-    const item = personagem.equipamentos[slot];
-    const row = document.createElement('div');
-    row.className = 'slot-row';
-
-    if (!item) {
-      row.innerHTML = `<div class="slot-meta"><strong>${ROTULOS_SLOTS[slot]}</strong><span>Vazio</span></div>`;
-    } else {
-      const def = buscarDefinicaoItem(item.itemId);
-      const refinoTxt = item.nivelRefino > 0 ? `+${item.nivelRefino} ` : '';
-      const cartasTxt = `${item.cartasEncaixadas.length}/${item.slotsCarta} cartas`;
-      const raridadeTxt = ROTULOS_RARIDADE[item.raridade];
-
-      const meta = document.createElement('div');
-      meta.className = 'slot-meta';
-      meta.innerHTML = `
-        <strong style="display:flex;align-items:center;gap:6px">${criarHtmlIconeItem(
-          item.itemId,
-          item.raridade
-        )} ${ROTULOS_SLOTS[slot]}: <span class="rarity-${item.raridade}">${refinoTxt}${item.nome}</span></strong>
-        <span>${raridadeTxt} · ${cartasTxt} · ${def?.descricao ?? ''}</span>
-      `;
-
-      const btnDes = document.createElement('button');
-      btnDes.type = 'button';
-      btnDes.className = 'btn';
-      btnDes.textContent = 'Desequipar';
-      btnDes.addEventListener('click', () => {
-        const res = desequiparSlot(personagem, slot);
+    if (item.categoria === 'consumivel') {
+      addAcao('Usar', () => {
+        const res = usarConsumivel(personagem, item.uid);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();
       });
-
-      row.append(meta, btnDes);
+    }
+    if (item.categoria === 'equipamento') {
+      addAcao('Equipar', () => {
+        const res = equiparItem(personagem, item.uid);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+    }
+    addAcao(item.travado ? 'Destravar' : 'Travar', () => {
+      const res = alternarTravaItem(personagem, item.uid);
+      ui.mensagem = res.mensagem;
+      ui.erro = !res.sucesso;
+      aoAtualizar();
+    });
+    addAcao(
+      'Vender 1',
+      () => {
+        const res = venderItemMochila(personagem, item.uid, 1);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      },
+      Boolean(item.travado)
+    );
+    if (isVip) {
+      addAcao('Guardar no Armazém', () => {
+        const res = depositarNoArmazem(personagem, armazem, item.uid, isVip);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
     }
 
-    equipList.appendChild(row);
-  }
-  equipPanel.appendChild(equipList);
-  grid.appendChild(equipPanel);
+    document.body.appendChild(menu);
+    ctxMenuAtual = menu;
+    const fecharAoClicarFora = () => {
+      fecharMenuContexto();
+      window.removeEventListener('click', fecharAoClicarFora);
+    };
+    window.setTimeout(() => window.addEventListener('click', fecharAoClicarFora), 0);
+  };
 
-  // Direita: Mochila com abas, busca, ordenação e peso
-  const bagPanel = document.createElement('section');
-  bagPanel.className = 'panel';
+  const layout = document.createElement('div');
+  layout.className = 'inv-layout';
 
-  const pesoAtual = calcularPesoAtual(personagem);
-  const pesoMax = calcularPesoMaximo(personagem);
-  const pesoPct = pesoMax > 0 ? Math.round((pesoAtual / pesoMax) * 100) : 0;
-
-  bagPanel.innerHTML = `
+  // Esquerda: Boneco de Equipamentos
+  const equipPanel = document.createElement('section');
+  equipPanel.className = 'panel';
+  equipPanel.innerHTML = `
     <div class="panel-header">
-      <h2>Mochila</h2>
-      <span class="points-pill" style="${
-        pesoPct >= 90 ? 'border-color:#e8505b;color:#ff8f8f' : ''
-      }">Peso: ${pesoAtual} / ${pesoMax} (${pesoPct}%)</span>
+      <h2>Equipamento</h2>
+      <span class="points-pill">${personagem.coroas} Coroas</span>
     </div>
   `;
 
-  if (pesoPct >= 90) {
-    const avisoPeso = document.createElement('div');
-    avisoPeso.className = 'feedback error';
-    avisoPeso.style.marginBottom = '8px';
-    avisoPeso.textContent =
-      'Aviso: mochila acima de 90% do peso! Venda ou guarde itens.';
-    bagPanel.appendChild(avisoPeso);
+  const paperdoll = document.createElement('div');
+  paperdoll.className = 'inv-paperdoll';
+
+  const centerBox = document.createElement('div');
+  centerBox.className = 'inv-doll-center';
+  const charCanvas = document.createElement('canvas');
+  charCanvas.width = 80;
+  charCanvas.height = 88;
+  charCanvas.style.imageRendering = 'pixelated';
+  const desenharBoneco = () => {
+    const c = charCanvas.getContext('2d');
+    if (!c) return;
+    c.clearRect(0, 0, charCanvas.width, charCanvas.height);
+    c.save();
+    c.imageSmoothingEnabled = false;
+    desenharAtorNinja(c, {
+      tipo: 'classe',
+      id: personagem.classe,
+      visualAprendizId: personagem.visualAprendizId,
+      x: 40,
+      y: 52,
+      direcao: 0,
+      anim: 'parado',
+      tempoSeg: performance.now() / 1000,
+      escala: 4,
+    });
+    c.restore();
+  };
+  desenharBoneco();
+  centerBox.appendChild(charCanvas);
+  paperdoll.appendChild(centerBox);
+
+  for (const pos of POSICOES_BONECO) {
+    const eq = personagem.equipamentos[pos.slot];
+    const slotEl = document.createElement('div');
+    slotEl.className = `inv-doll-slot${
+      eq ? ` rarity-bg-${eq.raridade}` : ''
+    }`;
+    slotEl.style.gridColumn = String(pos.col);
+    slotEl.style.gridRow = String(pos.row);
+    slotEl.title = ROTULOS_SLOTS[pos.slot];
+
+    // Aceita drop da mochila para equipar
+    slotEl.addEventListener('dragover', (ev) => ev.preventDefault());
+    slotEl.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      const raw = ev.dataTransfer?.getData('text/plain') ?? '';
+      if (raw.startsWith('bag:')) {
+        const uid = Number(raw.slice(4));
+        const res = equiparItem(personagem, uid);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      }
+    });
+
+    if (eq) {
+      slotEl.draggable = true;
+      slotEl.addEventListener('dragstart', (ev) => {
+        ev.dataTransfer?.setData('text/plain', `eq:${pos.slot}`);
+      });
+
+      const refHtml =
+        eq.nivelRefino > 0
+          ? `<span class="inv-slot-ref">+${eq.nivelRefino}</span>`
+          : '';
+      const totalSockets = eq.slotsCarta ?? 0;
+      const cheios = eq.cartasEncaixadas?.length ?? 0;
+      const socketsHtml =
+        totalSockets > 0
+          ? `<div class="inv-sockets">${Array.from({ length: totalSockets })
+              .map(
+                (_, i) =>
+                  `<span class="inv-socket-dot${i < cheios ? ' filled' : ''}"></span>`
+              )
+              .join('')}</div>`
+          : '';
+
+      slotEl.innerHTML = `
+        ${refHtml}
+        <img src="${iconeItem(eq.itemId)}" alt="${eq.nome}" width="32" height="32" style="image-rendering:pixelated" />
+        ${socketsHtml}
+      `;
+      vincularTooltipItem(slotEl, eq.itemId, personagem, isVip, aoCacarAqui, eq);
+      slotEl.addEventListener('click', () => {
+        const res = desequiparSlot(personagem, pos.slot);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+    } else {
+      slotEl.innerHTML = `<span style="opacity:0.55;font-size:10px">${pos.silhueta}</span>`;
+    }
+
+    paperdoll.appendChild(slotEl);
   }
 
+  equipPanel.appendChild(paperdoll);
+
+  // Direita: Mochila em grade
+  const bagPanel = document.createElement('section');
+  bagPanel.className = 'panel';
+  bagPanel.innerHTML = `
+    <div class="panel-header">
+      <h2>Mochila (${personagem.mochila.length} itens)</h2>
+      <span class="points-pill" style="${
+        pesoPercent >= 90 ? 'border-color:#e8505b;color:#ff6b6b' : ''
+      }">Peso: ${pesoAtual}/${pesoMax} (${pesoPercent}%)</span>
+    </div>
+  `;
+
+  // Aceita arrastar do boneco para desequipar
+  bagPanel.addEventListener('dragover', (ev) => ev.preventDefault());
+  bagPanel.addEventListener('drop', (ev) => {
+    ev.preventDefault();
+    const raw = ev.dataTransfer?.getData('text/plain') ?? '';
+    if (raw.startsWith('eq:')) {
+      const slot = raw.slice(3) as SlotEquipamento;
+      const res = desequiparSlot(personagem, slot);
+      ui.mensagem = res.mensagem;
+      ui.erro = !res.sucesso;
+      aoAtualizar();
+    }
+  });
+
   const tabs = document.createElement('div');
-  tabs.className = 'nav-tabs';
-  const cats: Array<{ id: 'todos' | CategoriaItem; label: string }> = [
+  tabs.className = 'tabs-bar';
+  const categorias: Array<{ id: 'todos' | CategoriaItem; label: string }> = [
     { id: 'todos', label: 'Todos' },
     { id: 'consumivel', label: 'Consumíveis' },
     { id: 'equipamento', label: 'Equipamentos' },
     { id: 'material', label: 'Materiais' },
   ];
-  for (const c of cats) {
+  for (const cat of categorias) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = ui.categoria === c.id ? 'btn btn-tab active' : 'btn btn-tab';
-    b.textContent = c.label;
+    b.className = ui.categoria === cat.id ? 'btn btn-tab active' : 'btn btn-tab';
+    b.textContent = cat.label;
     b.addEventListener('click', () => {
-      ui.categoria = c.id;
+      ui.categoria = cat.id;
       aoAtualizar();
     });
     tabs.appendChild(b);
@@ -164,11 +321,9 @@ export function renderizarMochila(
   controls.className = 'actions-row';
 
   const buscaInp = document.createElement('input');
-  buscaInp.id = 'mochila-busca';
-  buscaInp.type = 'text';
   buscaInp.className = 'name-input';
-  buscaInp.style.flex = '1';
-  buscaInp.placeholder = 'Buscar item na mochila...';
+  buscaInp.type = 'search';
+  buscaInp.placeholder = 'Buscar item...';
   buscaInp.value = ui.busca;
   buscaInp.addEventListener('input', () => {
     ui.busca = buscaInp.value;
@@ -177,18 +332,16 @@ export function renderizarMochila(
 
   const ordSelect = document.createElement('select');
   ordSelect.className = 'name-input';
-  ordSelect.style.width = '145px';
-  const opcoes: Array<{ id: OrdenacaoMochila; label: string }> = [
-    { id: 'raridade', label: 'Por Raridade' },
-    { id: 'nome', label: 'Por Nome' },
-    { id: 'peso', label: 'Por Peso' },
-    { id: 'valor', label: 'Por Valor' },
-  ];
-  for (const op of opcoes) {
+  for (const op of [
+    { v: 'raridade', l: 'Ordenar: Raridade' },
+    { v: 'nome', l: 'Ordenar: Nome' },
+    { v: 'valor', l: 'Ordenar: Valor' },
+    { v: 'peso', l: 'Ordenar: Peso' },
+  ]) {
     const o = document.createElement('option');
-    o.value = op.id;
-    o.textContent = op.label;
-    o.selected = ui.ordenarPor === op.id;
+    o.value = op.v;
+    o.textContent = op.l;
+    o.selected = ui.ordenarPor === op.v;
     ordSelect.appendChild(o);
   }
   ordSelect.addEventListener('change', () => {
@@ -196,56 +349,42 @@ export function renderizarMochila(
     aoAtualizar();
   });
 
-  const pontuacaoEquip = (it: ItemNaMochila): number => {
-    const d = buscarDefinicaoItem(it.itemId);
-    const atr = Object.values(d?.bonusAtributos ?? {}).reduce(
-      (a, b) => a + (b ?? 0),
-      0
-    );
-    return (
-      (d?.ataqueBonus ?? 0) +
-      (d?.defesaBonus ?? 0) +
-      atr * 3 +
-      it.nivelRefino * 5 +
-      it.slotsCarta * 4
-    );
-  };
-
   const btnEquiparMelhor = document.createElement('button');
   btnEquiparMelhor.type = 'button';
   btnEquiparMelhor.className = 'btn btn-tab active';
   btnEquiparMelhor.textContent = 'Equipar melhor';
   btnEquiparMelhor.addEventListener('click', () => {
-    let equipados = 0;
-    const candidatos = personagem.mochila
-      .filter((it) => it.categoria === 'equipamento')
-      .sort((a, b) => pontuacaoEquip(b) - pontuacaoEquip(a));
-    for (const cand of candidatos) {
-      const defC = buscarDefinicaoItem(cand.itemId);
-      const slotRaw = defC?.slotEquipamento;
-      if (!slotRaw) continue;
-      const slot: SlotEquipamento =
-        slotRaw === 'acessorio'
-          ? !personagem.equipamentos.acessorio1
-            ? 'acessorio1'
-            : !personagem.equipamentos.acessorio2
-              ? 'acessorio2'
-              : pontuacaoEquip(personagem.equipamentos.acessorio1) <=
-                  pontuacaoEquip(personagem.equipamentos.acessorio2)
-                ? 'acessorio1'
-                : 'acessorio2'
-          : slotRaw;
-      const atual = personagem.equipamentos[slot];
-      if (!atual || pontuacaoEquip(cand) > pontuacaoEquip(atual)) {
-        if (equiparItem(personagem, cand.uid).sucesso) {
-          equipados += 1;
-        }
+    const pontuar = (item: ItemNaMochila): number => {
+      const def = buscarDefinicaoItem(item.itemId);
+      if (!def) return 0;
+      const atrSoma = Object.values(def.bonusAtributos ?? {}).reduce(
+        (acc, v) => acc + (v ?? 0),
+        0
+      );
+      return (
+        (def.ataqueBonus ?? 0) * 2 +
+        (def.defesaBonus ?? 0) * 2 +
+        atrSoma * 3 +
+        item.nivelRefino * 10
+      );
+    };
+    let equipou = 0;
+    for (const item of [...personagem.mochila]) {
+      if (item.categoria !== 'equipamento') continue;
+      const def = buscarDefinicaoItem(item.itemId);
+      if (!def?.slotEquipamento) continue;
+      const slotAlvo: SlotEquipamento =
+        def.slotEquipamento === 'acessorio' ? 'acessorio1' : def.slotEquipamento;
+      const atual = personagem.equipamentos[slotAlvo];
+      if (!atual || pontuar(item) > pontuar(atual)) {
+        const res = equiparItem(personagem, item.uid);
+        if (res.sucesso) equipou += 1;
       }
     }
     ui.mensagem =
-      equipados > 0
-        ? `${equipados} equipamento(s) melhorado(s) equipado(s)!`
-        : 'Você já está com os melhores equipamentos disponíveis.';
+      equipou > 0
+        ? `Equipou ${equipou} item(ns) melhor(es)!`
+        : 'Você já está com os melhores itens equipados.';
     ui.erro = false;
     aoAtualizar();
   });
@@ -260,140 +399,73 @@ export function renderizarMochila(
     ui.ordenarPor
   );
 
-  const bagList = document.createElement('div');
-  bagList.className = 'slots-list';
+  const bagGrid = document.createElement('div');
+  bagGrid.className = 'inv-grid';
 
   if (itensFiltrados.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'bot-hint';
+    empty.style.gridColumn = '1 / -1';
     empty.textContent = 'Nenhum item encontrado com esse filtro.';
-    bagList.appendChild(empty);
+    bagGrid.appendChild(empty);
   } else {
     for (const item of itensFiltrados) {
-      const def = buscarDefinicaoItem(item.itemId);
-      const refinoTxt = item.nivelRefino > 0 ? `+${item.nivelRefino} ` : '';
-      const qtdTxt = item.quantidade > 1 ? ` x${item.quantidade}` : '';
-      const encantoTxt = item.encanto
-        ? ` · <span style="color:#b57cf0">+${item.encanto.valor} ${item.encanto.atributo.slice(0, 3).toUpperCase()} (Encanto)</span>`
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = `inv-slot rarity-bg-${item.raridade}`;
+      slot.draggable = true;
+      slot.addEventListener('dragstart', (ev) => {
+        ev.dataTransfer?.setData('text/plain', `bag:${item.uid}`);
+      });
+
+      const refHtml =
+        item.nivelRefino > 0
+          ? `<span class="inv-slot-ref">+${item.nivelRefino}</span>`
+          : '';
+      const qtyHtml =
+        item.quantidade > 1
+          ? `<span class="inv-slot-qty">${item.quantidade}</span>`
+          : '';
+      const lockHtml = item.travado
+        ? `<span class="inv-slot-lock" title="Travado">🔒</span>`
         : '';
-      const infoExtras =
-        item.categoria === 'equipamento'
-          ? ` · ${item.slotsCarta} slots carta${encantoTxt}`
+
+      const totalSockets = item.slotsCarta ?? 0;
+      const cheios = item.cartasEncaixadas?.length ?? 0;
+      const socketsHtml =
+        item.categoria === 'equipamento' && totalSockets > 0
+          ? `<div class="inv-sockets">${Array.from({ length: totalSockets })
+              .map(
+                (_, i) =>
+                  `<span class="inv-socket-dot${i < cheios ? ' filled' : ''}"></span>`
+              )
+              .join('')}</div>`
           : '';
 
-      const row = document.createElement('div');
-      row.className = 'slot-row';
-
-      let compHtml = '';
-      if (item.categoria === 'equipamento' && def?.slotEquipamento) {
-        const slotComp: SlotEquipamento =
-          def.slotEquipamento === 'acessorio' ? 'acessorio1' : def.slotEquipamento;
-        const atualEq = personagem.equipamentos[slotComp];
-        const dAtq =
-          (def.ataqueBonus ?? 0) -
-          (atualEq ? (buscarDefinicaoItem(atualEq.itemId)?.ataqueBonus ?? 0) : 0);
-        const dDef =
-          (def.defesaBonus ?? 0) -
-          (atualEq ? (buscarDefinicaoItem(atualEq.itemId)?.defesaBonus ?? 0) : 0);
-        const partes: string[] = [];
-        if (dAtq !== 0) {
-          partes.push(
-            `<span style="color:${dAtq > 0 ? '#8fdc5a' : '#ff6b6b'}">ATQ ${
-              dAtq > 0 ? `+${dAtq} ▲` : `${dAtq} ▼`
-            }</span>`
-          );
-        }
-        if (dDef !== 0) {
-          partes.push(
-            `<span style="color:${dDef > 0 ? '#8fdc5a' : '#ff6b6b'}">DEF ${
-              dDef > 0 ? `+${dDef} ▲` : `${dDef} ▼`
-            }</span>`
-          );
-        }
-        if (partes.length > 0) {
-          compHtml = `<span>Comparação: ${partes.join(' · ')}</span>`;
-        }
-      }
-
-      const meta = document.createElement('div');
-      meta.className = 'slot-meta';
-      meta.innerHTML = `
-        <strong style="display:flex;align-items:center;gap:6px">${criarHtmlIconeItem(
-          item.itemId,
-          item.raridade
-        )} <span class="rarity-${item.raridade}">${refinoTxt}${item.nome}</span>${qtdTxt}</strong>
-        <span>${ROTULOS_RARIDADE[item.raridade]} · Peso ${
-          item.pesoUnitario * item.quantidade
-        }${infoExtras} · Venda: ${
-          (def?.valorVenda ?? 5) + item.nivelRefino * 15
-        } Coroas</span>
-        ${compHtml}
+      slot.innerHTML = `
+        ${refHtml}
+        ${lockHtml}
+        <img src="${iconeItem(item.itemId)}" alt="${item.nome}" width="32" height="32" style="image-rendering:pixelated;object-fit:contain" />
+        ${socketsHtml}
+        ${qtyHtml}
       `;
 
-      const btns = document.createElement('div');
-      btns.className = 'slot-buttons';
+      vincularTooltipItem(slot, item.itemId, personagem, isVip, aoCacarAqui, item);
 
-      if (item.categoria === 'consumivel') {
-        const btnUsar = document.createElement('button');
-        btnUsar.type = 'button';
-        btnUsar.className = 'btn';
-        btnUsar.textContent = 'Usar';
-        btnUsar.addEventListener('click', () => {
-          const res = usarConsumivel(personagem, item.uid);
-          ui.mensagem = res.mensagem;
-          ui.erro = !res.sucesso;
-          aoAtualizar();
-        });
-        btns.appendChild(btnUsar);
-      }
-
-      if (item.categoria === 'equipamento') {
-        const btnEquip = document.createElement('button');
-        btnEquip.type = 'button';
-        btnEquip.className = 'btn';
-        btnEquip.textContent = 'Equipar';
-        btnEquip.addEventListener('click', () => {
-          const res = equiparItem(personagem, item.uid);
-          ui.mensagem = res.mensagem;
-          ui.erro = !res.sucesso;
-          aoAtualizar();
-        });
-        btns.appendChild(btnEquip);
-      }
-
-      const btnVender = document.createElement('button');
-      btnVender.type = 'button';
-      btnVender.className = 'btn';
-      btnVender.textContent = 'Vender 1';
-      btnVender.addEventListener('click', () => {
-        const res = venderItemMochila(personagem, item.uid, 1);
-        ui.mensagem = res.mensagem;
-        ui.erro = !res.sucesso;
-        aoAtualizar();
+      slot.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        abrirMenuItem(ev.clientX, ev.clientY, item);
       });
-      btns.appendChild(btnVender);
+      slot.addEventListener('click', (ev) => {
+        const rect = slot.getBoundingClientRect();
+        abrirMenuItem(ev.clientX || rect.left, ev.clientY || rect.bottom, item);
+      });
 
-      if (isVip) {
-        const btnGuardar = document.createElement('button');
-        btnGuardar.type = 'button';
-        btnGuardar.className = 'btn';
-        btnGuardar.textContent = 'Guardar';
-        btnGuardar.addEventListener('click', () => {
-          const res = depositarNoArmazem(personagem, armazem, item.uid, isVip);
-          ui.mensagem = res.mensagem;
-          ui.erro = !res.sucesso;
-          aoAtualizar();
-        });
-        btns.appendChild(btnGuardar);
-      }
-
-      row.append(meta, btns);
-      vincularTooltipItem(row, item.itemId, personagem, isVip, aoCacarAqui);
-      bagList.appendChild(row);
+      bagGrid.appendChild(slot);
     }
   }
 
-  bagPanel.appendChild(bagList);
+  bagPanel.appendChild(bagGrid);
 
   const feedback = document.createElement('div');
   feedback.className = ui.erro ? 'feedback error' : 'feedback';
@@ -403,6 +475,7 @@ export function renderizarMochila(
   // Armazém Remoto (VIP)
   const storageBox = document.createElement('div');
   storageBox.className = 'panel';
+  storageBox.style.marginTop = '10px';
   storageBox.innerHTML = `<div class="panel-header"><h2>Armazém Remoto ${
     isVip ? '(VIP Ativo)' : '(Exclusivo VIP)'
   }</h2></div>`;
@@ -410,39 +483,42 @@ export function renderizarMochila(
   if (!isVip) {
     const h = document.createElement('div');
     h.className = 'bot-hint';
-    h.textContent = 'Assine o VIP na aba VIP para guardar e retirar itens de qualquer lugar.';
+    h.textContent = 'Assine o VIP na aba Mais > VIP para guardar itens de qualquer lugar.';
     storageBox.appendChild(h);
   } else if (armazem.length === 0) {
     const h = document.createElement('div');
     h.className = 'bot-hint';
-    h.textContent = 'Armazém vazio.';
+    h.textContent = 'Armazém vazio. Use "Guardar" no menu do item.';
     storageBox.appendChild(h);
   } else {
     const stList = document.createElement('div');
     stList.className = 'slots-list';
-    for (const st of armazem) {
-      const r = document.createElement('div');
-      r.className = 'slot-row';
-      r.innerHTML = `<div class="slot-meta"><strong>${st.nome}${
-        st.quantidade > 1 ? ` x${st.quantidade}` : ''
-      }</strong><span>${ROTULOS_RARIDADE[st.raridade]}</span></div>`;
+    for (const item of armazem) {
+      const row = document.createElement('div');
+      row.className = 'slot-row';
+      row.innerHTML = `<div class="slot-meta"><strong style="display:flex;align-items:center;gap:6px">${criarHtmlIconeItem(
+        item.itemId,
+        item.raridade
+      )} <span class="rarity-${item.raridade}">${item.nome}</span> x${
+        item.quantidade
+      }</strong></div>`;
       const btnRet = document.createElement('button');
       btnRet.type = 'button';
       btnRet.className = 'btn';
       btnRet.textContent = 'Retirar';
       btnRet.addEventListener('click', () => {
-        const res = retirarDoArmazem(personagem, armazem, st.uid, isVip);
+        const res = retirarDoArmazem(personagem, armazem, item.uid, isVip);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();
       });
-      r.appendChild(btnRet);
-      stList.appendChild(r);
+      row.appendChild(btnRet);
+      stList.appendChild(row);
     }
     storageBox.appendChild(stList);
   }
   bagPanel.appendChild(storageBox);
 
-  grid.appendChild(bagPanel);
-  container.appendChild(grid);
+  layout.append(equipPanel, bagPanel);
+  container.appendChild(layout);
 }

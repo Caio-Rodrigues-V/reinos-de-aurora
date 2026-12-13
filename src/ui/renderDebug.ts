@@ -1,6 +1,8 @@
 import {
   gerarTabelaBalanceamento,
+  simularTodasClasses,
   simularUmaHoraCaca,
+  type RelatorioJornada,
   type ResultadoSimulacao1Hora,
 } from '../game/balance';
 import type { ConfiguracaoBot } from '../game/bot';
@@ -13,6 +15,7 @@ import { desenharMiniaturaMapaNinja } from './art/ninjaArt';
 export interface EstadoDebugUi {
   velocidade10x: boolean;
   ultimoResultado1h: ResultadoSimulacao1Hora | null;
+  relatoriosJornada?: RelatorioJornada[] | null;
   mensagem: string;
 }
 
@@ -106,6 +109,11 @@ export function renderizarPainelDebug(
       );
       ui.mensagem = 'Simulação de 1 hora (14.400 ticks) concluída.';
       aoAtualizar();
+    }),
+    criarBotao('Simular Jornada 1–99 (6 classes)', false, () => {
+      ui.relatoriosJornada = simularTodasClasses({ maxHoras: 60 });
+      ui.mensagem = 'Simulação de jornada 1–99 concluída para as 6 classes.';
+      aoAtualizar();
     })
   );
 
@@ -161,6 +169,46 @@ export function renderizarPainelDebug(
     </table>
   `;
   panel.appendChild(tableWrap);
+
+  if (ui.relatoriosJornada && ui.relatoriosJornada.length > 0) {
+    const jWrap = document.createElement('div');
+    jWrap.className = 'debug-table-wrap';
+    jWrap.style.marginTop = '12px';
+    jWrap.innerHTML = `
+      <h3 style="margin-bottom:6px">Comparativo Jornada 1–99 (6 classes)</h3>
+      <table class="debug-table">
+        <thead>
+          <tr>
+            <th>Classe</th>
+            <th>Nv. Final</th>
+            <th>Horas</th>
+            <th>Mortes</th>
+            <th>Coroas</th>
+            <th>Raros</th>
+            <th>Cartas</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ui.relatoriosJornada
+            .map(
+              (r) => `
+            <tr>
+              <td><strong>${r.classeNome}</strong></td>
+              <td>${r.nivelFinal}</td>
+              <td><strong>${r.horasTotal} h</strong></td>
+              <td>${r.mortesTotal}</td>
+              <td>${r.coroasTotal.toLocaleString('pt-BR')}</td>
+              <td>${r.dropsRarosTotal}</td>
+              <td>${r.cartasTotal}</td>
+            </tr>
+          `
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+    panel.appendChild(jWrap);
+  }
 
   const msg = document.createElement('div');
   msg.className = 'feedback';

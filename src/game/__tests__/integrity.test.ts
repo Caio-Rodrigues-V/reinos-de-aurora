@@ -1,8 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARTE_MAPAS } from '../data/arte';
 import { CATALOGO_CARTAS } from '../data/cards';
 import { CATALOGO_CLASSES } from '../data/classes';
+import { ICONE_ITEM } from '../data/itemIcones';
 import {
+  CATALOGO_ITENS,
   ITENS_LOJA_CIDADE,
   RECEITAS_FERREIRO,
   buscarDefinicaoItem,
@@ -94,6 +98,19 @@ describe('Integridade de dados do Reinos de Aurora', () => {
           `Monstro/Chefe "${m.id}" no mapa "${mapa.id}" não tem carta em CATALOGO_CARTAS`
         ).toBeDefined();
       }
+    }
+  });
+
+  it('todo item em CATALOGO_ITENS tem ícone em ICONE_ITEM e o arquivo PNG existe', () => {
+    for (const item of Object.values(CATALOGO_ITENS)) {
+      const iconUrl = ICONE_ITEM[item.id];
+      expect(iconUrl, `Item "${item.id}" sem ícone em ICONE_ITEM`).toBeTruthy();
+      const rel = iconUrl.replace(/^\//, '');
+      const fullPath = path.resolve(process.cwd(), 'public', rel);
+      expect(
+        fs.existsSync(fullPath),
+        `PNG não encontrado para "${item.id}": ${fullPath}`
+      ).toBe(true);
     }
   });
 });

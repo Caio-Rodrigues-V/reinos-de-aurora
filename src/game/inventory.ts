@@ -289,6 +289,9 @@ export function venderItemMochila(
   if (!item || quantidade <= 0 || item.quantidade < quantidade) {
     return { sucesso: false, mensagem: 'Quantidade inválida para venda.' };
   }
+  if (item.travado) {
+    return { sucesso: false, mensagem: `${item.nome} está travado! Destrave antes de vender.` };
+  }
 
   const def = buscarDefinicaoItem(item.itemId);
   const valorUnitario =
@@ -490,6 +493,23 @@ export function encantarEquipamento(
     sucesso: true,
     mensagem: `${item.nome} encantado com +${rVal.valor} ${ROTULOS_ATRIBUTO_ENCANTO[atributo]}!`,
     proximaSeed: rVal.proximaSeed,
+  };
+}
+
+export function alternarTravaItem(
+  personagem: Personagem,
+  uid: number
+): { sucesso: boolean; mensagem: string } {
+  const item = personagem.mochila.find((i) => i.uid === uid);
+  if (!item) {
+    return { sucesso: false, mensagem: 'Item não encontrado na mochila.' };
+  }
+  item.travado = !item.travado;
+  return {
+    sucesso: true,
+    mensagem: item.travado
+      ? `${item.nome} travado.`
+      : `${item.nome} destravado.`,
   };
 }
 

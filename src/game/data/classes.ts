@@ -335,7 +335,7 @@ const BASE_CLASSES: Record<string, DefinicaoClasseCompleta> = {
     },
     habilidades: skillsDaClasse('arcanista'),
     perfilBotSugerido: {
-      modo: 'so_habilidades',
+      modo: 'habilidades_e_basico',
       rotacaoHabilidades: ['chuva-de-brasas', 'seta-de-brasa', 'lanca-de-gelo'],
       reservaSpBuffs: 15,
       pocaoHpPercent: 55,

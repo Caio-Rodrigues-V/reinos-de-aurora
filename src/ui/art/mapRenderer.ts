@@ -6,6 +6,7 @@ import {
 } from '../../game/combat';
 import { ARTE_MAPAS, type TipoFxNinja } from '../../game/data/arte';
 import { buscarMapaPorId } from '../../game/data/maps';
+import { iconeItem } from '../../game/data/itemIcones';
 import { iconeSkill } from '../../game/data/skillIcones';
 import { buscarMascotePorId } from '../../game/pets';
 import type { Personagem } from '../../game/types';
@@ -500,10 +501,15 @@ export class RenderizadorMapa60fps {
           ctx.globalAlpha = pulso;
           ctx.fillStyle = corRar;
           ctx.beginPath();
-          ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+          ctx.arc(sx, sy, 6, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
-          ctx.fillRect(sx - 2, sy - 2, 4, 4);
+          const imgDrop = obterImagemUrl(iconeItem(loot.itemId));
+          if (imgDrop) {
+            ctx.drawImage(imgDrop, sx - 6, sy - 6, 12, 12);
+          } else {
+            ctx.fillRect(sx - 2, sy - 2, 4, 4);
+          }
           ctx.restore();
           ctx.save();
           ctx.translate(sx, sy - 6);
