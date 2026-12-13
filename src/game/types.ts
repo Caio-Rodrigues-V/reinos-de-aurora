@@ -83,6 +83,7 @@ export interface ItemNaMochila {
   nivelRefino: number;
   slotsCarta: number;
   cartasEncaixadas: string[];
+  encanto?: { atributo: AtributoId; valor: number };
 }
 
 export type EquipamentosPersonagem = Record<

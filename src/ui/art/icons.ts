@@ -4,6 +4,10 @@ import {
   type RaridadeItem,
 } from '../../game/data/items';
 import {
+  buscarConjuntoPorItemId,
+  contarPecasConjuntoEquipadas,
+} from '../../game/data/sets';
+import {
   chanceRealDropJogador,
   indiceFontes,
   melhoresFontesItem,
@@ -135,10 +139,27 @@ export function vincularTooltipItem(
     const todasFontes = indiceFontes()[itemId];
     const cor = COR_RARIDADE_ICONE[def.raridade];
 
+    const conjunto = buscarConjuntoPorItemId(itemId);
+    const setHtml = conjunto
+      ? (() => {
+          const eqCount = contarPecasConjuntoEquipadas(personagem, conjunto);
+          const cor2 = eqCount >= 2 ? '#8fdc5a' : '#9aa6c8';
+          const cor4 = eqCount >= 4 ? '#8fdc5a' : '#9aa6c8';
+          return `
+            <div style="margin-bottom:6px;padding:4px 6px;background:rgba(255,255,255,0.04);border-radius:4px">
+              <div style="font-weight:bold;color:#ffd75e">${conjunto.nome} ${eqCount}/${conjunto.pecas.length}</div>
+              <div style="font-size:11px;color:${cor2}">${conjunto.descricao2}</div>
+              <div style="font-size:11px;color:${cor4}">${conjunto.descricao4}</div>
+            </div>
+          `;
+        })()
+      : '';
+
     box.innerHTML = `
       <div style="font-weight:bold;color:${cor}">${def.nome}</div>
       <div style="font-size:11px;color:#9aa6c8;margin-bottom:4px">${ROTULOS_RARIDADE[def.raridade]} · ${def.categoria}</div>
       <div style="margin-bottom:6px">${def.descricao}</div>
+      ${setHtml}
       <div style="font-weight:bold;color:#ffd75e;font-size:11px;margin-bottom:3px">Onde conseguir:</div>
     `;
 

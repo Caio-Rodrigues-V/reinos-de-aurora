@@ -7,8 +7,9 @@ import {
   type SlotEquipamento,
 } from './data/items';
 import { calcularHpMaximo, calcularSpMaximo } from './formulas';
-import { proximoRng } from './rng';
+import { proximoRng, rngInteiro } from './rng';
 import type {
+  AtributoId,
   EquipamentosPersonagem,
   ItemNaMochila,
   Personagem,
@@ -425,6 +426,70 @@ export function refinarItem(
     sucesso: false,
     mensagem: `Falhou! ${item.nome} não quebrou e recuou para +${item.nivelRefino}.`,
     proximaSeed: r.proximaSeed,
+  };
+}
+
+const ATRIBUTOS_ENCANTO: AtributoId[] = [
+  'forca',
+  'agilidade',
+  'vitalidade',
+  'inteligencia',
+  'destreza',
+  'sorte',
+];
+
+const ROTULOS_ATRIBUTO_ENCANTO: Record<AtributoId, string> = {
+  forca: 'FOR',
+  agilidade: 'AGI',
+  vitalidade: 'VIT',
+  inteligencia: 'INT',
+  destreza: 'DES',
+  sorte: 'SOR',
+};
+
+export function encantarEquipamento(
+  personagem: Personagem,
+  uid: number,
+  seed: number
+): { sucesso: boolean; mensagem: string; proximaSeed: number } {
+  const item =
+    personagem.mochila.find((i) => i.uid === uid) ??
+    Object.values(personagem.equipamentos).find((e) => e?.uid === uid);
+
+  if (!item || item.categoria !== 'equipamento') {
+    return {
+      sucesso: false,
+      mensagem: 'Selecione um equipamento válido para encantar.',
+      proximaSeed: seed,
+    };
+  }
+  if (item.nivelRefino < 7) {
+    return {
+      sucesso: false,
+      mensagem: `${item.nome} precisa estar pelo menos +7 para receber encantamento.`,
+      proximaSeed: seed,
+    };
+  }
+  if (contarItemPorId(personagem, 'pedra-encanto') < 1) {
+    return {
+      sucesso: false,
+      mensagem: 'Falta 1x Pedra de Encanto.',
+      proximaSeed: seed,
+    };
+  }
+
+  consumirItemPorId(personagem, 'pedra-encanto', 1);
+  const rAtr = rngInteiro(seed, 0, ATRIBUTOS_ENCANTO.length - 1);
+  const minVal = item.nivelRefino >= 9 ? 3 : 2;
+  const maxVal = item.nivelRefino >= 9 ? 6 : 5;
+  const rVal = rngInteiro(rAtr.proximaSeed, minVal, maxVal);
+  const atributo = ATRIBUTOS_ENCANTO[rAtr.valor];
+  item.encanto = { atributo, valor: rVal.valor };
+
+  return {
+    sucesso: true,
+    mensagem: `${item.nome} encantado com +${rVal.valor} ${ROTULOS_ATRIBUTO_ENCANTO[atributo]}!`,
+    proximaSeed: rVal.proximaSeed,
   };
 }
 

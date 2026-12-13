@@ -11,6 +11,7 @@ import {
   comprarItemLoja,
   contarItemPorId,
   criarItemReceita,
+  encantarEquipamento,
   obterRequisitosRefino,
   refinarItem,
   venderTodosMateriais,
@@ -361,6 +362,34 @@ export function renderizarCidade(
 
       infoBox.appendChild(btnRefinar);
       forgePanel.appendChild(infoBox);
+
+      const qtdPedraEncanto = contarItemPorId(personagem, 'pedra-encanto');
+      const encBox = document.createElement('div');
+      encBox.className = 'slot-row';
+      encBox.innerHTML = `
+        <div class="slot-meta">
+          <strong>Encantamento (+7 ou superior)</strong>
+          <span>${
+            itemAlvo.encanto
+              ? `Atual: +${itemAlvo.encanto.valor} ${itemAlvo.encanto.atributo.toUpperCase()} · `
+              : ''
+          }Pedras de Encanto: ${qtdPedraEncanto}</span>
+        </div>
+      `;
+      const btnEncantar = document.createElement('button');
+      btnEncantar.type = 'button';
+      btnEncantar.className = 'btn';
+      btnEncantar.textContent = itemAlvo.encanto ? 'Reencantar' : 'Encantar';
+      btnEncantar.disabled = itemAlvo.nivelRefino < 7 || qtdPedraEncanto < 1;
+      btnEncantar.addEventListener('click', () => {
+        const res = encantarEquipamento(personagem, itemAlvo.uid, estadoCaca.seed);
+        estadoCaca.seed = res.proximaSeed;
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+      encBox.appendChild(btnEncantar);
+      forgePanel.appendChild(encBox);
     }
   }
 

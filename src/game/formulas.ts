@@ -2,6 +2,11 @@ import { calcularBonusAlbum, type BonusAlbumTotal } from './cards';
 import { DEFINICOES_CLASSES } from './data/attributes';
 import { buscarCartaPorId } from './data/cards';
 import {
+  CONJUNTOS_EQUIPAMENTO,
+  contarPecasConjuntoEquipadas,
+  type BonusConjunto,
+} from './data/sets';
+import {
   CATALOGO_CLASSES,
   TRANSCENDIDAS_POR_SEGUNDA,
   buscarHabilidadeClasse,
@@ -107,6 +112,10 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
       bonus.atributos.sorte += def.bonusAtributos.sorte ?? 0;
     }
 
+    if (item.encanto) {
+      bonus.atributos[item.encanto.atributo] += item.encanto.valor;
+    }
+
     for (const cartaId of item.cartasEncaixadas ?? []) {
       const carta = buscarCartaPorId(cartaId);
       if (!carta) continue;
@@ -124,6 +133,27 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
         bonus.atributos.sorte += ef.bonusAtributos.sorte ?? 0;
       }
     }
+  }
+
+  const aplicarBonusConjunto = (bc: BonusConjunto) => {
+    bonus.ataque += bc.ataque ?? 0;
+    bonus.defesa += bc.defesa ?? 0;
+    bonus.critico += bc.critico ?? 0;
+    bonus.esquiva += bc.esquiva ?? 0;
+    if (bc.atributos) {
+      bonus.atributos.forca += bc.atributos.forca ?? 0;
+      bonus.atributos.agilidade += bc.atributos.agilidade ?? 0;
+      bonus.atributos.vitalidade += bc.atributos.vitalidade ?? 0;
+      bonus.atributos.inteligencia += bc.atributos.inteligencia ?? 0;
+      bonus.atributos.destreza += bc.atributos.destreza ?? 0;
+      bonus.atributos.sorte += bc.atributos.sorte ?? 0;
+    }
+  };
+
+  for (const conjunto of CONJUNTOS_EQUIPAMENTO) {
+    const pecas = contarPecasConjuntoEquipadas(personagem, conjunto);
+    if (pecas >= 2) aplicarBonusConjunto(conjunto.bonus2);
+    if (pecas >= 4) aplicarBonusConjunto(conjunto.bonus4);
   }
 
   return bonus;

@@ -273,9 +273,12 @@ export function renderizarMochila(
       const def = buscarDefinicaoItem(item.itemId);
       const refinoTxt = item.nivelRefino > 0 ? `+${item.nivelRefino} ` : '';
       const qtdTxt = item.quantidade > 1 ? ` x${item.quantidade}` : '';
+      const encantoTxt = item.encanto
+        ? ` · <span style="color:#b57cf0">+${item.encanto.valor} ${item.encanto.atributo.slice(0, 3).toUpperCase()} (Encanto)</span>`
+        : '';
       const infoExtras =
         item.categoria === 'equipamento'
-          ? ` · ${item.slotsCarta} slots carta`
+          ? ` · ${item.slotsCarta} slots carta${encantoTxt}`
           : '';
 
       const row = document.createElement('div');

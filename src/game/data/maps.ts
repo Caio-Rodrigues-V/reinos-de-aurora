@@ -106,6 +106,7 @@ export const MAPAS: DefinicaoMapa[] = [
         tabelaDrops: [
           { itemId: 'casca-aspera', nome: 'Casca Áspera', chancePercent: 28 },
           { itemId: 'adaga-lixa', nome: 'Adaga de Casca', chancePercent: 2.5 },
+          { itemId: 'bota-aurora', nome: 'Botas da Aurora', chancePercent: 2 },
         ],
       },
     ],
@@ -157,6 +158,7 @@ export const MAPAS: DefinicaoMapa[] = [
         tabelaDrops: [
           { itemId: 'presa-cinza', nome: 'Presa Cinzenta', chancePercent: 32 },
           { itemId: 'couro-leve', nome: 'Couro de Caçador', chancePercent: 3 },
+          { itemId: 'bota-lobo', nome: 'Botas de Pele de Lobo', chancePercent: 2 },
         ],
       },
       {
@@ -258,6 +260,7 @@ export const MAPAS: DefinicaoMapa[] = [
         tabelaDrops: [
           { itemId: 'nucleo-argila', nome: 'Núcleo de Argila', chancePercent: 28 },
           { itemId: 'escudo-pedra', nome: 'Escudo de Pedra', chancePercent: 1.5 },
+          { itemId: 'armadura-solis-set', nome: 'Couraça de Solis', chancePercent: 1.5 },
         ],
       },
       {
@@ -357,6 +360,8 @@ export const MAPAS: DefinicaoMapa[] = [
         tabelaDrops: [
           { itemId: 'prisma-aurora', nome: 'Prisma da Aurora', chancePercent: 18 },
           { itemId: 'amuleto-prisma', nome: 'Amuleto Prismático', chancePercent: 0.8 },
+          { itemId: 'elmo-bruma-set', nome: 'Elmo da Bruma', chancePercent: 1.4 },
+          { itemId: 'pedra-encanto', nome: 'Pedra de Encanto', chancePercent: 1.2 },
         ],
       },
     ],
@@ -458,6 +463,10 @@ export const MAPAS: DefinicaoMapa[] = [
       tabelaDrops: [
         { itemId: 'coroa-brejo', nome: 'Coroa do Brejo', chancePercent: 100 },
         { itemId: 'anel-brejo-epico', nome: 'Anel do Brejo', chancePercent: 10 },
+        { itemId: 'capa-brejo-set', nome: 'Capa do Brejo', chancePercent: 15 },
+        { itemId: 'bota-brejo-set', nome: 'Botas do Brejo', chancePercent: 15 },
+        { itemId: 'escudo-brejo-set', nome: 'Escudo do Brejo', chancePercent: 15 },
+        { itemId: 'pedra-encanto', nome: 'Pedra de Encanto', chancePercent: 20 },
       ],
     },
   },
@@ -622,6 +631,9 @@ export const MAPAS: DefinicaoMapa[] = [
       tabelaDrops: [
         { itemId: 'lamina-espelho-boss', nome: 'Estilhaço Real', chancePercent: 100 },
         { itemId: 'armadura-vidro-epica', nome: 'Couraça de Cristal', chancePercent: 10 },
+        { itemId: 'lamina-cristal-set', nome: 'Lâmina de Cristal', chancePercent: 15 },
+        { itemId: 'elmo-cristal-set', nome: 'Elmo de Cristal', chancePercent: 15 },
+        { itemId: 'pedra-encanto', nome: 'Pedra de Encanto', chancePercent: 25 },
       ],
     },
   },
@@ -786,6 +798,10 @@ export const MAPAS: DefinicaoMapa[] = [
       tabelaDrops: [
         { itemId: 'alma-forja', nome: 'Alma da Forja', chancePercent: 100 },
         { itemId: 'machado-vulcao-epico', nome: 'Malho Vulcânico', chancePercent: 10 },
+        { itemId: 'armadura-vulcao-set', nome: 'Armadura Vulcânica', chancePercent: 15 },
+        { itemId: 'manto-vulcao-set', nome: 'Manto de Brasas', chancePercent: 15 },
+        { itemId: 'bota-vulcao-set', nome: 'Botas de Obsidiana', chancePercent: 15 },
+        { itemId: 'pedra-encanto', nome: 'Pedra de Encanto', chancePercent: 30 },
       ],
     },
   },
@@ -868,6 +884,8 @@ export const MAPAS: DefinicaoMapa[] = [
       tabelaDrops: [
         { itemId: 'essencia-estelar-boss', nome: 'Essência Estelar', chancePercent: 100 },
         { itemId: 'coroa-estelar-epica', nome: 'Coroa Estelar', chancePercent: 10 },
+        { itemId: 'manto-estelar-set', nome: 'Manto Estelar', chancePercent: 15 },
+        { itemId: 'pedra-encanto', nome: 'Pedra de Encanto', chancePercent: 35 },
       ],
     },
   },
