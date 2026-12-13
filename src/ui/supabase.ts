@@ -306,26 +306,21 @@ export async function criarPersonagemNuvem(
 
 export async function sincronizarPersonagemNuvem(
   characterId: string,
-  save: SaveJogo
-): Promise<{ sucesso: boolean; mensagem: string }> {
-  const sb = obterSupabase();
-  if (!sb) {
-    return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  _save: SaveJogo,
+  resumo?: import('../game/actions').ResumoSincronizacao
+): Promise<{ sucesso: boolean; mensagem: string; saveServidor?: SaveJogo }> {
+  const resp = await enviarAcaoServidor(characterId, {
+    tipo: 'sincronizar',
+    resumo,
+  });
+  if (!resp) {
+    return { sucesso: false, mensagem: 'Falha ao sincronizar com o servidor.' };
   }
-
-  const { error } = await sb
-    .from('characters')
-    .update({
-      nome: save.personagem.nome,
-      data: save,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', characterId);
-
-  if (error) {
-    return { sucesso: false, mensagem: error.message };
-  }
-  return { sucesso: true, mensagem: 'Sincronizado com a nuvem.' };
+  return {
+    sucesso: resp.sucesso,
+    mensagem: resp.mensagem,
+    saveServidor: resp.save,
+  };
 }
 
 export async function excluirPersonagemNuvem(

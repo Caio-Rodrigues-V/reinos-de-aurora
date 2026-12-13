@@ -27,10 +27,13 @@ Deno.serve(async (req: Request) => {
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+    const supabaseServiceKey =
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? supabaseAnonKey;
 
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
+    const adminSupabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const {
       data: { user },
@@ -80,7 +83,24 @@ Deno.serve(async (req: Request) => {
 
     const resultado = executarAcaoServidor(save, body.acao, Date.now());
 
-    const { error: updateError } = await supabase
+    if (!resultado.sucesso && body.acao.tipo === 'sincronizar') {
+      await adminSupabase.from('suspeitas').insert({
+        user_id: user.id,
+        character_id: body.characterId,
+        motivo: resultado.mensagem,
+        resumo: body.acao.resumo ?? null,
+      });
+      return new Response(
+        JSON.stringify({
+          sucesso: false,
+          mensagem: resultado.mensagem,
+          save,
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const { error: updateError } = await adminSupabase
       .from('characters')
       .update({
         nome: resultado.save.personagem.nome,

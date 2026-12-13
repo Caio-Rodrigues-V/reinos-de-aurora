@@ -6,7 +6,9 @@ import {
   processarTickCombate,
   selecionarMapa,
 } from './combat';
-import type { SlotEquipamento } from './data/items';
+import { buscarDefinicaoItem, type SlotEquipamento } from './data/items';
+import { buscarMapaPorId } from './data/maps';
+import { calcularEstatisticas } from './formulas';
 import {
   comprarItemLoja,
   desequiparSlot,
@@ -30,8 +32,19 @@ import {
 } from './skills';
 import type { AtributoId, ClasseId } from './types';
 
+export interface ResumoSincronizacao {
+  mapaId: string;
+  duracaoSeg: number;
+  abatesPorMonstro: Record<string, number>;
+  itensColetados: Array<{ itemId: string; quantidade: number }>;
+  coroasGanhas: number;
+  coroasGastas: number;
+  nivelBase: number;
+  nivelClasse: number;
+}
+
 export type AcaoJogo =
-  | { tipo: 'sincronizar' }
+  | { tipo: 'sincronizar'; resumo?: ResumoSincronizacao }
   | { tipo: 'trocar_mapa'; mapaId: string }
   | { tipo: 'alternar_caca'; ligar?: boolean }
   | { tipo: 'distribuir_atributo'; atributo: AtributoId }
@@ -63,6 +76,81 @@ export interface RespostaAcaoServidor {
 }
 
 const MAX_TICKS_CATCHUP = 14400; // até 1 hora por sincronização
+
+export function validarResumoSincronizacao(
+  save: SaveJogo,
+  resumo: ResumoSincronizacao
+): { valido: boolean; motivo?: string } {
+  const mapa = buscarMapaPorId(resumo.mapaId);
+  if (!mapa || mapa.id !== resumo.mapaId) {
+    return { valido: false, motivo: 'Mapa inválido na sincronização.' };
+  }
+  if (resumo.duracaoSeg < 1 || resumo.duracaoSeg > 3600) {
+    return { valido: false, motivo: 'Janela de tempo inválida.' };
+  }
+
+  const monstrosMapa = [...mapa.monstros, mapa.chefe];
+  const idsMonstros = new Set(monstrosMapa.map((m) => m.id));
+  const idsDrops = new Set(
+    monstrosMapa.flatMap((m) => m.tabelaDrops.map((d) => d.itemId))
+  );
+
+  const stats = calcularEstatisticas(save.personagem, save.diarioAbates);
+  const dps =
+    Math.max(stats.ataqueFisico, stats.ataqueMagico) *
+    Math.max(1, stats.velocidadeAtaque);
+  const minHpMonstro = Math.max(
+    10,
+    Math.min(...mapa.monstros.map((m) => m.hpMaximo))
+  );
+  const abatesMaxPorSeg = Math.min(2, Math.max(0.25, dps / minHpMonstro));
+  const maxAbatesPermitidos = Math.ceil(
+    abatesMaxPorSeg * resumo.duracaoSeg * 1.2 + 5
+  );
+
+  let totalAbates = 0;
+  for (const [mId, qtd] of Object.entries(resumo.abatesPorMonstro)) {
+    if (!idsMonstros.has(mId) || qtd < 0) {
+      return {
+        valido: false,
+        motivo: `Monstro ${mId} incompatível com ${mapa.nome}.`,
+      };
+    }
+    totalAbates += qtd;
+  }
+  if (totalAbates > maxAbatesPermitidos) {
+    return {
+      valido: false,
+      motivo: `Taxa de abates suspeita (${totalAbates} > ${maxAbatesPermitidos}).`,
+    };
+  }
+
+  for (const it of resumo.itensColetados) {
+    if (!buscarDefinicaoItem(it.itemId) || it.quantidade < 0) {
+      return { valido: false, motivo: `Item inválido: ${it.itemId}.` };
+    }
+    if (!idsDrops.has(it.itemId) && it.quantidade > 0) {
+      return {
+        valido: false,
+        motivo: `Item ${it.itemId} não dropa em ${mapa.nome}.`,
+      };
+    }
+  }
+
+  const maxCoroasPorAbate =
+    Math.max(...monstrosMapa.map((m) => m.coroas)) * 2 * 1.2;
+  const maxCoroasPermitidas = Math.ceil(
+    totalAbates * maxCoroasPorAbate + 100
+  );
+  if (resumo.coroasGanhas > maxCoroasPermitidas) {
+    return {
+      valido: false,
+      motivo: `Ganho de Coroas suspeito (${resumo.coroasGanhas} > ${maxCoroasPermitidas}).`,
+    };
+  }
+
+  return { valido: true };
+}
 
 export function simularProgressoAte(save: SaveJogo, agoraMs: number): void {
   const decorridoMs = Math.max(0, agoraMs - save.salvoEmMs);
@@ -105,8 +193,19 @@ export function executarAcaoServidor(
   simularProgressoAte(save, agoraMs);
 
   switch (acao.tipo) {
-    case 'sincronizar':
+    case 'sincronizar': {
+      if (acao.resumo) {
+        const check = validarResumoSincronizacao(save, acao.resumo);
+        if (!check.valido) {
+          return {
+            sucesso: false,
+            mensagem: check.motivo ?? 'Resumo inválido.',
+            save,
+          };
+        }
+      }
       return { sucesso: true, mensagem: 'Estado sincronizado.', save };
+    }
 
     case 'trocar_mapa': {
       const res = selecionarMapa(save.personagem, save.estadoCaca, acao.mapaId);

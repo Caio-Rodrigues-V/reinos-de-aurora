@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { validarResumoSincronizacao } from '../actions';
 import { criarConfiguracaoBotPadrao } from '../bot';
 import { calcularBonusAlbum } from '../cards';
+import { criarSavePadrao } from '../save';
 import { criarPersonagem } from '../character';
 import { validarNick } from '../chatFilter';
 import {
@@ -252,5 +254,44 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(validarNick('A  B').valido).toBe(false);
     expect(validarNick('Kael_01').valido).toBe(true);
     expect(validarNick('Cavaleiro Sol').valido).toBe(true);
+  });
+
+  it('C3: valida resumo de sincronização e bloqueia taxa/drop impossível', () => {
+    const save = criarSavePadrao();
+    const ok = validarResumoSincronizacao(save, {
+      mapaId: 'campos-de-aurora',
+      duracaoSeg: 60,
+      abatesPorMonstro: { gelinho: 10 },
+      itensColetados: [{ itemId: 'gota-gelada', quantidade: 3 }],
+      coroasGanhas: 50,
+      coroasGastas: 0,
+      nivelBase: 1,
+      nivelClasse: 1,
+    });
+    expect(ok.valido).toBe(true);
+
+    const cheatAbate = validarResumoSincronizacao(save, {
+      mapaId: 'campos-de-aurora',
+      duracaoSeg: 60,
+      abatesPorMonstro: { gelinho: 9999 },
+      itensColetados: [],
+      coroasGanhas: 0,
+      coroasGastas: 0,
+      nivelBase: 1,
+      nivelClasse: 1,
+    });
+    expect(cheatAbate.valido).toBe(false);
+
+    const cheatDrop = validarResumoSincronizacao(save, {
+      mapaId: 'campos-de-aurora',
+      duracaoSeg: 60,
+      abatesPorMonstro: { gelinho: 5 },
+      itensColetados: [{ itemId: 'nucleo-astral', quantidade: 1 }],
+      coroasGanhas: 0,
+      coroasGastas: 0,
+      nivelBase: 1,
+      nivelClasse: 1,
+    });
+    expect(cheatDrop.valido).toBe(false);
   });
 });

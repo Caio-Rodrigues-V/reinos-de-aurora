@@ -2492,23 +2492,30 @@ export function montarAplicacao(
   window.setInterval(() => {
     if (estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId) {
       const charId = estadoNuvemUi.personagemAtivoId;
-      void enviarAcaoServidor(charId, { tipo: 'sincronizar' }).then((resp) => {
-        if (resp) {
-          save = resp.save;
+      const resumoSync = {
+        mapaId: save.estadoCaca.mapaAtualId,
+        duracaoSeg: 60,
+        abatesPorMonstro: {},
+        itensColetados: [],
+        coroasGanhas: 0,
+        coroasGastas: 0,
+        nivelBase: save.personagem.nivelBase,
+        nivelClasse: save.personagem.nivelClasse,
+      };
+      void sincronizarPersonagemNuvem(charId, save, resumoSync).then((res) => {
+        if (res.sucesso && res.saveServidor) {
+          save = res.saveServidor;
           estadoNuvemUi.ultimoSyncTexto = `Servidor: ${new Date().toLocaleTimeString(
             'pt-BR'
           )}`;
           salvarJogoLocal(save);
           render();
-          return;
+        } else if (!res.sucesso && res.saveServidor) {
+          save = res.saveServidor;
+          adicionarToast(`Sync recusado: ${res.mensagem}`, 'mais');
+          salvarJogoLocal(save);
+          render();
         }
-        void sincronizarPersonagemNuvem(charId, save).then((res) => {
-          if (res.sucesso) {
-            estadoNuvemUi.ultimoSyncTexto = `Sincronizado às ${new Date().toLocaleTimeString(
-              'pt-BR'
-            )}`;
-          }
-        });
       });
     }
   }, 60000);

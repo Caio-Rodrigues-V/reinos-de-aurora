@@ -47,12 +47,19 @@ create policy "characters_insert_own_max_4"
     ) < 4
   );
 
--- Usuário só atualiza os próprios personagens
-create policy "characters_update_own"
-  on public.characters
-  for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+-- C3: Cliente NÃO pode dar UPDATE direto em characters.data; só game-action (service_role) grava.
+drop policy if exists "characters_update_own" on public.characters;
+
+create table if not exists public.suspeitas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  character_id uuid references public.characters(id) on delete set null,
+  motivo text not null,
+  resumo jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.suspeitas enable row level security;
 
 -- Usuário só exclui os próprios personagens
 create policy "characters_delete_own"
