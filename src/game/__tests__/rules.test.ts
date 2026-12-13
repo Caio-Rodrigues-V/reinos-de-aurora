@@ -32,6 +32,11 @@ import { CATALOGO_CARTAS } from '../data/cards';
 import { CATALOGO_CLASSES } from '../data/classes';
 import { buscarDefinicaoItem } from '../data/items';
 import { MAPAS } from '../data/maps';
+import {
+  criarDefinicaoZona,
+  nivelEfetivoMonstroNoPonto,
+  obterZonaNoPonto,
+} from '../zones';
 import { CONJUNTOS_EQUIPAMENTO } from '../data/sets';
 import { chanceRealDropJogador } from '../drops';
 import {
@@ -413,5 +418,20 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     const r2 = concluirRaideSemanal(p, raide, 120, 4, r1.proximaSeed);
     expect(r2.recompensas[0]).toContain('Fragmento Estelar');
     expect(raide.rankingSemanal[0].tempoSeg).toBe(120);
+  });
+
+  it('R3: cada mapa tem até 2 zonas e monstros na zona sobem +3 níveis', () => {
+    for (const mapa of MAPAS) {
+      expect(mapa.zonas?.length).toBeGreaterThan(0);
+      expect(mapa.zonas?.length).toBeLessThanOrEqual(2);
+    }
+    const zFertil = criarDefinicaoZona('z1', 'campo_fertil', 100, 100, 120, 120);
+    const zAbencoada = criarDefinicaoZona('z2', 'zona_abencoada', 150, 150, 120, 120);
+    const ativa = obterZonaNoPonto([zFertil, zAbencoada], 160, 160);
+    expect(ativa?.tipo).toBe('zona_abencoada');
+    expect(ativa?.bonusXp).toBe(1);
+    expect(ativa?.bonusCoroas).toBe(1);
+    expect(nivelEfetivoMonstroNoPonto(10, 160, 160, [zFertil, zAbencoada])).toBe(13);
+    expect(nivelEfetivoMonstroNoPonto(10, 20, 20, [zFertil, zAbencoada])).toBe(10);
   });
 });

@@ -20,6 +20,7 @@ import {
   usarIscaNoAlvoAtual,
 } from '../game/combat';
 import { garantirQuadroDoDia, progressoContrato } from '../game/contracts';
+import { obterZonaNoPonto } from '../game/zones';
 import {
   RECOMPENSAS_LOGIN_7_DIAS,
   atualizarEstadoLoginDiario,
@@ -1275,7 +1276,11 @@ export function montarAplicacao(
         <strong id="hud-xp-classe-text">${xpClassePct}%</strong>
       </div>
     `;
-    topLeft.append(charRow, bars);
+    const zoneBuff = document.createElement('div');
+    zoneBuff.id = 'hud-zone-buff';
+    zoneBuff.style.cssText =
+      'display:none;align-items:center;gap:5px;margin-top:4px;padding:3px 7px;border-radius:4px;font-size:11px;font-weight:700;border:1px solid rgba(255,215,94,0.45);background:rgba(13,11,18,0.78);color:#ffd75e';
+    topLeft.append(charRow, bars, zoneBuff);
     viewport.appendChild(topLeft);
 
     if (grupoAtivo && grupoAtivo.membros.length > 0) {
@@ -2387,6 +2392,22 @@ export function montarAplicacao(
     ctx.fillStyle = '#0d0b12';
     ctx.fillRect(0, 0, minimap.width, minimap.height);
 
+    // Zonas de bônus (destaque para Zona Abençoada no minimapa)
+    if (!save.estadoCaca.emCidade && save.estadoCaca.zonasAtivas) {
+      for (const z of save.estadoCaca.zonasAtivas) {
+        if (z.tipo === 'zona_abencoada') {
+          ctx.fillStyle = 'rgba(124, 242, 255, 0.35)';
+          ctx.strokeStyle = '#7cf2ff';
+          ctx.lineWidth = 1;
+          ctx.fillRect(Math.round(z.x * sx), Math.round(z.y * sy), Math.max(4, Math.round(z.w * sx)), Math.max(4, Math.round(z.h * sy)));
+          ctx.strokeRect(Math.round(z.x * sx), Math.round(z.y * sy), Math.max(4, Math.round(z.w * sx)), Math.max(4, Math.round(z.h * sy)));
+        } else {
+          ctx.fillStyle = z.tipo === 'veio_dourado' ? 'rgba(255, 215, 94, 0.16)' : 'rgba(95, 174, 79, 0.16)';
+          ctx.fillRect(Math.round(z.x * sx), Math.round(z.y * sy), Math.max(3, Math.round(z.w * sx)), Math.max(3, Math.round(z.h * sy)));
+        }
+      }
+    }
+
     // Monstros
     for (const m of save.estadoCaca.monstrosNoMapa) {
       if (!m.vivo) continue;
@@ -2481,6 +2502,45 @@ export function montarAplicacao(
 
     const acaoBotEl = document.getElementById('hud-acao-bot');
     if (acaoBotEl) acaoBotEl.textContent = estadoCaca.acaoAtualBot;
+
+    const zoneBuffEl = document.getElementById('hud-zone-buff');
+    if (zoneBuffEl) {
+      const zAtual =
+        !estadoCaca.emCidade && !estadoCaca.emTorre && !estadoCaca.masmorraAtiva && !estadoCaca.raideAtiva
+          ? obterZonaNoPonto(estadoCaca.zonasAtivas, estadoCaca.jogadorX, estadoCaca.jogadorY)
+          : null;
+      if (zAtual) {
+        zoneBuffEl.style.display = 'flex';
+        const corZ =
+          zAtual.tipo === 'zona_abencoada'
+            ? '#7cf2ff'
+            : zAtual.tipo === 'veio_dourado'
+              ? '#ffd75e'
+              : '#5fae4f';
+        const iconeZ =
+          zAtual.tipo === 'zona_abencoada' ? '✦' : zAtual.tipo === 'veio_dourado' ? '🪙' : '🌿';
+        const partes: string[] = [];
+        if (zAtual.bonusXp > 0) partes.push(`+${Math.round(zAtual.bonusXp * 100)}% XP`);
+        if (zAtual.bonusCoroas > 0) partes.push(`+${Math.round(zAtual.bonusCoroas * 100)}% Coroas`);
+        zoneBuffEl.style.borderColor = corZ;
+        zoneBuffEl.style.color = corZ;
+        zoneBuffEl.textContent = `${iconeZ} ${zAtual.nome} (${partes.join(' · ')})`;
+      } else {
+        zoneBuffEl.style.display = 'none';
+      }
+    }
+
+    if (estadoCaca.avisoZonaAbencoadaPendente) {
+      const nomeMapaZona = estadoCaca.avisoZonaAbencoadaPendente;
+      estadoCaca.avisoZonaAbencoadaPendente = null;
+      if (estadoNuvemUi.usuario) {
+        void enviarMensagemChatNuvem(
+          'global',
+          'Anúncio',
+          `Uma Zona Abençoada surgiu em ${nomeMapaZona}! (+100% XP e Coroas)`
+        );
+      }
+    }
 
     // Atualiza cooldowns & SP na barra 1..9
     for (let i = 0; i < 9; i += 1) {

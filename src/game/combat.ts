@@ -30,6 +30,14 @@ import {
   type EstadoRaideSemanal,
 } from './raids';
 import {
+  TICKS_ROTACAO_ZONA_ABENCOADA,
+  criarDefinicaoZona,
+  nivelEfetivoMonstroNoPonto,
+  obterZonaNoPonto,
+  sortearZonaAbencoada,
+  type ZonaBonusMapa,
+} from './zones';
+import {
   MAPAS,
   buscarMapaPorId,
   obterElementoMonstro,
@@ -108,6 +116,7 @@ export interface MonstroNoMapa {
   isChefe?: boolean;
   isDourado?: boolean;
   isEventoTemp?: boolean;
+  isZonaAbencoadaExtra?: boolean;
   ticksRestantesDespawn?: number;
   vivo: boolean;
   ticksRespawnRestantes: number;
@@ -225,6 +234,9 @@ export interface EstadoCaca {
   chefesDerrotados?: Record<string, number>;
   eventoMapa?: EventoMapaAtivo | null;
   ticksAteEventoMapa?: number;
+  zonasAtivas?: ZonaBonusMapa[];
+  ticksAteRotacaoZona?: number;
+  avisoZonaAbencoadaPendente?: string | null;
   emTorre?: boolean;
   torreAndar?: number;
   torreTicksAndar?: number;
@@ -442,6 +454,23 @@ function popularMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
 
   for (let i = 0; i < QUANTIDADE_MONSTROS_MAPA; i += 1) {
     estado.monstrosNoMapa.push(criarMonstroNoMapa(estado, mapa, false));
+  }
+
+  estado.zonasAtivas = (mapa.zonas ?? []).map((z) => ({ ...z }));
+  estado.ticksAteRotacaoZona = TICKS_ROTACAO_ZONA_ABENCOADA;
+  const rAb = proximoRng(estado.seed);
+  estado.seed = rAb.proximaSeed;
+  if (rAb.valor < 0.12) {
+    const { zona, proximaSeed } = sortearZonaAbencoada(
+      estado.seed,
+      MAPA_LARGURA,
+      MAPA_ALTURA
+    );
+    estado.seed = proximaSeed;
+    estado.zonasAtivas.push(zona);
+    spawnarExtrasZonaAbencoada(estado, mapa, zona);
+    estado.avisoZonaAbencoadaPendente = mapa.nome;
+    registrarLog(estado, `[ZONA] Uma Zona Abençoada surgiu em ${mapa.nome}!`);
   }
 }
 
@@ -1593,6 +1622,89 @@ function coletarLoot(
   estado.alvoLootUid = null;
 }
 
+function spawnarExtrasZonaAbencoada(
+  estado: EstadoCaca,
+  mapa: DefinicaoMapa,
+  zona: ZonaBonusMapa
+): void {
+  const qtdExtra = 4;
+  for (let i = 0; i < qtdExtra; i += 1) {
+    const m = criarMonstroNoMapa(estado, mapa, false);
+    const rx = rngInteiro(
+      estado.seed,
+      Math.max(24, Math.floor(zona.x + 16)),
+      Math.min(MAPA_LARGURA - 24, Math.floor(zona.x + zona.w - 16))
+    );
+    const ry = rngInteiro(
+      rx.proximaSeed,
+      Math.max(24, Math.floor(zona.y + 16)),
+      Math.min(MAPA_ALTURA - 24, Math.floor(zona.y + zona.h - 16))
+    );
+    estado.seed = ry.proximaSeed;
+    m.x = rx.valor;
+    m.y = ry.valor;
+    m.anteriorX = rx.valor;
+    m.anteriorY = ry.valor;
+    m.isZonaAbencoadaExtra = true;
+    estado.monstrosNoMapa.push(m);
+  }
+}
+
+function atualizarZonasMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
+  if (!estado.zonasAtivas) {
+    estado.zonasAtivas = (mapa.zonas ?? []).map((z) => ({ ...z }));
+  }
+  if (typeof estado.ticksAteRotacaoZona !== 'number') {
+    estado.ticksAteRotacaoZona = TICKS_ROTACAO_ZONA_ABENCOADA;
+  }
+
+  let abencoadaExpirou = false;
+  estado.zonasAtivas = estado.zonasAtivas.filter((z) => {
+    if (typeof z.ticksRestantes !== 'number') return true;
+    z.ticksRestantes -= 1;
+    if (z.ticksRestantes <= 0) {
+      if (z.tipo === 'zona_abencoada') abencoadaExpirou = true;
+      return false;
+    }
+    return true;
+  });
+  if (abencoadaExpirou) {
+    estado.monstrosNoMapa = estado.monstrosNoMapa.filter(
+      (m) => !m.isZonaAbencoadaExtra
+    );
+  }
+
+  if (estado.emCidade) return;
+  estado.ticksAteRotacaoZona -= 1;
+  if (estado.ticksAteRotacaoZona > 0) return;
+
+  estado.ticksAteRotacaoZona = TICKS_ROTACAO_ZONA_ABENCOADA;
+  estado.zonasAtivas = estado.zonasAtivas.filter(
+    (z) => z.tipo !== 'zona_abencoada'
+  );
+  estado.monstrosNoMapa = estado.monstrosNoMapa.filter(
+    (m) => !m.isZonaAbencoadaExtra
+  );
+
+  const r = proximoRng(estado.seed);
+  estado.seed = r.proximaSeed;
+  if (r.valor < 0.25) {
+    const { zona, proximaSeed } = sortearZonaAbencoada(
+      estado.seed,
+      MAPA_LARGURA,
+      MAPA_ALTURA
+    );
+    estado.seed = proximaSeed;
+    estado.zonasAtivas.push(zona);
+    spawnarExtrasZonaAbencoada(estado, mapa, zona);
+    estado.avisoZonaAbencoadaPendente = mapa.nome;
+    registrarLog(
+      estado,
+      `[ZONA] Uma Zona Abençoada surgiu em ${mapa.nome}! (+100% XP e Coroas, 3x monstros)`
+    );
+  }
+}
+
 function atualizarEventoMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
   if (estado.eventoMapa) {
     estado.eventoMapa.ticksRestantes -= 1;
@@ -1600,6 +1712,9 @@ function atualizarEventoMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
       registrarLog(estado, `[EVENTO] ${estado.eventoMapa.nome} terminou.`);
       estado.eventoMapa = null;
       estado.monstrosNoMapa = estado.monstrosNoMapa.filter((m) => !m.isEventoTemp);
+      if (estado.zonasAtivas) {
+        estado.zonasAtivas = estado.zonasAtivas.filter((z) => !z.temporaria);
+      }
       const rProx = rngInteiro(estado.seed, 36000, 72000);
       estado.seed = rProx.proximaSeed;
       estado.ticksAteEventoMapa = rProx.valor;
@@ -1637,6 +1752,13 @@ function atualizarEventoMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
       m.isEventoTemp = true;
       estado.monstrosNoMapa.push(m);
     }
+    const rx = rngInteiro(estado.seed, 80, MAPA_LARGURA - 280);
+    const ry = rngInteiro(rx.proximaSeed, 80, MAPA_ALTURA - 230);
+    estado.seed = ry.proximaSeed;
+    estado.zonasAtivas = [
+      ...(estado.zonasAtivas ?? []),
+      criarDefinicaoZona('evento-horda', 'campo_fertil', rx.valor, ry.valor, 192, 144, 6000, true),
+    ];
   } else if (tipo === 'hora_dourada') {
     estado.eventoMapa = {
       tipo,
@@ -1644,6 +1766,13 @@ function atualizarEventoMapa(estado: EstadoCaca, mapa: DefinicaoMapa): void {
       descricao: '+100% Coroas por 5 min!',
       ticksRestantes: 6000,
     };
+    const rx = rngInteiro(estado.seed, 80, MAPA_LARGURA - 280);
+    const ry = rngInteiro(rx.proximaSeed, 80, MAPA_ALTURA - 230);
+    estado.seed = ry.proximaSeed;
+    estado.zonasAtivas = [
+      ...(estado.zonasAtivas ?? []),
+      criarDefinicaoZona('evento-ouro', 'veio_dourado', rx.valor, ry.valor, 192, 144, 6000, true),
+    ];
   } else if (tipo === 'monstro_dourado') {
     const base = mapa.monstros[mapa.monstros.length - 1] ?? mapa.monstros[0];
     const m = criarMonstroNoMapa(estado, mapa, false);
@@ -1724,8 +1853,15 @@ function finalizarMorteMonstro(
   });
 
   const mult = alvo.isElite ? 3 : 1;
+  const zonaDoAlvo =
+    !estado.emTorre && !estado.masmorraAtiva && !estado.raideAtiva
+      ? obterZonaNoPonto(estado.zonasAtivas, alvo.x, alvo.y)
+      : null;
+  const nivelEfetivoAlvo = zonaDoAlvo
+    ? alvo.definicao.nivel + zonaDoAlvo.bonusNivel
+    : alvo.definicao.nivel;
   const multNivel = multiplicadorDiferencaNivel(
-    alvo.definicao.nivel,
+    nivelEfetivoAlvo,
     personagem.nivelBase
   );
   const bonusDiario = calcularBonusDiario(diarioAbates ?? {});
@@ -1741,13 +1877,17 @@ function finalizarMorteMonstro(
   const multEventoXp = estado.eventoMapa?.tipo === 'horda' ? 1.5 : 1;
   const multGrupoXp = 1 + (estado.bonusGrupoXpPercent ?? 0) / 100;
   const multEventoCoroas = estado.eventoMapa?.tipo === 'hora_dourada' ? 2 : 1;
+  const multZonaXp = 1 + (zonaDoAlvo?.bonusXp ?? 0);
+  const multZonaCoroas = 1 + (zonaDoAlvo?.bonusCoroas ?? 0);
   const xpBaseGanho = Math.floor(
-    alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp
+    alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp * multZonaXp
   );
   const xpClasseGanho = Math.floor(
-    alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp
+    alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp * multZonaXp
   );
-  const coroasGanhas = alvo.definicao.coroas * mult * multEventoCoroas;
+  const coroasGanhas = Math.floor(
+    alvo.definicao.coroas * mult * multEventoCoroas * multZonaCoroas
+  );
 
   const subiuBase = ganharXpBase(personagem, xpBaseGanho);
   const subiuClasse = ganharXpClasse(personagem, xpClasseGanho);
@@ -2149,6 +2289,7 @@ export function processarTickCombate(
   } else {
     atualizarRespawnsMapa(estado, mapa);
     atualizarEventoMapa(estado, mapa);
+    atualizarZonasMapa(estado, mapa);
   }
   atualizarMonstrosVivos(estado);
   for (const m of estado.monstrosNoMapa) {
@@ -2427,13 +2568,28 @@ export function processarTickCombate(
       );
 
   if (!alvo) {
+    const zonasParaCaca =
+      configBot.cacarNaZona &&
+      !estado.emTorre &&
+      !estado.masmorraAtiva &&
+      !estado.raideAtiva
+        ? estado.zonasAtivas
+        : undefined;
     const candidatos = estado.monstrosNoMapa
       .filter((m) => m.vivo && idsPermitidos.has(m.definicao.id))
-      .sort(
-        (a, b) =>
+      .sort((a, b) => {
+        if (zonasParaCaca && zonasParaCaca.length > 0) {
+          const za = obterZonaNoPonto(zonasParaCaca, a.x, a.y);
+          const zb = obterZonaNoPonto(zonasParaCaca, b.x, b.y);
+          const pa = za ? (za.tipo === 'zona_abencoada' ? 2 : 1) : 0;
+          const pb = zb ? (zb.tipo === 'zona_abencoada' ? 2 : 1) : 0;
+          if (pa !== pb) return pb - pa;
+        }
+        return (
           distancia(estado.jogadorX, estado.jogadorY, a.x, a.y) -
           distancia(estado.jogadorX, estado.jogadorY, b.x, b.y)
-      );
+        );
+      });
     alvo = candidatos[0];
   }
   estado.alvoMonstroUid = alvo ? alvo.uid : null;
@@ -2715,11 +2871,17 @@ export function processarTickCombate(
 
     const rEsquiva = proximoRng(estado.seed);
     estado.seed = rEsquiva.proximaSeed;
+    const nivelEfetivoM = nivelEfetivoMonstroNoPonto(
+      alvo.definicao.nivel,
+      alvo.x,
+      alvo.y,
+      estado.zonasAtivas
+    );
     const chanceAcertoMonstro = Math.max(
       0.15,
       Math.min(
         0.95,
-        0.75 + (alvo.definicao.nivel * 1.5 - stats.esquiva) * 0.01
+        0.75 + (nivelEfetivoM * 1.5 - stats.esquiva) * 0.01
       )
     );
     if (rEsquiva.valor > chanceAcertoMonstro) {

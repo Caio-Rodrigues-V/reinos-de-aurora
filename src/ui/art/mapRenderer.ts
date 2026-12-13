@@ -563,6 +563,62 @@ export class RenderizadorMapa60fps {
       }
     }
 
+    if (
+      !estado.emCidade &&
+      !estado.emTorre &&
+      !estado.masmorraAtiva &&
+      !estado.raideAtiva &&
+      estado.zonasAtivas &&
+      estado.zonasAtivas.length > 0
+    ) {
+      ctx.save();
+      for (const z of estado.zonasAtivas) {
+        const zx = Math.round(z.x - camRenderX);
+        const zy = Math.round(z.y - camRenderY);
+        const corBorda =
+          z.tipo === 'zona_abencoada'
+            ? '#7cf2ff'
+            : z.tipo === 'veio_dourado'
+              ? '#ffd75e'
+              : '#5fae4f';
+        const corFundo =
+          z.tipo === 'zona_abencoada'
+            ? 'rgba(124, 242, 255, 0.14)'
+            : z.tipo === 'veio_dourado'
+              ? 'rgba(255, 215, 94, 0.10)'
+              : 'rgba(95, 174, 79, 0.10)';
+        ctx.fillStyle = corFundo;
+        ctx.fillRect(zx, zy, z.w, z.h);
+        ctx.strokeStyle = corBorda;
+        ctx.lineWidth = z.tipo === 'zona_abencoada' ? 1.5 : 1;
+        ctx.globalAlpha = 0.55 + 0.25 * Math.sin(agoraMs / 350);
+        ctx.strokeRect(zx + 0.5, zy + 0.5, z.w - 1, z.h - 1);
+        ctx.globalAlpha = 0.9;
+        for (let p = 0; p < 5; p += 1) {
+          const px =
+            zx + 10 + ((p * 47 + Math.floor(agoraMs / 90)) % Math.max(20, z.w - 20));
+          const py =
+            zy +
+            z.h -
+            10 -
+            ((p * 31 + Math.floor(agoraMs / 55)) % Math.max(20, z.h - 20));
+          ctx.fillStyle = corBorda;
+          ctx.fillRect(px, py, 2, 2);
+        }
+        ctx.save();
+        ctx.translate(zx + 4, zy + 10);
+        ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+        ctx.font = '700 11px "Nunito", sans-serif';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#0d0b12';
+        ctx.strokeText(z.nome, 0, 0);
+        ctx.fillStyle = corBorda;
+        ctx.fillText(z.nome, 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     const entidades: EntidadeOrdenavel[] = [];
 
     // 1) Loots no chão

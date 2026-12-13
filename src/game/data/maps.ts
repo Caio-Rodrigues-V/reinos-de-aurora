@@ -1,4 +1,7 @@
 import type { Elemento } from './skills';
+import { gerarZonasBaseMapa, type ZonaBonusMapa } from '../zones';
+
+export type { ZonaBonusMapa };
 
 export interface DropTabela {
   itemId: string;
@@ -40,6 +43,7 @@ export interface DefinicaoMapa {
   props: PropMapa[];
   monstros: DefinicaoMonstro[];
   chefe: DefinicaoMonstro;
+  zonas?: ZonaBonusMapa[];
 }
 
 export const MAPAS: DefinicaoMapa[] = [
@@ -945,6 +949,12 @@ export function obterElementoMonstro(def: DefinicaoMonstro): {
     return { elemento: def.elemento, nivel: def.nivelElemento ?? 1 };
   }
   return ELEMENTO_POR_MONSTRO[def.id] ?? { elemento: 'neutro', nivel: 1 };
+}
+
+for (const mapa of MAPAS) {
+  if (!mapa.zonas) {
+    mapa.zonas = gerarZonasBaseMapa(mapa.id);
+  }
 }
 
 export function buscarMapaPorId(mapaId: string): DefinicaoMapa {

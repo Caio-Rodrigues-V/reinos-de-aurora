@@ -19,6 +19,7 @@ export interface ConfiguracaoBotDados {
   alvosPorMapa: Record<string, string[]>;
   cacarChefe?: boolean;
   modoRaide?: boolean;
+  cacarNaZona?: boolean;
   farmarItem?: {
     ativo: boolean;
     itemId: string;
@@ -78,6 +79,7 @@ export function clonarDadosBot(
     ),
     cacarChefe: dados.cacarChefe ?? true,
     modoRaide: dados.modoRaide ?? true,
+    cacarNaZona: dados.cacarNaZona ?? false,
     farmarItem: dados.farmarItem
       ? { ...dados.farmarItem }
       : { ativo: false, itemId: '', quantidadeAlvo: 10 },
@@ -113,6 +115,7 @@ export function criarConfiguracaoBotPadrao(): ConfiguracaoBot {
     alvosPorMapa,
     cacarChefe: true,
     modoRaide: true,
+    cacarNaZona: false,
     farmarItem: { ativo: false, itemId: '', quantidadeAlvo: 10 },
     ataque: {
       modo: 'habilidades_e_basico',

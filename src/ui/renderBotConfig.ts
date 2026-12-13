@@ -205,6 +205,19 @@ export function renderizarConfiguracaoBot(
     labelChefe.append(cbChefe, txtChefe);
     list.appendChild(labelChefe);
 
+    const labelZona = document.createElement('label');
+    labelZona.className = 'check-row';
+    const cbZona = document.createElement('input');
+    cbZona.type = 'checkbox';
+    cbZona.checked = Boolean(ui.rascunho.cacarNaZona);
+    cbZona.addEventListener('change', () => {
+      ui.rascunho.cacarNaZona = cbZona.checked;
+    });
+    const txtZona = document.createElement('span');
+    txtZona.textContent = 'Caçar na zona (prioriza monstros em zonas de bônus)';
+    labelZona.append(cbZona, txtZona);
+    list.appendChild(labelZona);
+
     const labelRaide = document.createElement('label');
     labelRaide.className = 'bot-check-row';
     const cbRaide = document.createElement('input');
