@@ -15,6 +15,7 @@ import { iconeItem } from '../../game/data/itemIcones';
 import { iconeSkill } from '../../game/data/skillIcones';
 import { buscarMascotePorId } from '../../game/pets';
 import type { Personagem } from '../../game/types';
+import type { JogadorNoMapaRemoto } from '../supabase';
 import { obterCorMonstro, obterVisualClasse } from '../sprites';
 import { PoolNumerosDano } from './damagePool';
 import { COR_RARIDADE_ICONE } from './icons';
@@ -125,6 +126,7 @@ export class RenderizadorMapa60fps {
   private readonly cartasCaindo: CartaCaindo[] = [];
   private readonly monstrosVivosAntes = new Set<number>();
   private readonly spawnFadeInicioMs = new Map<number, number>();
+  private readonly posRemotaInterp = new Map<string, { x: number; y: number }>();
   private ultimoPassoJog = -1;
 
   private readonly poolDano = new PoolNumerosDano();
@@ -362,6 +364,8 @@ export class RenderizadorMapa60fps {
       mostrarNomes?: boolean;
       mostrarHp?: boolean;
       mostrarDano?: boolean;
+      mostrarOutrosJogadores?: boolean;
+      outrosJogadores?: JogadorNoMapaRemoto[];
     }
   ): void {
     const ctx = canvas.getContext('2d');
@@ -370,6 +374,8 @@ export class RenderizadorMapa60fps {
     const mostrarNomes = opcoes?.mostrarNomes !== false;
     const mostrarHp = opcoes?.mostrarHp !== false;
     const mostrarDano = opcoes?.mostrarDano !== false;
+    const mostrarOutros = opcoes?.mostrarOutrosJogadores !== false;
+    const outrosJogadores = opcoes?.outrosJogadores ?? [];
 
     this.consumirEventos(estado, agoraMs);
 
@@ -1088,6 +1094,85 @@ export class RenderizadorMapa60fps {
         }
       },
     });
+
+    // 4b) Outros jogadores no mapa (máx 30 mais próximos, com interpolação e balão)
+    if (mostrarOutros && outrosJogadores.length > 0) {
+      const ativos = outrosJogadores
+        .filter((j) => agoraMs - j.atualizadoEmMs < 15000)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - jogXBase, a.y - jogYBase) -
+            Math.hypot(b.x - jogXBase, b.y - jogYBase)
+        )
+        .slice(0, 30);
+
+      for (const rem of ativos) {
+        const cur = this.posRemotaInterp.get(rem.userId) ?? {
+          x: rem.x,
+          y: rem.y,
+        };
+        cur.x += (rem.x - cur.x) * 0.22;
+        cur.y += (rem.y - cur.y) * 0.22;
+        this.posRemotaInterp.set(rem.userId, cur);
+
+        const rx = Math.round(cur.x - camRenderX);
+        const ry = Math.round(cur.y - camRenderY);
+        if (rx < -24 || rx > viewMundoW + 24 || ry < -24 || ry > viewMundoH + 24) {
+          continue;
+        }
+        entidades.push({
+          y: cur.y,
+          desenhar: () => {
+            desenharAtorNinja(ctx, {
+              tipo: 'classe',
+              id: rem.classe,
+              visualAprendizId: rem.visual,
+              paletaFiltro: montarFiltroPaleta(
+                rem.paletaCabelo,
+                rem.paletaRoupa
+              ),
+              x: rx,
+              y: ry,
+              direcao: (rem.direcao as Direcao4) ?? 0,
+              anim: rem.anim ?? 'parado',
+              tempoSeg: agoraMs / 1000,
+              alpha: 0.94,
+            });
+            if (mostrarNomes) {
+              ctx.save();
+              ctx.translate(rx, ry - 13);
+              ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+              ctx.font = '700 11px "Nunito", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.lineJoin = 'round';
+              ctx.lineWidth = 3;
+              ctx.strokeStyle = '#000000';
+              const rotulo = rem.guilda ? `[${rem.guilda}] ${rem.nick}` : rem.nick;
+              ctx.strokeText(rotulo, 0, 0);
+              ctx.fillStyle = rem.guilda ? '#8be9fd' : '#d8e2ff';
+              ctx.fillText(rotulo, 0, 0);
+              ctx.restore();
+            }
+            if (rem.fala && rem.falaAteMs && agoraMs < rem.falaAteMs) {
+              ctx.save();
+              ctx.translate(rx, ry - 22);
+              ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+              ctx.font = '600 10px "Nunito", sans-serif';
+              const wBal = Math.min(140, Math.max(36, ctx.measureText(rem.fala).width + 12));
+              ctx.fillStyle = 'rgba(13, 11, 18, 0.9)';
+              ctx.strokeStyle = '#ffd75e';
+              ctx.lineWidth = 1.5;
+              ctx.fillRect(-wBal / 2, -14, wBal, 16);
+              ctx.strokeRect(-wBal / 2, -14, wBal, 16);
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#fbf6ea';
+              ctx.fillText(rem.fala.slice(0, 26), 0, -2);
+              ctx.restore();
+            }
+          },
+        });
+      }
+    }
 
     const propsAltos = estado.emCidade
       ? []

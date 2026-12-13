@@ -179,12 +179,14 @@ import { buscarCartaPorId } from '../game/data/cards';
 import { apagarSaveLocal, existeSaveLocal, salvarJogoLocal } from './storage';
 import {
   assinarChatRealtime,
+  conectarCanalMapaRealtime,
   criarPersonagemNuvem,
   enviarAcaoServidor,
   enviarMensagemChatNuvem,
   excluirPersonagemNuvem,
   listarPersonagensNuvem,
   sincronizarPersonagemNuvem,
+  type JogadorNoMapaRemoto,
 } from './supabase';
 
 type JanelaAtiva =
@@ -256,6 +258,40 @@ export function montarAplicacao(
   let configJogador: ConfiguracoesJogador = carregarConfiguracoesLocais();
   const estadoConfigUi = criarEstadoConfigUi();
   let ultimoFrameDesenhoMs = 0;
+  const outrosJogadoresMapa = new Map<string, JogadorNoMapaRemoto>();
+  let canalMapaChave: string | null = null;
+  let canalMapaConn: ReturnType<typeof conectarCanalMapaRealtime> | null = null;
+
+  function garantirCanalMapa(): void {
+    if (!estadoNuvemUi.usuario) return;
+    const chave = save.estadoCaca.emCidade
+      ? '__cidade__'
+      : save.estadoCaca.mapaAtualId;
+    if (canalMapaChave === chave) return;
+    canalMapaConn?.sair();
+    outrosJogadoresMapa.clear();
+    canalMapaChave = chave;
+    canalMapaConn = conectarCanalMapaRealtime(
+      chave,
+      (rem) => {
+        outrosJogadoresMapa.set(rem.userId, {
+          ...rem,
+          atualizadoEmMs: performance.now(),
+        });
+      },
+      (nick, texto) => {
+        for (const [k, v] of outrosJogadoresMapa.entries()) {
+          if (v.nick === nick) {
+            outrosJogadoresMapa.set(k, {
+              ...v,
+              fala: texto,
+              falaAteMs: performance.now() + 4000,
+            });
+          }
+        }
+      }
+    );
+  }
 
   function aplicarPreferencias(): void {
     const g = configJogador.audio.geral / 100;
@@ -375,6 +411,20 @@ export function montarAplicacao(
       const celX = Math.floor(mundoX / TAMANHO_CELULA);
       const celY = Math.floor(mundoY / TAMANHO_CELULA);
       moverJogadorParaCelula(save.estadoCaca, celX, celY);
+      return;
+    }
+
+    const outroTocado = Array.from(outrosJogadoresMapa.values()).find(
+      (j) =>
+        performance.now() - j.atualizadoEmMs < 15000 &&
+        Math.hypot(j.x - mundoX, j.y - mundoY) <= 20
+    );
+    if (outroTocado) {
+      estadoSocialUi.subAba = 'chat';
+      estadoSocialUi.nickMenuAberto = outroTocado.nick;
+      janelaAtiva = 'social';
+      tocarSomUiAbrir();
+      render();
       return;
     }
 
@@ -2553,6 +2603,8 @@ export function montarAplicacao(
               mostrarNomes: configJogador.graficos.mostrarNomes,
               mostrarHp: configJogador.graficos.mostrarHp,
               mostrarDano: configJogador.graficos.mostrarDano,
+              mostrarOutrosJogadores: configJogador.graficos.mostrarOutrosJogadores,
+              outrosJogadores: Array.from(outrosJogadoresMapa.values()),
             }
           );
         } catch (err) {
@@ -2574,6 +2626,34 @@ export function montarAplicacao(
   window.setInterval(() => {
     salvarJogoLocal(save);
   }, 10000);
+
+  window.setInterval(() => {
+    if (!estadoNuvemUi.usuario || !configJogador.privacidade.aparecerOnline) return;
+    garantirCanalMapa();
+    const statsP = calcularEstatisticas(save.personagem, save.diarioAbates);
+    canalMapaConn?.enviarPosicao({
+      userId: estadoNuvemUi.usuario.id,
+      nick: save.personagem.nome,
+      classe: save.personagem.classe,
+      visual: save.personagem.visualAprendizId,
+      paletaCabelo: save.personagem.paletaCabelo,
+      paletaRoupa: save.personagem.paletaRoupa,
+      x: save.estadoCaca.jogadorX,
+      y: save.estadoCaca.jogadorY,
+      direcao: 0,
+      anim: save.estadoCaca.jogadorAndando ? 'andar' : 'parado',
+      nivel: save.personagem.nivelBase,
+      hp: save.personagem.hp,
+      hpMax: statsP.hpMaximo,
+      sp: save.personagem.sp,
+      spMax: statsP.spMaximo,
+      guilda: save.personagem.titulo ?? null,
+      alvoMonstroId: save.estadoCaca.alvoMonstroUid
+        ? String(save.estadoCaca.alvoMonstroUid)
+        : null,
+      atualizadoEmMs: performance.now(),
+    });
+  }, 500);
 
   window.setInterval(() => {
     if (estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId) {

@@ -1022,3 +1022,69 @@ export function entrarPresencaOnlineNuvem(
     void sb.removeChannel(channel);
   };
 }
+
+export interface JogadorNoMapaRemoto {
+  userId: string;
+  nick: string;
+  classe: string;
+  visual?: string;
+  paletaCabelo?: string;
+  paletaRoupa?: string;
+  x: number;
+  y: number;
+  direcao: number;
+  anim: 'parado' | 'andar' | 'atacar';
+  nivel: number;
+  hp?: number;
+  hpMax?: number;
+  sp?: number;
+  spMax?: number;
+  guilda?: string | null;
+  alvoMonstroId?: string | null;
+  fala?: string;
+  falaAteMs?: number;
+  atualizadoEmMs: number;
+}
+
+export function conectarCanalMapaRealtime(
+  mapaId: string,
+  aoReceber: (payload: JogadorNoMapaRemoto) => void,
+  aoReceberFala?: (nick: string, texto: string) => void
+): {
+  enviarPosicao: (payload: JogadorNoMapaRemoto) => void;
+  enviarFala: (nick: string, texto: string) => void;
+  sair: () => void;
+} {
+  const sb = obterSupabase();
+  if (!sb) {
+    return { enviarPosicao: () => {}, enviarFala: () => {}, sair: () => {} };
+  }
+  const channel = sb.channel(`mapa:${mapaId}`, {
+    config: { broadcast: { self: false } },
+  });
+  channel
+    .on('broadcast', { event: 'pos' }, ({ payload }) => {
+      if (payload) aoReceber(payload as JogadorNoMapaRemoto);
+    })
+    .on('broadcast', { event: 'chat' }, ({ payload }) => {
+      const p = payload as { nick?: string; texto?: string } | undefined;
+      if (p?.nick && p?.texto) aoReceberFala?.(p.nick, p.texto);
+    })
+    .subscribe();
+
+  return {
+    enviarPosicao: (payload) => {
+      void channel.send({ type: 'broadcast', event: 'pos', payload });
+    },
+    enviarFala: (nick, texto) => {
+      void channel.send({
+        type: 'broadcast',
+        event: 'chat',
+        payload: { nick, texto },
+      });
+    },
+    sair: () => {
+      void sb.removeChannel(channel);
+    },
+  };
+}
