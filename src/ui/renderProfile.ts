@@ -1,6 +1,7 @@
 import { filtrarPalavroes } from '../game/chatFilter';
 import { montarFiltroPaleta } from '../game/data/arte';
 import { CATALOGO_CLASSES } from '../game/data/classes';
+import { obterVisualEquipamentoPersonagem } from '../game/data/items';
 import { iconeItem } from '../game/data/itemIcones';
 import { MAPAS, buscarMapaPorId } from '../game/data/maps';
 import { CATALOGO_CARTAS } from '../game/data/cards';
@@ -54,6 +55,7 @@ export function renderizarPerfilJogador(
       anim: 'parado',
       tempoSeg: performance.now() / 1000,
       escala: 4,
+      visualEquipado: obterVisualEquipamentoPersonagem(p.equipamentos),
     });
   }
 

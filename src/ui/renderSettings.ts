@@ -146,6 +146,7 @@ export function renderizarConfiguracoes(
         <label class="slot-row"><span>Mostrar barras de HP</span><input id="cfg-gfx-hp" type="checkbox" ${cfg.graficos.mostrarHp ? 'checked' : ''} /></label>
         <label class="slot-row"><span>Mostrar números de dano</span><input id="cfg-gfx-dano" type="checkbox" ${cfg.graficos.mostrarDano ? 'checked' : ''} /></label>
         <label class="slot-row"><span>Mostrar outros jogadores</span><input id="cfg-gfx-outros" type="checkbox" ${cfg.graficos.mostrarOutrosJogadores ? 'checked' : ''} /></label>
+        <label class="slot-row"><span>Esconder chapéu equipado</span><input id="cfg-gfx-chapeu" type="checkbox" ${cfg.graficos.esconderChapeu ? 'checked' : ''} /></label>
       </div>
     `;
     panel.querySelector('#cfg-gfx-qual')?.addEventListener('change', (e) => {
@@ -170,6 +171,10 @@ export function renderizarConfiguracoes(
     });
     panel.querySelector('#cfg-gfx-outros')?.addEventListener('change', (e) => {
       cfg.graficos.mostrarOutrosJogadores = (e.target as HTMLInputElement).checked;
+      salvar();
+    });
+    panel.querySelector('#cfg-gfx-chapeu')?.addEventListener('change', (e) => {
+      cfg.graficos.esconderChapeu = (e.target as HTMLInputElement).checked;
       salvar();
     });
   } else if (ui.aba === 'interface') {

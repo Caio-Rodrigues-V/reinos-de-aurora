@@ -7,6 +7,7 @@ import {
   type CanalChat,
 } from '../game/chatFilter';
 import { migrarSave, type SaveJogo } from '../game/save';
+import type { VisualEquipamentoResumo } from '../game/data/items';
 import type { EquipamentosPersonagem, ItemNaMochila } from '../game/types';
 
 export interface EntradaRanking {
@@ -1081,6 +1082,7 @@ export interface JogadorNoMapaRemoto {
   visual?: string;
   paletaCabelo?: string;
   paletaRoupa?: string;
+  visualEquipado?: VisualEquipamentoResumo;
   x: number;
   y: number;
   direcao: number;

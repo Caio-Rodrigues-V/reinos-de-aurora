@@ -40,6 +40,7 @@ import {
 } from '../game/data/attributes';
 import { buscarHabilidadeClasse } from '../game/data/classes';
 import { MAPAS, buscarMapaPorId, obterElementoMonstro } from '../game/data/maps';
+import { obterVisualEquipamentoPersonagem } from '../game/data/items';
 import { iconeSkill } from '../game/data/skillIcones';
 import { COR_ELEMENTO, SKILLS } from '../game/data/skills';
 import {
@@ -3098,6 +3099,7 @@ export function montarAplicacao(
               mostrarHp: configJogador.graficos.mostrarHp,
               mostrarDano: configJogador.graficos.mostrarDano,
               mostrarOutrosJogadores: configJogador.graficos.mostrarOutrosJogadores,
+              esconderChapeu: configJogador.graficos.esconderChapeu,
               outrosJogadores: Array.from(outrosJogadoresMapa.values()),
             }
           );
@@ -3132,6 +3134,10 @@ export function montarAplicacao(
       visual: save.personagem.visualAprendizId,
       paletaCabelo: save.personagem.paletaCabelo,
       paletaRoupa: save.personagem.paletaRoupa,
+      visualEquipado: obterVisualEquipamentoPersonagem(
+        save.personagem.equipamentos,
+        Boolean(configJogador.graficos.esconderChapeu)
+      ),
       x: save.estadoCaca.jogadorX,
       y: save.estadoCaca.jogadorY,
       direcao: 0,

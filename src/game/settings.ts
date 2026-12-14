@@ -24,6 +24,7 @@ export interface ConfiguracoesJogador {
     mostrarHp: boolean;
     mostrarDano: boolean;
     mostrarOutrosJogadores: boolean;
+    esconderChapeu?: boolean;
   };
   interface: {
     escalaUi: number;
@@ -78,6 +79,7 @@ export function criarConfiguracoesPadrao(): ConfiguracoesJogador {
       mostrarHp: true,
       mostrarDano: true,
       mostrarOutrosJogadores: true,
+      esconderChapeu: false,
     },
     interface: {
       escalaUi: 100,

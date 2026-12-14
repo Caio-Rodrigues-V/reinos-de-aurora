@@ -12,6 +12,7 @@ import {
 import { NPCS_CIDADE } from '../../game/data/cidade';
 import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeItem } from '../../game/data/itemIcones';
+import { obterVisualEquipamentoPersonagem } from '../../game/data/items';
 import { iconeSkill } from '../../game/data/skillIcones';
 import { buscarMascotePorId } from '../../game/pets';
 import type { Personagem } from '../../game/types';
@@ -366,6 +367,7 @@ export class RenderizadorMapa60fps {
       mostrarHp?: boolean;
       mostrarDano?: boolean;
       mostrarOutrosJogadores?: boolean;
+      esconderChapeu?: boolean;
       outrosJogadores?: JogadorNoMapaRemoto[];
     }
   ): void {
@@ -1090,6 +1092,10 @@ export class RenderizadorMapa60fps {
           tempoSeg: agoraMs / 1000,
           flashBranco: flashJog,
           alpha: 1,
+          visualEquipado: obterVisualEquipamentoPersonagem(
+            personagem.equipamentos,
+            Boolean(opcoes?.esconderChapeu)
+          ),
         });
         if (!ok) {
           const vc = obterVisualClasse(personagem.classe);
@@ -1209,6 +1215,7 @@ export class RenderizadorMapa60fps {
               anim: rem.anim ?? 'parado',
               tempoSeg: agoraMs / 1000,
               alpha: 0.94,
+              visualEquipado: rem.visualEquipado,
             });
             if (mostrarNomes) {
               ctx.save();

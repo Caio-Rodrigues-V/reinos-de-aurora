@@ -9,6 +9,8 @@ import {
   type TipoFxNinja,
 } from '../../game/data/arte';
 import type { DefinicaoMapa } from '../../game/data/maps';
+import { iconeItem } from '../../game/data/itemIcones';
+import type { VisualEquipamentoResumo } from '../../game/data/items';
 import { proximoRng, rngInteiro } from '../../game/rng';
 import type { ClasseId } from '../../game/types';
 
@@ -96,6 +98,7 @@ export interface OpcoesDesenhoNinja {
   flashBranco?: boolean;
   alpha?: number;
   escala?: number;
+  visualEquipado?: VisualEquipamentoResumo;
 }
 
 /**
@@ -160,6 +163,30 @@ export function desenharAtorNinja(
   const dx = Math.round(op.x - dw / 2);
   const dy = Math.round(op.y - dh * 0.65);
 
+  const corCapaPorRaridade: Record<string, string> = {
+    comum: '#6b6f8a',
+    incomum: '#5fae4f',
+    raro: '#5fd3f5',
+    epico: '#b97cff',
+    lendario: '#ffd75e',
+  };
+  const ve = op.visualEquipado;
+  const desenharCapa = () => {
+    if (!ve?.capaRaridade) return;
+    ctx.save();
+    ctx.fillStyle = corCapaPorRaridade[ve.capaRaridade] ?? '#6b6f8a';
+    const cw = Math.round(10 * esc);
+    const ch = Math.round(8 * esc);
+    const cx = Math.round(op.x - cw / 2 + (op.direcao === 2 ? 1.5 * esc : op.direcao === 3 ? -1.5 * esc : 0));
+    const cy = Math.round(dy + 6 * esc);
+    ctx.fillRect(cx, cy, cw, ch);
+    ctx.restore();
+  };
+
+  if (ve?.capaRaridade && op.direcao !== 1) {
+    desenharCapa();
+  }
+
   if (op.flashBranco) {
     if (!flashCanvas) {
       flashCanvas = document.createElement('canvas');
@@ -183,6 +210,54 @@ export function desenharAtorNinja(
   }
 
   ctx.drawImage(img, sx, sy, fw, fh, dx, dy, dw, dh);
+
+  if (ve?.capaRaridade && op.direcao === 1) {
+    desenharCapa();
+  }
+
+  if (ve?.cabecaItemId && !ve.esconderChapeu) {
+    const imgHat = carregarImagem(iconeItem(ve.cabecaItemId));
+    if (imgHat) {
+      const hw = Math.round(11 * esc);
+      const hh = Math.round(9 * esc);
+      const hxOff = op.direcao === 2 ? -1 * esc : op.direcao === 3 ? 1 * esc : 0;
+      ctx.drawImage(
+        imgHat,
+        Math.round(op.x - hw / 2 + hxOff),
+        Math.round(dy - 2.5 * esc),
+        hw,
+        hh
+      );
+    }
+  }
+
+  if (ve?.arma) {
+    const base =
+      (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ??
+      '/';
+    const imgArma = carregarImagem(
+      `${base}assets/ninja/Items/WeaponCharacter/${ve.arma}/SpriteInHand.png`
+    );
+    if (imgArma) {
+      const offsets: Record<Direcao4, { x: number; y: number; rot: number }> = {
+        0: { x: 4.5, y: 2.5, rot: 0.25 },
+        1: { x: -4.5, y: -1.5, rot: -0.25 },
+        2: { x: -5.5, y: 1.5, rot: -0.45 },
+        3: { x: 5.5, y: 1.5, rot: 0.45 },
+      };
+      const off = offsets[op.direcao];
+      const swing =
+        op.anim === 'atacar' ? Math.sin(op.tempoSeg * 24) * 0.95 : 0;
+      const aw = Math.round(10 * esc);
+      const ah = Math.round(10 * esc);
+      ctx.save();
+      ctx.translate(op.x + off.x * esc, op.y + off.y * esc);
+      ctx.rotate(off.rot + swing);
+      ctx.drawImage(imgArma, -aw / 2, -ah / 2, aw, ah);
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
   return true;
 }

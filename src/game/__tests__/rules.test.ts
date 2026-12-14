@@ -30,7 +30,11 @@ import {
 } from '../data/attributes';
 import { CATALOGO_CARTAS } from '../data/cards';
 import { CATALOGO_CLASSES } from '../data/classes';
-import { buscarDefinicaoItem } from '../data/items';
+import {
+  buscarDefinicaoItem,
+  obterVisualArma,
+  obterVisualEquipamentoPersonagem,
+} from '../data/items';
 import { MAPAS } from '../data/maps';
 import { formatarCoroas } from '../currency';
 import {
@@ -554,5 +558,23 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(p.coroas).toBe(10000);
     expect(p.selosCaca).toBe(15);
     expect(resgatarMensagemCorreio(p, correio, 'm1').sucesso).toBe(false);
+  });
+
+  it('E4: mapeia visualArma, chapéu e capa para desenho no personagem e respeita esconderChapeu', () => {
+    const p = criarPersonagem('Estiloso');
+    adicionarItemMochila(p, 'espada-viajante', 1);
+    adicionarItemMochila(p, 'capuz-pano', 1);
+    adicionarItemMochila(p, 'capa-viagem', 1);
+    for (const it of [...p.mochila]) {
+      equiparItem(p, it.uid);
+    }
+    const vis = obterVisualEquipamentoPersonagem(p.equipamentos, false);
+    expect(vis.arma).toBe('Sword');
+    expect(vis.cabecaItemId).toBe('capuz-pano');
+    expect(vis.capaRaridade).toBe('comum');
+
+    const visSemChapeu = obterVisualEquipamentoPersonagem(p.equipamentos, true);
+    expect(visSemChapeu.cabecaItemId).toBeUndefined();
+    expect(obterVisualArma(buscarDefinicaoItem('espada-viajante'))).toBe('Sword');
   });
 });

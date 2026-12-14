@@ -37,6 +37,7 @@ export interface DefinicaoItem {
   curaSp?: number;
   slotEquipamento?: TipoSlotCatalogo;
   tipoArma?: TipoArma;
+  visualArma?: string;
   ataqueBonus?: number;
   defesaBonus?: number;
   bonusAtributos?: Partial<Atributos>;
@@ -1471,4 +1472,49 @@ export const ITENS_LOJA_CIDADE: string[] = [
 
 export function buscarDefinicaoItem(itemId: string): DefinicaoItem | undefined {
   return CATALOGO_ITENS[itemId];
+}
+
+export function obterVisualArma(def: DefinicaoItem | undefined): string | undefined {
+  if (!def || def.slotEquipamento !== 'arma') return undefined;
+  if (def.visualArma) return def.visualArma;
+  const id = def.id.toLowerCase();
+  if (id.includes('arco')) return id.includes('2') || id.includes('estelar') ? 'Bow2' : 'Bow';
+  if (id.includes('katana')) return 'Katana';
+  if (id.includes('lanca')) return 'Lance';
+  if (id.includes('machado')) return 'Axe';
+  if (id.includes('maca') || id.includes('martelo')) return 'Hammer';
+  if (id.includes('livro') || id.includes('grimorio')) return 'Book';
+  if (id.includes('cajado')) return def.raridade === 'comum' ? 'Stick' : 'MagicWand';
+  if (id.includes('adaga')) return 'Sai';
+  if (def.tipoArma === 'arco') return 'Bow';
+  if (def.tipoArma === 'cajado') return 'MagicWand';
+  if (def.tipoArma === 'adaga') return 'Sai';
+  if (def.tipoArma === 'machado') return 'Axe';
+  if (def.tipoArma === 'maca') return 'Hammer';
+  if (def.raridade === 'lendario' || def.raridade === 'epico') return 'BigSword';
+  if (def.raridade === 'raro') return 'Sword2';
+  return 'Sword';
+}
+
+export interface VisualEquipamentoResumo {
+  arma?: string;
+  cabecaItemId?: string;
+  capaRaridade?: RaridadeItem;
+  esconderChapeu?: boolean;
+}
+
+export function obterVisualEquipamentoPersonagem(
+  equipamentos: Partial<Record<string, { itemId: string; raridade: RaridadeItem } | null>> | undefined,
+  esconderChapeu = false
+): VisualEquipamentoResumo {
+  if (!equipamentos) return { esconderChapeu };
+  const armaEq = equipamentos.arma;
+  const cabecaEq = equipamentos.cabeca;
+  const capaEq = equipamentos.capa;
+  return {
+    arma: armaEq ? obterVisualArma(buscarDefinicaoItem(armaEq.itemId)) : undefined,
+    cabecaItemId: !esconderChapeu && cabecaEq ? cabecaEq.itemId : undefined,
+    capaRaridade: capaEq ? capaEq.raridade : undefined,
+    esconderChapeu,
+  };
 }

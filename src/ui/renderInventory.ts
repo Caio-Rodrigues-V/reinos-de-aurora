@@ -8,6 +8,7 @@ import {
 import {
   ROTULOS_SLOTS,
   buscarDefinicaoItem,
+  obterVisualEquipamentoPersonagem,
   type CategoriaItem,
   type SlotEquipamento,
 } from '../game/data/items';
@@ -217,6 +218,7 @@ export function renderizarMochila(
       anim: 'parado',
       tempoSeg: performance.now() / 1000,
       escala: 6,
+      visualEquipado: obterVisualEquipamentoPersonagem(personagem.equipamentos),
     });
     c.restore();
   };
