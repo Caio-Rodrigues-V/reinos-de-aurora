@@ -332,7 +332,12 @@ export async function listarPersonagensNuvem(): Promise<{
 
 export async function criarPersonagemNuvem(
   save: SaveJogo
-): Promise<{ sucesso: boolean; id: string | null; mensagem: string }> {
+): Promise<{
+  sucesso: boolean;
+  id: string | null;
+  saveServidor?: SaveJogo;
+  mensagem: string;
+}> {
   const sb = obterSupabase();
   const user = await obterUsuarioAtual();
   if (!sb || !user) {
@@ -343,34 +348,41 @@ export async function criarPersonagemNuvem(
     };
   }
 
-  const lista = await listarPersonagensNuvem();
-  if (lista.itens.length >= 4) {
-    return {
-      sucesso: false,
-      id: null,
-      mensagem: 'Limite máximo de 4 personagens por conta atingido.',
-    };
-  }
-
-  const { data, error } = await sb
-    .from('characters')
-    .insert({
-      user_id: user.id,
-      nome: save.personagem.nome,
-      data: save,
-      updated_at: new Date().toISOString(),
-    })
-    .select('id')
-    .single();
+  const { data, error } = await sb.rpc('criar_personagem', {
+    p_nome: save.personagem.nome,
+    p_visual: {
+      base: save.personagem.visualAprendizId ?? 'Boy',
+      cabelo: save.personagem.paletaCabelo ?? 'padrao',
+      roupa: save.personagem.paletaRoupa ?? 'padrao',
+    },
+  });
 
   if (error) {
     return { sucesso: false, id: null, mensagem: error.message };
   }
 
+  const res = data as {
+    sucesso?: boolean;
+    id?: string;
+    save?: unknown;
+    mensagem?: string;
+  } | null;
+
+  if (!res?.sucesso || !res.id) {
+    return {
+      sucesso: false,
+      id: null,
+      mensagem: res?.mensagem ?? 'Erro ao criar personagem no servidor.',
+    };
+  }
+
+  const saveServidor = res.save ? migrarSave(res.save) ?? undefined : undefined;
   return {
     sucesso: true,
-    id: String(data.id),
-    mensagem: `Personagem "${save.personagem.nome}" salvo na nuvem!`,
+    id: String(res.id),
+    saveServidor,
+    mensagem:
+      res.mensagem ?? `Personagem "${save.personagem.nome}" salvo na nuvem!`,
   };
 }
 
@@ -495,29 +507,46 @@ export async function listarAnunciosMercado(): Promise<AnuncioMercado[]> {
 
 export async function anunciarItemMercado(
   characterId: string,
-  sellerName: string,
+  _sellerName: string,
   item: ItemNaMochila,
   priceCoroas: number
-): Promise<{ sucesso: boolean; mensagem: string }> {
+): Promise<{ sucesso: boolean; mensagem: string; saveServidor?: SaveJogo }> {
   const sb = obterSupabase();
   const user = await obterUsuarioAtual();
   if (!sb || !user) {
     return { sucesso: false, mensagem: 'Faça login na aba Conta para anunciar.' };
   }
-  const { error } = await sb.from('market_listings').insert({
-    seller_user_id: user.id,
-    seller_character_id: characterId,
-    seller_name: sellerName,
-    item_id: item.itemId,
-    item_name: item.nome,
-    item_data: item,
-    price_coroas: priceCoroas,
-    refine_level: item.nivelRefino,
-    card_count: item.cartasEncaixadas?.length ?? 0,
-    rune_count: 0,
+  const { data, error } = await sb.rpc('criar_anuncio', {
+    p_character_id: characterId,
+    p_item_uid: item.uid,
+    p_preco: priceCoroas,
   });
   if (error) return { sucesso: false, mensagem: error.message };
-  return { sucesso: true, mensagem: `${item.nome} anunciado por ${priceCoroas} Coroas!` };
+  const res = data as { sucesso?: boolean; mensagem?: string; save?: unknown } | null;
+  const saveServidor = res?.save ? migrarSave(res.save) ?? undefined : undefined;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do servidor.',
+    saveServidor,
+  };
+}
+
+export async function cancelarAnuncioMercado(
+  listingId: string
+): Promise<{ sucesso: boolean; mensagem: string; saveServidor?: SaveJogo }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const { data, error } = await sb.rpc('cancelar_anuncio', {
+    p_listing_id: listingId,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string; save?: unknown } | null;
+  const saveServidor = res?.save ? migrarSave(res.save) ?? undefined : undefined;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do servidor.',
+    saveServidor,
+  };
 }
 
 export async function comprarAnuncioMercadoRpc(
@@ -554,28 +583,70 @@ export async function listarOfertasCompra(): Promise<OfertaCompraMercado[]> {
 
 export async function criarOfertaCompra(
   characterId: string,
-  buyerName: string,
+  _buyerName: string,
   itemId: string,
   itemName: string,
   maxPriceCoroas: number,
   minRefine: number
-): Promise<{ sucesso: boolean; mensagem: string }> {
+): Promise<{ sucesso: boolean; mensagem: string; saveServidor?: SaveJogo }> {
   const sb = obterSupabase();
   const user = await obterUsuarioAtual();
   if (!sb || !user) {
     return { sucesso: false, mensagem: 'Faça login na aba Conta para ofertar.' };
   }
-  const { error } = await sb.from('market_buy_orders').insert({
-    buyer_user_id: user.id,
-    buyer_character_id: characterId,
-    buyer_name: buyerName,
-    item_id: itemId,
-    item_name: itemName,
-    max_price_coroas: maxPriceCoroas,
-    min_refine: minRefine,
+  const { data, error } = await sb.rpc('criar_ordem_compra', {
+    p_character_id: characterId,
+    p_item_id: itemId,
+    p_item_name: itemName,
+    p_max_price: maxPriceCoroas,
+    p_min_refine: minRefine,
   });
   if (error) return { sucesso: false, mensagem: error.message };
-  return { sucesso: true, mensagem: `Oferta de compra para ${itemName} publicada!` };
+  const res = data as { sucesso?: boolean; mensagem?: string; save?: unknown } | null;
+  const saveServidor = res?.save ? migrarSave(res.save) ?? undefined : undefined;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do servidor.',
+    saveServidor,
+  };
+}
+
+export async function cancelarOfertaCompra(
+  orderId: string
+): Promise<{ sucesso: boolean; mensagem: string; saveServidor?: SaveJogo }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const { data, error } = await sb.rpc('cancelar_ordem_compra', {
+    p_order_id: orderId,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string; save?: unknown } | null;
+  const saveServidor = res?.save ? migrarSave(res.save) ?? undefined : undefined;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do servidor.',
+    saveServidor,
+  };
+}
+
+export async function resgatarCorreioNuvem(
+  mailId: string,
+  characterId: string
+): Promise<{ sucesso: boolean; mensagem: string; saveServidor?: SaveJogo }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const { data, error } = await sb.rpc('resgatar_correio', {
+    p_mail_id: mailId,
+    p_character_id: characterId,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string; save?: unknown } | null;
+  const saveServidor = res?.save ? migrarSave(res.save) ?? undefined : undefined;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do servidor.',
+    saveServidor,
+  };
 }
 
 export async function buscarHistoricoPreco(
@@ -685,32 +756,36 @@ export async function criarGrupoNuvem(
   const user = await obterUsuarioAtual();
   if (!sb || !user) return { sucesso: false, mensagem: 'Faça login na aba Conta.' };
 
-  const minLv = Math.max(1, nivelBase - DIFERENCA_MAX_NIVEL_GRUPO);
-  const maxLv = Math.min(99, nivelBase + DIFERENCA_MAX_NIVEL_GRUPO);
-
-  const { data, error } = await sb
-    .from('parties')
-    .insert({
-      leader_user_id: user.id,
-      leader_name: characterName,
-      min_level: minLv,
-      max_level: maxLv,
-    })
-    .select('id')
-    .single();
-
-  if (error || !data) {
-    return { sucesso: false, mensagem: error?.message ?? 'Erro ao criar grupo.' };
-  }
-
-  await sb.from('party_members').insert({
-    party_id: data.id,
-    user_id: user.id,
-    character_name: characterName,
-    nivel_base: nivelBase,
+  const { data, error } = await sb.rpc('criar_grupo', {
+    p_leader_name: characterName,
+    p_nivel_base: nivelBase,
   });
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string } | null;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Erro ao criar grupo.',
+  };
+}
 
-  return { sucesso: true, mensagem: `Grupo criado (Nv. ${minLv}–${maxLv}).` };
+export async function aceitarConviteGrupoNuvem(
+  inviteId: string,
+  characterName: string,
+  nivelBase: number
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const { data, error } = await sb.rpc('aceitar_convite_grupo', {
+    p_invite_id: inviteId,
+    p_character_name: characterName,
+    p_nivel_base: nivelBase,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string } | null;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do servidor.',
+  };
 }
 
 export async function entrarGrupoNuvem(
@@ -733,15 +808,22 @@ export async function entrarGrupoNuvem(
     };
   }
 
-  const { error } = await sb.from('party_members').insert({
-    party_id: party.id,
-    user_id: user.id,
-    character_name: characterName,
-    nivel_base: nivelBase,
-  });
+  const { data: invite } = await sb
+    .from('party_invites')
+    .select('id')
+    .eq('party_id', party.id)
+    .eq('invited_user_id', user.id)
+    .eq('status', 'pending')
+    .maybeSingle();
 
-  if (error) return { sucesso: false, mensagem: error.message };
-  return { sucesso: true, mensagem: `Entrou no grupo de ${party.leader_name}!` };
+  if (!invite?.id) {
+    return {
+      sucesso: false,
+      mensagem: 'Você precisa de um convite pendente do grupo para entrar.',
+    };
+  }
+
+  return aceitarConviteGrupoNuvem(String(invite.id), characterName, nivelBase);
 }
 
 export async function listarClasNuvem(): Promise<ClaNuvem[]> {
@@ -764,28 +846,35 @@ export async function criarClaNuvem(
   const user = await obterUsuarioAtual();
   if (!sb || !user) return { sucesso: false, mensagem: 'Faça login na aba Conta.' };
 
-  const { data, error } = await sb
-    .from('guilds')
-    .insert({
-      nome: nome.trim(),
-      emblema,
-      leader_user_id: user.id,
-    })
-    .select('id')
-    .single();
-
-  if (error || !data) {
-    return { sucesso: false, mensagem: error?.message ?? 'Erro ao criar clã.' };
-  }
-
-  await sb.from('guild_members').insert({
-    guild_id: data.id,
-    user_id: user.id,
-    character_name: characterName,
-    cargo: 'Líder',
+  const { data, error } = await sb.rpc('criar_cla', {
+    p_nome: nome.trim(),
+    p_emblema: emblema,
+    p_character_name: characterName,
   });
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string } | null;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Erro ao criar clã.',
+  };
+}
 
-  return { sucesso: true, mensagem: `Clã "${nome.trim()}" fundado!` };
+export async function aceitarConviteClaNuvem(
+  inviteId: string,
+  characterName: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const { data, error } = await sb.rpc('aceitar_convite_guilda', {
+    p_invite_id: inviteId,
+    p_character_name: characterName,
+  });
+  if (error) return { sucesso: false, mensagem: error.message };
+  const res = data as { sucesso?: boolean; mensagem?: string } | null;
+  return {
+    sucesso: Boolean(res?.sucesso),
+    mensagem: res?.mensagem ?? 'Resposta inválida do servidor.',
+  };
 }
 
 export async function entrarClaNuvem(
@@ -796,15 +885,22 @@ export async function entrarClaNuvem(
   const user = await obterUsuarioAtual();
   if (!sb || !user) return { sucesso: false, mensagem: 'Faça login na aba Conta.' };
 
-  const { error } = await sb.from('guild_members').insert({
-    guild_id: guild.id,
-    user_id: user.id,
-    character_name: characterName,
-    cargo: 'Membro',
-  });
+  const { data: invite } = await sb
+    .from('guild_invites')
+    .select('id')
+    .eq('guild_id', guild.id)
+    .eq('invited_user_id', user.id)
+    .eq('status', 'pending')
+    .maybeSingle();
 
-  if (error) return { sucesso: false, mensagem: error.message };
-  return { sucesso: true, mensagem: `Entrou no clã ${guild.nome}!` };
+  if (!invite?.id) {
+    return {
+      sucesso: false,
+      mensagem: 'Você precisa de um convite pendente de um líder/oficial do clã.',
+    };
+  }
+
+  return aceitarConviteClaNuvem(String(invite.id), characterName);
 }
 
 export async function criarCheckoutVip(): Promise<{

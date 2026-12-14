@@ -2211,6 +2211,12 @@ export function montarAplicacao(
 
           if (estadoNuvemUi.usuario) {
             void criarPersonagemNuvem(novoSave).then((r) => {
+              if (r.saveServidor) {
+                r.saveServidor.personagem.caminhoClassePretendido =
+                  dados.caminhoClasse;
+                save = r.saveServidor;
+                salvarJogoLocal(save);
+              }
               if (r.id) {
                 estadoNuvemUi.personagemAtivoId = r.id;
                 void listarPersonagensNuvem().then((l) => {

@@ -4,12 +4,12 @@ import {
   ROTULOS_SLOTS,
   type SlotEquipamento,
 } from '../game/data/items';
-import { removerItemMochila } from '../game/inventory';
 import { calcularTaxaAnuncioMercado } from '../game/economy';
 import { resgatarMensagemCorreio } from '../game/mailbox';
 import { obterArteClasse } from '../game/data/arte';
 import type { ClasseId } from '../game/types';
 import type { SaveJogo } from '../game/save';
+import { salvarJogoLocal } from './storage';
 import type { EstadoNuvemUi } from './renderCloud';
 import {
   anunciarItemMercado,
@@ -19,7 +19,6 @@ import {
   criarOfertaCompra,
   listarAnunciosMercado,
   listarOfertasCompra,
-  sincronizarPersonagemNuvem,
   supabaseConfigurado,
   type AnuncioMercado,
   type CriterioRanking,
@@ -514,10 +513,9 @@ export function renderizarMercadoRanking(
           copiaItem,
           ui.anunciarPreco
         );
-        if (res.sucesso) {
-          personagem.coroas -= taxaAnuncio;
-          removerItemMochila(personagem, item.uid, 1);
-          await sincronizarPersonagemNuvem(nuvemUi.personagemAtivoId, save);
+        if (res.sucesso && res.saveServidor) {
+          Object.assign(save, res.saveServidor);
+          salvarJogoLocal(save);
         }
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
@@ -577,6 +575,10 @@ export function renderizarMercadoRanking(
         ui.ofertaPrecoMax,
         ui.ofertaMinRefino
       );
+      if (res.sucesso && res.saveServidor) {
+        Object.assign(save, res.saveServidor);
+        salvarJogoLocal(save);
+      }
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
       await carregarDadosMercadoRanking(ui, aoAtualizar);

@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import type { SaveJogo } from '../game/save';
+import { salvarJogoLocal } from './storage';
 import {
   cadastrarComEmail,
   criarPersonagemNuvem,
@@ -247,6 +248,10 @@ export function renderizarContaNuvem(
       const res = await criarPersonagemNuvem(save);
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
+      if (res.saveServidor) {
+        Object.assign(save, res.saveServidor);
+        salvarJogoLocal(save);
+      }
       if (res.id) {
         ui.personagemAtivoId = res.id;
         ui.ultimoSyncTexto = `Sync: ${new Date().toLocaleTimeString('pt-BR')}`;
