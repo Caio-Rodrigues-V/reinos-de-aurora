@@ -16,6 +16,10 @@ import { criarEstadoMasmorrasPadrao } from './dungeons';
 import { criarEstadoRaidePadrao, type EstadoRaideSemanal } from './raids';
 import type { MensagemCorreio } from './mailbox';
 import {
+  processarFilaCraft,
+  type ItemFilaCraft,
+} from './crafting';
+import {
   criarEstadoMissoesDoDiaPadrao,
   type EstadoMissoesDoDia,
 } from './dailyTasks';
@@ -82,6 +86,8 @@ export interface SaveJogo {
   conquistasDesbloqueadas?: string[];
   baseGuilda?: EstadoBaseGuilda;
   profissoes?: EstadoProfissoes;
+  receitasConhecidas?: string[];
+  filaCraft?: ItemFilaCraft[];
   sazonal?: EstadoSazonalJogador;
 }
 
@@ -111,6 +117,8 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     conquistasDesbloqueadas: [],
     baseGuilda: criarEstadoBaseGuildaPadrao(),
     profissoes: criarEstadoProfissoesPadrao(),
+    receitasConhecidas: [],
+    filaCraft: [],
     sazonal: criarEstadoSazonalPadrao(),
   };
 }
@@ -201,6 +209,19 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
     trilhaMissao: obj.trilhaMissao ?? null,
     torre: obj.torre ?? criarEstadoTorrePadrao(),
     missoesConcluidas: obj.missoesConcluidas ?? [],
+    profissoes: (() => {
+      const baseProf = criarEstadoProfissoesPadrao();
+      const atual = obj.profissoes;
+      if (!atual) return baseProf;
+      return {
+        niveis: { ...baseProf.niveis, ...(atual.niveis ?? {}) },
+        comidaAtiva: atual.comidaAtiva ?? null,
+      };
+    })(),
+    receitasConhecidas: Array.isArray(obj.receitasConhecidas)
+      ? obj.receitasConhecidas
+      : [],
+    filaCraft: Array.isArray(obj.filaCraft) ? obj.filaCraft : [],
   };
 }
 
@@ -256,6 +277,11 @@ export function finalizarModoDormirSeAtivo(
 
   const niveisBaseGanhos = ganharXpBase(save.personagem, xpBaseGanho);
   const niveisClasseGanhos = ganharXpClasse(save.personagem, xpClasseGanho);
+
+  if (save.filaCraft && save.filaCraft.length > 0) {
+    if (!save.profissoes) save.profissoes = criarEstadoProfissoesPadrao();
+    processarFilaCraft(save.personagem, save.profissoes, save.filaCraft, agoraMs);
+  }
 
   save.modoDormir = null;
   save.estadoCaca.emCidade = true;

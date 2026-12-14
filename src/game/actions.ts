@@ -8,6 +8,8 @@ import {
 } from './combat';
 import { buscarDefinicaoItem, type SlotEquipamento } from './data/items';
 import { buscarMapaPorId } from './data/maps';
+import { buscarReceitaCraft } from './data/receitas';
+import { receitaDesbloqueada } from './crafting';
 import { calcularEstatisticas } from './formulas';
 import {
   comprarItemLoja,
@@ -42,6 +44,11 @@ export interface ResumoSincronizacao {
   coroasGastas: number;
   nivelBase: number;
   nivelClasse: number;
+  craftsConcluidos?: Array<{
+    receitaId: string;
+    quantidade: number;
+    materiaisGastos: Array<{ itemId: string; quantidade: number }>;
+  }>;
 }
 
 export type AcaoJogo =
@@ -150,6 +157,29 @@ export function validarResumoSincronizacao(
       valido: false,
       motivo: `Ganho de Coroas suspeito (${resumo.coroasGanhas} > ${maxCoroasPermitidas}).`,
     };
+  }
+
+  for (const cr of resumo.craftsConcluidos ?? []) {
+    const rec = buscarReceitaCraft(cr.receitaId);
+    if (!rec || cr.quantidade <= 0) {
+      return {
+        valido: false,
+        motivo: `Receita de craft inválida: ${cr.receitaId}.`,
+      };
+    }
+    if (!receitaDesbloqueada(rec, save.receitasConhecidas)) {
+      return {
+        valido: false,
+        motivo: `Receita ${cr.receitaId} não desbloqueada (projeto ausente).`,
+      };
+    }
+    const nvProf = save.profissoes?.niveis[rec.profissao]?.nivel ?? 1;
+    if (nvProf < rec.nivelMinimo) {
+      return {
+        valido: false,
+        motivo: `Nível de ${rec.profissao} insuficiente para ${cr.receitaId}.`,
+      };
+    }
   }
 
   return { valido: true };

@@ -1,5 +1,6 @@
 import { calcularBonusAlbum, type BonusAlbumTotal } from './cards';
 import { DEFINICOES_CLASSES } from './data/attributes';
+import { multiplicadorQualidade } from './crafting';
 import { buscarCartaPorId } from './data/cards';
 import { combosAtivosNoEquipamento } from './data/comboCartas';
 import {
@@ -94,9 +95,11 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
     if (!def) continue;
 
     const multDur = (item.durabilidade ?? 100) <= 0 ? 0.5 : 1;
+    const multQual = multiplicadorQualidade(item.qualidade);
+    const multBase = multDur * multQual;
 
-    if (def.ataqueBonus) bonus.ataque += Math.floor(def.ataqueBonus * multDur);
-    if (def.defesaBonus) bonus.defesa += Math.floor(def.defesaBonus * multDur);
+    if (def.ataqueBonus) bonus.ataque += Math.floor(def.ataqueBonus * multBase);
+    if (def.defesaBonus) bonus.defesa += Math.floor(def.defesaBonus * multBase);
 
     if (slot === 'arma') {
       bonus.ataque += Math.floor(item.nivelRefino * 3 * multDur);
@@ -108,12 +111,12 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
     }
 
     if (def.bonusAtributos) {
-      bonus.atributos.forca += Math.floor((def.bonusAtributos.forca ?? 0) * multDur);
-      bonus.atributos.agilidade += Math.floor((def.bonusAtributos.agilidade ?? 0) * multDur);
-      bonus.atributos.vitalidade += Math.floor((def.bonusAtributos.vitalidade ?? 0) * multDur);
-      bonus.atributos.inteligencia += Math.floor((def.bonusAtributos.inteligencia ?? 0) * multDur);
-      bonus.atributos.destreza += Math.floor((def.bonusAtributos.destreza ?? 0) * multDur);
-      bonus.atributos.sorte += Math.floor((def.bonusAtributos.sorte ?? 0) * multDur);
+      bonus.atributos.forca += Math.floor((def.bonusAtributos.forca ?? 0) * multBase);
+      bonus.atributos.agilidade += Math.floor((def.bonusAtributos.agilidade ?? 0) * multBase);
+      bonus.atributos.vitalidade += Math.floor((def.bonusAtributos.vitalidade ?? 0) * multBase);
+      bonus.atributos.inteligencia += Math.floor((def.bonusAtributos.inteligencia ?? 0) * multBase);
+      bonus.atributos.destreza += Math.floor((def.bonusAtributos.destreza ?? 0) * multBase);
+      bonus.atributos.sorte += Math.floor((def.bonusAtributos.sorte ?? 0) * multBase);
     }
 
     if (item.encanto) {

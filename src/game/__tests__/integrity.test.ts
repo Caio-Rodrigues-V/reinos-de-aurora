@@ -12,6 +12,7 @@ import {
   buscarDefinicaoItem,
 } from '../data/items';
 import { MAPAS } from '../data/maps';
+import { RECEITAS_CRAFT } from '../data/receitas';
 import { ICONE_SKILL } from '../data/skillIcones';
 import { SKILLS } from '../data/skills';
 
@@ -111,6 +112,41 @@ describe('Integridade de dados do Reinos de Aurora', () => {
         fs.existsSync(fullPath),
         `PNG não encontrado para "${item.id}": ${fullPath}`
       ).toBe(true);
+    }
+  });
+
+  it('W1: toda receita de craft tem resultado, projeto (se houver) e materiais dropados por monstros', () => {
+    const dropsMonstros = new Set<string>();
+    for (const mapa of MAPAS) {
+      for (const m of [...mapa.monstros, mapa.chefe]) {
+        for (const d of m.tabelaDrops) {
+          dropsMonstros.add(d.itemId);
+        }
+      }
+    }
+
+    expect(RECEITAS_CRAFT.length).toBeGreaterThanOrEqual(25);
+    for (const rec of RECEITAS_CRAFT) {
+      expect(
+        buscarDefinicaoItem(rec.resultadoItemId),
+        `Resultado "${rec.resultadoItemId}" inexistente na receita "${rec.id}"`
+      ).toBeDefined();
+      if (rec.requerProjeto) {
+        expect(
+          buscarDefinicaoItem(rec.requerProjeto),
+          `Projeto "${rec.requerProjeto}" inexistente na receita "${rec.id}"`
+        ).toBeDefined();
+      }
+      for (const mat of rec.materiais) {
+        expect(
+          buscarDefinicaoItem(mat.itemId),
+          `Material "${mat.itemId}" inexistente na receita "${rec.id}"`
+        ).toBeDefined();
+        expect(
+          dropsMonstros.has(mat.itemId),
+          `Material "${mat.itemId}" da receita "${rec.id}" não dropa de nenhum monstro`
+        ).toBe(true);
+      }
     }
   });
 });

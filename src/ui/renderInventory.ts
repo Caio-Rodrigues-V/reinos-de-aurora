@@ -89,7 +89,8 @@ export function renderizarMochila(
   aoAtualizar: () => void,
   armazem: ItemNaMochila[] = [],
   isVip = false,
-  aoCacarAqui?: (mapaId: string, monstroId: string) => void
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void,
+  aoLerProjeto?: (uid: number) => { sucesso: boolean; mensagem: string }
 ): void {
   container.innerHTML = '';
   fecharMenuContexto();
@@ -127,12 +128,21 @@ export function renderizarMochila(
     };
 
     if (item.categoria === 'consumivel') {
-      addAcao('Usar', () => {
-        const res = usarConsumivel(personagem, item.uid);
-        ui.mensagem = res.mensagem;
-        ui.erro = !res.sucesso;
-        aoAtualizar();
-      });
+      if (item.itemId.startsWith('projeto-') && aoLerProjeto) {
+        addAcao('Ler Projeto', () => {
+          const res = aoLerProjeto(item.uid);
+          ui.mensagem = res.mensagem;
+          ui.erro = !res.sucesso;
+          aoAtualizar();
+        });
+      } else {
+        addAcao('Usar', () => {
+          const res = usarConsumivel(personagem, item.uid);
+          ui.mensagem = res.mensagem;
+          ui.erro = !res.sucesso;
+          aoAtualizar();
+        });
+      }
     }
     if (item.categoria === 'equipamento') {
       addAcao('Equipar', () => {

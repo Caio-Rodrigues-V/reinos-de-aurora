@@ -173,6 +173,12 @@ export const ICONE_ITEM: Record<string, string> = {
   'ensopado-aurora': `${BASE}/Food/Dish.png`,
   'carne-vigor': `${BASE}/Food/Beaf.png`,
   'torta-critica': `${BASE}/Food/FortuneCookie.png`,
+  'projeto-espada-solis': `${BASE}/Object/ScrollFire.png`,
+  'projeto-botas-bruma': `${BASE}/Object/ScrollIce.png`,
+  'projeto-anel-brejo': `${BASE}/Object/ScrollPlant.png`,
+  'projeto-armadura-vidro': `${BASE}/Object/ScrollRock.png`,
+  'projeto-machado-vulcao': `${BASE}/Object/ScrollThunder.png`,
+  'projeto-coroa-estelar': `${BASE}/Object/Scroll.png`,
 };
 
 export function iconeItem(itemId: string): string {

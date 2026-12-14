@@ -72,6 +72,8 @@ export interface SlotDistribuicao {
   salvoEm: string | null;
 }
 
+export type QualidadeCraft = 'comum' | 'bom' | 'excelente' | 'obra_prima';
+
 export interface ItemNaMochila {
   uid: number;
   itemId: string;
@@ -84,6 +86,8 @@ export interface ItemNaMochila {
   slotsCarta: number;
   cartasEncaixadas: string[];
   encanto?: { atributo: AtributoId; valor: number };
+  qualidade?: QualidadeCraft;
+  forjadoPor?: string;
   travado?: boolean;
   durabilidade?: number;
   pesadelo?: boolean;

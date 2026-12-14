@@ -1,7 +1,13 @@
 import { adicionarItemMochila, consumirItemPorId, contarItemPorId } from './inventory';
 import type { Personagem } from './types';
 
-export type ProfissaoId = 'mineracao' | 'herbalismo' | 'culinaria';
+export type ProfissaoId =
+  | 'mineracao'
+  | 'herbalismo'
+  | 'culinaria'
+  | 'forja'
+  | 'costura'
+  | 'joalheria';
 
 export interface ProgressoProfissao {
   nivel: number; // 1..50
@@ -108,6 +114,9 @@ export function criarEstadoProfissoesPadrao(): EstadoProfissoes {
       mineracao: { nivel: 1, xp: 0, xpProximo: 50 },
       herbalismo: { nivel: 1, xp: 0, xpProximo: 50 },
       culinaria: { nivel: 1, xp: 0, xpProximo: 50 },
+      forja: { nivel: 1, xp: 0, xpProximo: 50 },
+      costura: { nivel: 1, xp: 0, xpProximo: 50 },
+      joalheria: { nivel: 1, xp: 0, xpProximo: 50 },
     },
     comidaAtiva: null,
   };

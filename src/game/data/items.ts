@@ -1365,6 +1365,14 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
   'ensopado-aurora': { id: 'ensopado-aurora', nome: 'Ensopado de Aurora', categoria: 'consumivel', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 60, descricao: 'Comida: +10% XP por 30 min.' },
   'carne-vigor': { id: 'carne-vigor', nome: 'Assado de Vigor', categoria: 'consumivel', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 90, descricao: 'Comida: +150 HP máximo por 30 min.' },
   'torta-critica': { id: 'torta-critica', nome: 'Torta Estelar', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 180, descricao: 'Comida: +8% Crítico por 30 min.' },
+
+  // W1: Projetos Raros de Craft (dropam de chefes, masmorras e raide)
+  'projeto-espada-solis': { id: 'projeto-espada-solis', nome: 'Projeto: Espada Solar', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 450, descricao: 'Leia para aprender a forjar a Espada Solar.' },
+  'projeto-botas-bruma': { id: 'projeto-botas-bruma', nome: 'Projeto: Botas da Bruma', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 550, descricao: 'Leia para aprender a costurar Botas da Bruma.' },
+  'projeto-anel-brejo': { id: 'projeto-anel-brejo', nome: 'Projeto: Anel do Brejo', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 650, descricao: 'Leia para aprender a lapidar o Anel do Brejo.' },
+  'projeto-armadura-vidro': { id: 'projeto-armadura-vidro', nome: 'Projeto: Armadura de Cristal', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 900, descricao: 'Leia para aprender a forjar a Armadura de Cristal.' },
+  'projeto-machado-vulcao': { id: 'projeto-machado-vulcao', nome: 'Projeto: Machado Vulcânico', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 1200, descricao: 'Leia para aprender a forjar o Machado Vulcânico.' },
+  'projeto-coroa-estelar': { id: 'projeto-coroa-estelar', nome: 'Projeto: Coroa Estelar', categoria: 'consumivel', raridade: 'lendario', peso: 1, valorCompra: 0, valorVenda: 2000, descricao: 'Leia para aprender a lapidar a Coroa Estelar.' },
 };
 
 export interface ReceitaFerreiro {

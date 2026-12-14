@@ -32,7 +32,16 @@ import {
   criarEstadoConquistasUi,
   renderizarConquistas,
 } from './renderAchievements';
-import { renderizarProfissoes } from './renderProfessions';
+import {
+  INFO_QUALIDADE,
+  aprenderProjeto,
+  processarFilaCraft,
+} from '../game/crafting';
+import { criarEstadoProfissoesPadrao } from '../game/professions';
+import {
+  criarEstadoProfissoesUi,
+  renderizarProfissoes,
+} from './renderProfessions';
 import {
   criarEstadoCosmeticosUi,
   renderizarCosmeticos,
@@ -371,6 +380,7 @@ export function montarAplicacao(
     render();
   }
   const outrosJogadoresMapa = new Map<string, JogadorNoMapaRemoto>();
+  const estadoProfissoesUi = criarEstadoProfissoesUi();
   let canalMapaChave: string | null = null;
   let canalMapaConn: ReturnType<typeof conectarCanalMapaRealtime> | null = null;
 
@@ -493,8 +503,11 @@ export function montarAplicacao(
         janelaAtiva = 'mochila';
       } else if (npc.id === 'masmorras') {
         janelaAtiva = 'masmorras';
+      } else if (npc.id === 'ferreiro') {
+        estadoProfissoesUi.aba = 'oficina';
+        subAbaMais = 'profissoes';
+        janelaAtiva = 'mais';
       } else {
-        if (npc.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
         janelaAtiva = 'cidade';
       }
       tocarSomUiAbrir();
@@ -897,7 +910,11 @@ export function montarAplicacao(
         render,
         save.armazem,
         save.isVip,
-        cacarAqui
+        cacarAqui,
+        (uid) => {
+          if (!save.receitasConhecidas) save.receitasConhecidas = [];
+          return aprenderProjeto(personagem, save.receitasConhecidas, uid);
+        }
       );
     } else if (janelaAtiva === 'habilidades') {
       renderizarHabilidades(
@@ -1237,8 +1254,12 @@ export function montarAplicacao(
       if (subAbaMais === 'conquistas') {
         renderizarConquistas(subHost, save, estadoConquistasUi, render);
       } else if (subAbaMais === 'profissoes') {
-        renderizarProfissoes(subHost, save, render, (msg) =>
-          adicionarToast(msg, 'mais')
+        renderizarProfissoes(
+          subHost,
+          save,
+          render,
+          (msg) => adicionarToast(msg, 'mais'),
+          estadoProfissoesUi
         );
       } else if (subAbaMais === 'cosmeticos') {
         renderizarCosmeticos(
@@ -3286,6 +3307,7 @@ export function montarAplicacao(
     const torreResumoAntes = save.estadoCaca.torreResumoAndar?.andar ?? null;
 
     let executouTick = false;
+    let craftConcluiu = false;
     let ticksNoQuadro = 0;
     while (acumuladorTickMs >= DURACAO_TICK_MS && ticksNoQuadro < 20) {
       acumuladorTickMs -= DURACAO_TICK_MS;
@@ -3335,6 +3357,25 @@ export function montarAplicacao(
           adicionarToast(`Tarefa concluída: ${tit}!`, 'missoes_dia');
         }
       }
+      if ((save.filaCraft?.length ?? 0) > 0) {
+        if (!save.profissoes) save.profissoes = criarEstadoProfissoesPadrao();
+        const craftsFeitos = processarFilaCraft(
+          save.personagem,
+          save.profissoes,
+          save.filaCraft!,
+          agoraMs
+        );
+        for (const cr of craftsFeitos) {
+          tocarSomLoot();
+          const qInfo = INFO_QUALIDADE[cr.qualidade];
+          adicionarToast(
+            `Craft pronto: ${cr.itemNome} (${qInfo.nome})!`,
+            'mochila'
+          );
+          craftConcluiu = true;
+        }
+      }
+
       if (dAbates > 0 || dNiveis > 0) {
         const resConq = avaliarConquistas(save);
         save.conquistasDesbloqueadas = resConq.desbloqueadas;
@@ -3419,8 +3460,11 @@ export function montarAplicacao(
         janelaAtiva = 'mochila';
       } else if (npc.id === 'masmorras') {
         janelaAtiva = 'masmorras';
+      } else if (npc.id === 'ferreiro') {
+        estadoProfissoesUi.aba = 'oficina';
+        subAbaMais = 'profissoes';
+        janelaAtiva = 'mais';
       } else {
-        if (npc.id === 'ferreiro') estadoCidadeUi.abaFerreiro = 'refinar';
         janelaAtiva = 'cidade';
       }
       tocarSomUiAbrir();
@@ -3438,7 +3482,8 @@ export function montarAplicacao(
         (save.estadoCaca.ticksRecuperacaoRestantes > 0) !== recAntes ||
         Boolean(save.estadoCaca.emTorre) !== emTorreAntes ||
         (save.estadoCaca.torreResumoAndar?.andar ?? null) !== torreResumoAntes ||
-        cartaDepois !== cartaAntes);
+        cartaDepois !== cartaAntes ||
+        craftConcluiu);
 
     return { houveTick: executouTick, mudancaEstrutural };
   }

@@ -1,4 +1,5 @@
 import { iconeItem } from '../../game/data/itemIcones';
+import { INFO_QUALIDADE } from '../../game/crafting';
 import { classeCssRefino } from './refineGlow';
 import {
   ROTULOS_RARIDADE,
@@ -16,7 +17,7 @@ import {
   indiceFontes,
   melhoresFontesItem,
 } from '../../game/drops';
-import type { Personagem } from '../../game/types';
+import type { Personagem, QualidadeCraft } from '../../game/types';
 
 export type TipoIconeItem =
   | 'espada'
@@ -114,7 +115,12 @@ export function vincularTooltipItem(
   personagem: Personagem,
   isVip: boolean,
   aoCacarAqui?: (mapaId: string, monstroId: string) => void,
-  itemInstancia?: { nivelRefino?: number; cartasEncaixadas?: string[] }
+  itemInstancia?: {
+    nivelRefino?: number;
+    cartasEncaixadas?: string[];
+    qualidade?: QualidadeCraft;
+    forjadoPor?: string;
+  }
 ): void {
   el.addEventListener('mouseenter', (ev) => {
     window.clearTimeout(itemTooltipTimer);
@@ -198,6 +204,16 @@ export function vincularTooltipItem(
         })()
       : '';
 
+    const qualInfo = itemInstancia?.qualidade
+      ? INFO_QUALIDADE[itemInstancia.qualidade]
+      : null;
+    const qualHtml = qualInfo
+      ? `<div style="font-size:11px;color:${qualInfo.cor};font-weight:bold">Qualidade: ${qualInfo.nome} (+${Math.round((qualInfo.mult - 1) * 100)}%)</div>`
+      : '';
+    const forjaHtml = itemInstancia?.forjadoPor
+      ? `<div style="font-size:11px;color:#ffd75e;margin-bottom:3px">Forjado por ${itemInstancia.forjadoPor}</div>`
+      : '';
+
     box.innerHTML = `
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
         ${criarHtmlIconeItem(itemId, def.raridade, 40)}
@@ -206,6 +222,8 @@ export function vincularTooltipItem(
           <div style="font-size:11px;color:#9aa6c8">${ROTULOS_RARIDADE[def.raridade]} · ${def.categoria}</div>
         </div>
       </div>
+      ${qualHtml}
+      ${forjaHtml}
       ${statsHtml}
       ${compHtml}
       ${cartasHtml}
