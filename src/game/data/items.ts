@@ -1353,6 +1353,18 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
   'chama-antiga': { id: 'chama-antiga', nome: 'Chama Antiga', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 480, descricao: 'Essência ardente do Trono do Dragão.' },
   'coracao-dragao-verde': { id: 'coracao-dragao-verde', nome: 'Coração do Dragão Verde', categoria: 'material', raridade: 'lendario', peso: 2, valorCompra: 0, valorVenda: 2500, descricao: 'Troféu supremo do Trono do Dragão.' },
   'coroa-dragao': { id: 'coroa-dragao', nome: 'Coroa do Dragão', categoria: 'equipamento', raridade: 'lendario', peso: 6, valorCompra: 0, valorVenda: 12000, descricao: 'Coroa forjada no Trono do Dragão.', slotEquipamento: 'cabeca', defesaBonus: 78, ataqueBonus: 24, bonusAtributos: { forca: 10, inteligencia: 10, vitalidade: 8 }, slotsCarta: 3 },
+
+  // E14: Minérios, Ervas e Comidas de Profissões
+  'minerio-cobre': { id: 'minerio-cobre', nome: 'Minério de Cobre', categoria: 'material', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 18, descricao: 'Extraído por Mineração.' },
+  'minerio-ferro': { id: 'minerio-ferro', nome: 'Minério de Ferro', categoria: 'material', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 30, descricao: 'Extraído por Mineração.' },
+  'minerio-prata': { id: 'minerio-prata', nome: 'Minério de Prata', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 55, descricao: 'Extraído por Mineração em mapas médios.' },
+  'minerio-mithril': { id: 'minerio-mithril', nome: 'Minério de Mithril', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 110, descricao: 'Extraído por Mineração em mapas altos.' },
+  'erva-aurora': { id: 'erva-aurora', nome: 'Erva de Aurora', categoria: 'material', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 16, descricao: 'Colhida por Herbalismo.' },
+  'erva-nevoa': { id: 'erva-nevoa', nome: 'Erva da Névoa', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 42, descricao: 'Colhida por Herbalismo.' },
+  'erva-estelar': { id: 'erva-estelar', nome: 'Erva Estelar', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 95, descricao: 'Colhida por Herbalismo em regiões altas.' },
+  'ensopado-aurora': { id: 'ensopado-aurora', nome: 'Ensopado de Aurora', categoria: 'consumivel', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 60, descricao: 'Comida: +10% XP por 30 min.' },
+  'carne-vigor': { id: 'carne-vigor', nome: 'Assado de Vigor', categoria: 'consumivel', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 90, descricao: 'Comida: +150 HP máximo por 30 min.' },
+  'torta-critica': { id: 'torta-critica', nome: 'Torta Estelar', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 180, descricao: 'Comida: +8% Crítico por 30 min.' },
 };
 
 export interface ReceitaFerreiro {

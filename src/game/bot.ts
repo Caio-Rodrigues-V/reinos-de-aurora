@@ -20,6 +20,7 @@ export interface ConfiguracaoBotDados {
   cacarChefe?: boolean;
   modoRaide?: boolean;
   cacarNaZona?: boolean;
+  coletarNosMapa?: boolean;
   farmarItem?: {
     ativo: boolean;
     itemId: string;

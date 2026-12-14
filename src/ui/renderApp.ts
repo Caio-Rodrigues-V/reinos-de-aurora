@@ -32,6 +32,7 @@ import {
   criarEstadoConquistasUi,
   renderizarConquistas,
 } from './renderAchievements';
+import { renderizarProfissoes } from './renderProfessions';
 import { estimarCustoProximoRefino, formatarCoroas } from '../game/currency';
 import { custoTeleporteMapa } from '../game/economy';
 import { obterZonaNoPonto } from '../game/zones';
@@ -257,6 +258,7 @@ type SubAbaMais =
   | 'analise'
   | 'enciclopedia'
   | 'conquistas'
+  | 'profissoes'
   | 'creditos'
   | 'debug';
 
@@ -1193,6 +1195,7 @@ export function montarAplicacao(
       subTabs.style.marginBottom = '10px';
       const opcoes: Array<{ id: SubAbaMais; label: string }> = [
         { id: 'conquistas', label: 'Conquistas' },
+        { id: 'profissoes', label: 'Profissões' },
         { id: 'analise', label: 'Análise' },
         { id: 'enciclopedia', label: 'Enciclopédia' },
         { id: 'vip', label: save.isVip ? 'VIP (Ativo)' : 'VIP' },
@@ -1219,6 +1222,10 @@ export function montarAplicacao(
       const subHost = document.createElement('div');
       if (subAbaMais === 'conquistas') {
         renderizarConquistas(subHost, save, estadoConquistasUi, render);
+      } else if (subAbaMais === 'profissoes') {
+        renderizarProfissoes(subHost, save, render, (msg) =>
+          adicionarToast(msg, 'mais')
+        );
       } else if (subAbaMais === 'vip') {
         renderizarVip(subHost, save, estadoNuvemUi, estadoVipUi, render);
       } else if (subAbaMais === 'conta') {

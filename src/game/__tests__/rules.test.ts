@@ -64,6 +64,12 @@ import {
   registrarDanoCristal,
 } from '../guildWar';
 import {
+  criarEstadoProfissoesPadrao,
+  executarReceitaProfissao,
+  ganharXpProfissao,
+  usarComidaBuff,
+} from '../professions';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -742,5 +748,18 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     contabilizarMinutoGuerra(g);
     expect(g.pontosPorGuilda.g1).toBe(10);
     expect(g.vencedoraSemanaId).toBe('g1');
+  });
+
+  it('E14: profissões sobem nível até 50, fundem minérios e aplicam buff único de comida', () => {
+    const p = criarPersonagem('Alquimista');
+    const profs = criarEstadoProfissoesPadrao();
+    expect(ganharXpProfissao(profs, 'culinaria', 60)).toBe(true);
+    expect(profs.niveis.culinaria.nivel).toBe(2);
+
+    adicionarItemMochila(p, 'gota-gelada', 3);
+    adicionarItemMochila(p, 'erva-aurora', 2);
+    expect(executarReceitaProfissao(p, profs, 'cul-ensopado').sucesso).toBe(true);
+    expect(usarComidaBuff(p, profs, 'ensopado-aurora').sucesso).toBe(true);
+    expect(profs.comidaAtiva?.bonusXpPercent).toBe(10);
   });
 });

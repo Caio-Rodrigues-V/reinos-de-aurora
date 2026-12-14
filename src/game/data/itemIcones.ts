@@ -161,6 +161,18 @@ export const ICONE_ITEM: Record<string, string> = {
   'chama-antiga': `${BASE}/Resource/GemYellow.png`,
   'coracao-dragao-verde': `${BASE}/Resource/GemGreen.png`,
   'coroa-dragao': `${BASE}/Equipment/Helmet/HelmetKnightGold.png`,
+
+  // E14: Profissões
+  'minerio-cobre': `${BASE}/Resource/BarCopper.png`,
+  'minerio-ferro': `${BASE}/Resource/BarIron.png`,
+  'minerio-prata': `${BASE}/Resource/BarSilver.png`,
+  'minerio-mithril': `${BASE}/Resource/BarMithril.png`,
+  'erva-aurora': `${BASE}/Resource/Plant.png`,
+  'erva-nevoa': `${BASE}/Resource/Bush.png`,
+  'erva-estelar': `${BASE}/Resource/Grass.png`,
+  'ensopado-aurora': `${BASE}/Food/Dish.png`,
+  'carne-vigor': `${BASE}/Food/Beaf.png`,
+  'torta-critica': `${BASE}/Food/FortuneCookie.png`,
 };
 
 export function iconeItem(itemId: string): string {
