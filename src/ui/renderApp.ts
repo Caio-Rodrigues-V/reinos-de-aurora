@@ -21,6 +21,7 @@ import {
 } from '../game/combat';
 import { garantirQuadroDoDia, progressoContrato } from '../game/contracts';
 import { estimarCustoProximoRefino, formatarCoroas } from '../game/currency';
+import { custoTeleporteMapa } from '../game/economy';
 import { obterZonaNoPonto } from '../game/zones';
 import {
   RECOMPENSAS_LOGIN_7_DIAS,
@@ -901,17 +902,27 @@ export function montarAplicacao(
         desc.className = 'map-desc';
         desc.textContent = `${mapa.descricao} Monstros: ${monstrosResumo}.`;
 
+        const custoTp = custoTeleporteMapa(mapa.nivelMinimo);
         const btnSelect = document.createElement('button');
         btnSelect.type = 'button';
         btnSelect.className = 'btn';
-        btnSelect.disabled = !desbloqueado || selecionado;
+        btnSelect.disabled =
+          !desbloqueado ||
+          selecionado ||
+          (custoTp > 0 && personagem.coroas < custoTp);
         btnSelect.textContent = !desbloqueado
           ? `Bloqueado (Nv. ${mapa.nivelMinimo})`
           : selecionado
             ? 'Selecionado'
-            : 'Ir para este mapa';
+            : custoTp > 0
+              ? `Viajar (${custoTp} Coroas)`
+              : 'Ir para este mapa (Grátis)';
         btnSelect.addEventListener('click', () => {
-          selecionarMapa(personagem, estadoCaca, mapa.id);
+          const resTp = selecionarMapa(personagem, estadoCaca, mapa.id, true);
+          if (!resTp.sucesso) {
+            adicionarToast(resTp.mensagem, 'mapas');
+            return;
+          }
           renderizadorMapa.limparParaNovoMapa();
           despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId: mapa.id });
           janelaAtiva = null;

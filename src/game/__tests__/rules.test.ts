@@ -39,6 +39,20 @@ import {
   verificarLimiteAcoes,
 } from '../audit';
 import {
+  calcularTaxaAnuncioMercado,
+  calcularTaxaVendaMercado,
+  custoTeleporteMapa,
+} from '../economy';
+import {
+  adicionarItemMochila,
+  calcularPesoMaximo,
+  comprarItemLoja,
+  equiparItem,
+  expandirPesoMochila,
+  obterRequisitosRefino,
+  repararEquipamento,
+} from '../inventory';
+import {
   classeCssRefino,
   formatarNomeRefinado,
   obterTierRefino,
@@ -480,5 +494,36 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     });
     expect(susp.suspeito).toBe(true);
     expect(susp.motivos.length).toBe(2);
+  });
+
+  it('E2: taxas do mercado, refino x2 no +5+, durabilidade/reparo, teleporte, limite diário e expansão', () => {
+    expect(calcularTaxaVendaMercado(1000, false)).toBe(50);
+    expect(calcularTaxaVendaMercado(1000, true)).toBe(30);
+    expect(calcularTaxaAnuncioMercado(1000)).toBe(10);
+    expect(custoTeleporteMapa(1)).toBe(0);
+    expect(custoTeleporteMapa(18)).toBe(360);
+
+    expect(obterRequisitosRefino(4).custoCoroas).toBe(180);
+    expect(obterRequisitosRefino(5).custoCoroas).toBe(360);
+    expect(obterRequisitosRefino(6).custoCoroas).toBe(720);
+
+    const p = criarPersonagem('Economista');
+    p.coroas = 50000;
+    const pesoInicial = calcularPesoMaximo(p);
+    expect(expandirPesoMochila(p).sucesso).toBe(true);
+    expect(calcularPesoMaximo(p)).toBe(pesoInicial + 20);
+
+    expect(comprarItemLoja(p, 'minerio-brilhante', 3).sucesso).toBe(true);
+    expect(comprarItemLoja(p, 'minerio-brilhante', 1).sucesso).toBe(false);
+
+    adicionarItemMochila(p, 'espada-viajante', 1);
+    const espada = p.mochila.find((i) => i.itemId === 'espada-viajante')!;
+    equiparItem(p, espada.uid);
+    const atqNormal = calcularEstatisticas(p).ataqueFisico;
+    p.equipamentos.arma!.durabilidade = 0;
+    const atqQuebrado = calcularEstatisticas(p).ataqueFisico;
+    expect(atqQuebrado).toBeLessThan(atqNormal);
+    expect(repararEquipamento(p, espada.uid).sucesso).toBe(true);
+    expect(p.equipamentos.arma!.durabilidade).toBe(100);
   });
 });

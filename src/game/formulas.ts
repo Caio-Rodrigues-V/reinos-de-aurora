@@ -92,25 +92,27 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
     const def = buscarDefinicaoItem(item.itemId);
     if (!def) continue;
 
-    if (def.ataqueBonus) bonus.ataque += def.ataqueBonus;
-    if (def.defesaBonus) bonus.defesa += def.defesaBonus;
+    const multDur = (item.durabilidade ?? 100) <= 0 ? 0.5 : 1;
+
+    if (def.ataqueBonus) bonus.ataque += Math.floor(def.ataqueBonus * multDur);
+    if (def.defesaBonus) bonus.defesa += Math.floor(def.defesaBonus * multDur);
 
     if (slot === 'arma') {
-      bonus.ataque += item.nivelRefino * 3;
+      bonus.ataque += Math.floor(item.nivelRefino * 3 * multDur);
     } else if (slot === 'acessorio1' || slot === 'acessorio2') {
-      bonus.ataque += item.nivelRefino;
-      bonus.defesa += item.nivelRefino;
+      bonus.ataque += Math.floor(item.nivelRefino * multDur);
+      bonus.defesa += Math.floor(item.nivelRefino * multDur);
     } else {
-      bonus.defesa += item.nivelRefino * 2;
+      bonus.defesa += Math.floor(item.nivelRefino * 2 * multDur);
     }
 
     if (def.bonusAtributos) {
-      bonus.atributos.forca += def.bonusAtributos.forca ?? 0;
-      bonus.atributos.agilidade += def.bonusAtributos.agilidade ?? 0;
-      bonus.atributos.vitalidade += def.bonusAtributos.vitalidade ?? 0;
-      bonus.atributos.inteligencia += def.bonusAtributos.inteligencia ?? 0;
-      bonus.atributos.destreza += def.bonusAtributos.destreza ?? 0;
-      bonus.atributos.sorte += def.bonusAtributos.sorte ?? 0;
+      bonus.atributos.forca += Math.floor((def.bonusAtributos.forca ?? 0) * multDur);
+      bonus.atributos.agilidade += Math.floor((def.bonusAtributos.agilidade ?? 0) * multDur);
+      bonus.atributos.vitalidade += Math.floor((def.bonusAtributos.vitalidade ?? 0) * multDur);
+      bonus.atributos.inteligencia += Math.floor((def.bonusAtributos.inteligencia ?? 0) * multDur);
+      bonus.atributos.destreza += Math.floor((def.bonusAtributos.destreza ?? 0) * multDur);
+      bonus.atributos.sorte += Math.floor((def.bonusAtributos.sorte ?? 0) * multDur);
     }
 
     if (item.encanto) {

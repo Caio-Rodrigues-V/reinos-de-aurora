@@ -85,6 +85,7 @@ export interface ItemNaMochila {
   cartasEncaixadas: string[];
   encanto?: { atributo: AtributoId; valor: number };
   travado?: boolean;
+  durabilidade?: number;
 }
 
 export type EquipamentosPersonagem = Record<
@@ -133,4 +134,7 @@ export interface Personagem {
   };
   mascotes?: Record<string, { fome: number; intimidade: number }>;
   mascoteAtivoId?: string | null;
+  expansaoPeso?: number;
+  cosmeticosComprados?: string[];
+  comprasDiariasLoja?: { data: string; itens: Record<string, number> };
 }

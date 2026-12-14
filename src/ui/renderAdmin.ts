@@ -266,8 +266,36 @@ export async function montarPainelAdmin(container: HTMLElement): Promise<void> {
     const ecoPanel = document.createElement('section');
     ecoPanel.id = 'admin-economia-panel';
     ecoPanel.className = 'panel';
-    ecoPanel.innerHTML =
-      '<div class="panel-header"><h2>Economia (Coroas)</h2></div><div class="bot-hint">Resumo diário de entrada e saída de Coroas via audit_log.</div>';
+    const { data: logsEco } = await supabase
+      .from('audit_log')
+      .select('payload, criado_em')
+      .order('criado_em', { ascending: false })
+      .limit(500);
+    const porDia = new Map<string, { entrada: number; saida: number }>();
+    for (const row of (logsEco ?? []) as Array<{
+      payload?: { coroasAntes?: number; coroasDepois?: number };
+      criado_em: string;
+    }>) {
+      const antes = Number(row.payload?.coroasAntes ?? 0);
+      const depois = Number(row.payload?.coroasDepois ?? 0);
+      const delta = depois - antes;
+      if (delta === 0) continue;
+      const dia = row.criado_em.slice(0, 10);
+      const cur = porDia.get(dia) ?? { entrada: 0, saida: 0 };
+      if (delta > 0) cur.entrada += delta;
+      else cur.saida += Math.abs(delta);
+      porDia.set(dia, cur);
+    }
+    const linhasEco = Array.from(porDia.entries())
+      .map(
+        ([dia, v]) =>
+          `<div class="slot-row"><strong>${dia}</strong><span>Entrada: +${v.entrada.toLocaleString('pt-BR')} · Saída: -${v.saida.toLocaleString('pt-BR')} · Saldo: ${(v.entrada - v.saida).toLocaleString('pt-BR')}</span></div>`
+      )
+      .join('');
+    ecoPanel.innerHTML = `<div class="panel-header"><h2>Economia diária (Coroas via audit_log)</h2></div>${
+      linhasEco ||
+      '<div class="bot-hint">Sem movimentações registradas no audit_log ainda.</div>'
+    }`;
     wrap.appendChild(ecoPanel);
 
     container.appendChild(wrap);

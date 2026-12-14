@@ -341,8 +341,15 @@ begin
     return jsonb_build_object('sucesso', false, 'mensagem', 'Coroas insuficientes.');
   end if;
 
-  -- Taxa de 5% do mercado
-  v_net_coroas := floor(v_listing.price_coroas * 0.95);
+  -- Taxa de 5% do mercado (3% VIP)
+  if exists (
+    select 1 from public.vip_subscriptions vs
+    where vs.user_id = v_seller.user_id and vs.expires_at > now()
+  ) then
+    v_net_coroas := floor(v_listing.price_coroas * 0.97);
+  else
+    v_net_coroas := floor(v_listing.price_coroas * 0.95);
+  end if;
   v_seller_coroas := coalesce((v_seller.data->'personagem'->>'coroas')::bigint, 0);
 
   v_next_uid := coalesce((v_buyer.data->'personagem'->>'proximoItemUid')::int, 100);

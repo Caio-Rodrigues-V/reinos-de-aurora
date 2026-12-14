@@ -24,6 +24,7 @@ import {
   chaveMasmorraParaMapa,
   concederBauMasmorra,
 } from './dungeons';
+import { custoTeleporteMapa } from './economy';
 import {
   RAIDE_COLOSSO_ECLIPSE,
   concluirRaideSemanal,
@@ -805,7 +806,8 @@ export function calcularRiscoMapa(
 export function selecionarMapa(
   personagem: Personagem,
   estado: EstadoCaca,
-  mapaId: string
+  mapaId: string,
+  cobrarTeleporte = false
 ): { sucesso: boolean; mensagem: string } {
   const mapa = buscarMapaPorId(mapaId);
   if (personagem.nivelBase < mapa.nivelMinimo) {
@@ -813,6 +815,19 @@ export function selecionarMapa(
       sucesso: false,
       mensagem: `${mapa.nome} exige Nível Base ${mapa.nivelMinimo}.`,
     };
+  }
+
+  if (cobrarTeleporte && estado.mapaAtualId !== mapa.id) {
+    const custo = custoTeleporteMapa(mapa.nivelMinimo);
+    if (custo > 0) {
+      if (personagem.coroas < custo) {
+        return {
+          sucesso: false,
+          mensagem: `Teleporte para ${mapa.nome} custa ${custo} Coroas.`,
+        };
+      }
+      personagem.coroas -= custo;
+    }
   }
 
   estado.mapaAtualId = mapa.id;
@@ -1432,6 +1447,12 @@ function processarMortePersonagem(
   estado.ticksRecuperacaoRestantes = TICKS_RECUPERACAO_MORTE;
   estado.acaoAtualBot = 'Recuperando na cidade após derrota';
   personagem.hp = 1;
+
+  for (const eq of Object.values(personagem.equipamentos)) {
+    if (eq) {
+      eq.durabilidade = Math.max(0, (eq.durabilidade ?? 100) - 10);
+    }
+  }
 
   if (
     personagem.classe === 'aprendiz' ||

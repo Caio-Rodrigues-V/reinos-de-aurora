@@ -208,7 +208,7 @@ export function executarAcaoServidor(
     }
 
     case 'trocar_mapa': {
-      const res = selecionarMapa(save.personagem, save.estadoCaca, acao.mapaId);
+      const res = selecionarMapa(save.personagem, save.estadoCaca, acao.mapaId, true);
       return { ...res, save };
     }
 

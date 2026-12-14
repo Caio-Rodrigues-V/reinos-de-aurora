@@ -9,14 +9,22 @@ import {
 } from '../game/data/items';
 import {
   NIVEL_REFINO_MAXIMO,
+  comprarCosmeticoCoroas,
   comprarItemLoja,
   contarItemPorId,
   criarItemReceita,
   encantarEquipamento,
+  expandirPesoMochila,
   obterRequisitosRefino,
   refinarItem,
+  repararEquipamento,
   venderTodosMateriais,
 } from '../game/inventory';
+import {
+  COSMETICOS_COROAS,
+  custoProximaExpansaoPeso,
+  custoReparoItem,
+} from '../game/economy';
 import {
   chanceRealDropJogador,
   melhoresFontesItem,
@@ -188,6 +196,60 @@ export function renderizarCidade(
   }
 
   shopPanel.appendChild(shopList);
+
+  const expBox = document.createElement('div');
+  expBox.className = 'slot-row';
+  const custoExp = custoProximaExpansaoPeso(personagem.expansaoPeso ?? 0);
+  expBox.innerHTML = `<div class="slot-meta"><strong>Expandir Mochila (+20 peso)</strong><span>Bônus atual: +${personagem.expansaoPeso ?? 0}/100 peso</span></div>`;
+  const btnExp = document.createElement('button');
+  btnExp.type = 'button';
+  btnExp.className = 'btn';
+  btnExp.textContent = custoExp === null ? 'Máximo' : `${custoExp} Coroas`;
+  btnExp.disabled = custoExp === null || personagem.coroas < custoExp;
+  btnExp.addEventListener('click', () => {
+    const res = expandirPesoMochila(personagem);
+    ui.mensagem = res.mensagem;
+    ui.erro = !res.sucesso;
+    if (res.sucesso) tocarSomUiComprar();
+    else tocarSomUiErro();
+    aoAtualizar();
+  });
+  expBox.appendChild(btnExp);
+  shopPanel.appendChild(expBox);
+
+  const cosTitle = document.createElement('div');
+  cosTitle.className = 'bot-hint';
+  cosTitle.style.marginTop = '6px';
+  cosTitle.textContent = 'Cosméticos e Títulos (apenas visual):';
+  shopPanel.appendChild(cosTitle);
+  for (const cos of COSMETICOS_COROAS) {
+    const jaTem = (personagem.cosmeticosComprados ?? []).includes(cos.id);
+    const cRow = document.createElement('div');
+    cRow.className = 'slot-row';
+    cRow.innerHTML = `<div class="slot-meta"><strong>${cos.nome}</strong><span>${cos.descricao}</span></div>`;
+    const bCos = document.createElement('button');
+    bCos.type = 'button';
+    bCos.className = 'btn';
+    bCos.textContent = jaTem
+      ? cos.tipo === 'titulo'
+        ? personagem.titulo === cos.nome
+          ? 'Equipado'
+          : 'Equipar'
+        : 'Adquirido'
+      : `${cos.custoCoroas} Coroas`;
+    bCos.disabled = !jaTem && personagem.coroas < cos.custoCoroas;
+    bCos.addEventListener('click', () => {
+      const res = comprarCosmeticoCoroas(personagem, cos.id);
+      ui.mensagem = res.mensagem;
+      ui.erro = !res.sucesso;
+      if (res.sucesso) tocarSomUiComprar();
+      else tocarSomUiErro();
+      aoAtualizar();
+    });
+    cRow.appendChild(bCos);
+    shopPanel.appendChild(cRow);
+  }
+
   grid.appendChild(shopPanel);
 
   // Direita: Forja (Refinar / Criar)
@@ -452,6 +514,31 @@ export function renderizarCidade(
 
       infoBox.appendChild(btnRefinar);
       forgePanel.appendChild(infoBox);
+
+      const durItem = itemAlvo.durabilidade ?? 100;
+      const custoRep = custoReparoItem(itemAlvo.raridade, itemAlvo.nivelRefino, durItem);
+      const repBox = document.createElement('div');
+      repBox.className = 'slot-row';
+      repBox.innerHTML = `<div class="slot-meta"><strong>Durabilidade: ${durItem}%</strong><span>${
+        durItem <= 0
+          ? 'Quebrado! Bônus reduzidos pela metade.'
+          : 'Perde 10% ao morrer em combate.'
+      }</span></div>`;
+      const btnRep = document.createElement('button');
+      btnRep.type = 'button';
+      btnRep.className = 'btn';
+      btnRep.textContent = durItem >= 100 ? '100%' : `Reparar (${custoRep} Coroas)`;
+      btnRep.disabled = durItem >= 100 || personagem.coroas < custoRep;
+      btnRep.addEventListener('click', () => {
+        const res = repararEquipamento(personagem, itemAlvo.uid);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        if (res.sucesso) tocarSomUiComprar();
+        else tocarSomUiErro();
+        aoAtualizar();
+      });
+      repBox.appendChild(btnRep);
+      forgePanel.appendChild(repBox);
 
       const qtdPedraEncanto = contarItemPorId(personagem, 'pedra-encanto');
       const encBox = document.createElement('div');

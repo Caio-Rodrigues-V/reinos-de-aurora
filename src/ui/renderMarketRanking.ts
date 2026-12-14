@@ -5,6 +5,7 @@ import {
   type SlotEquipamento,
 } from '../game/data/items';
 import { removerItemMochila } from '../game/inventory';
+import { calcularTaxaAnuncioMercado } from '../game/economy';
 import type { SaveJogo } from '../game/save';
 import type { EstadoNuvemUi } from './renderCloud';
 import {
@@ -402,11 +403,18 @@ export function renderizarMercadoRanking(
       const btnAnunc = document.createElement('button');
       btnAnunc.type = 'button';
       btnAnunc.className = 'btn btn-tab active';
-      btnAnunc.textContent = 'Publicar anúncio (taxa 5%)';
+      btnAnunc.textContent = 'Publicar (taxa 1% + 5% venda / 3% VIP)';
       btnAnunc.addEventListener('click', async () => {
         if (!nuvemUi.personagemAtivoId || !ui.anunciarItemUid) return;
         const item = personagem.mochila.find((i) => i.uid === ui.anunciarItemUid);
         if (!item) return;
+        const taxaAnuncio = calcularTaxaAnuncioMercado(ui.anunciarPreco);
+        if (personagem.coroas < taxaAnuncio) {
+          ui.mensagem = `Taxa de anúncio (1%) custa ${taxaAnuncio} Coroas.`;
+          ui.erro = true;
+          aoAtualizar();
+          return;
+        }
         const copiaItem = { ...item, quantidade: 1 };
         const res = await anunciarItemMercado(
           nuvemUi.personagemAtivoId,
@@ -415,6 +423,7 @@ export function renderizarMercadoRanking(
           ui.anunciarPreco
         );
         if (res.sucesso) {
+          personagem.coroas -= taxaAnuncio;
           removerItemMochila(personagem, item.uid, 1);
           await sincronizarPersonagemNuvem(nuvemUi.personagemAtivoId, save);
         }

@@ -7,6 +7,14 @@ import {
   type SlotEquipamento,
 } from './data/items';
 import { calcularHpMaximo, calcularSpMaximo } from './formulas';
+import {
+  COSMETICOS_COROAS,
+  LIMITE_DIARIO_MINERIO_BRILHANTE,
+  LIMITE_EXPANSAO_PESO,
+  PASSO_EXPANSAO_PESO,
+  custoProximaExpansaoPeso,
+  custoReparoItem,
+} from './economy';
 import { proximoRng, rngInteiro } from './rng';
 import type {
   AtributoId,
@@ -33,7 +41,7 @@ export function criarEquipamentosVazios(): EquipamentosPersonagem {
 }
 
 export function calcularPesoMaximo(personagem: Personagem): number {
-  const base = 200 + personagem.atributos.forca * 8;
+  const base = 200 + personagem.atributos.forca * 8 + (personagem.expansaoPeso ?? 0);
   return (personagem.renascimentos ?? 0) >= 3
     ? Math.floor(base * 1.1)
     : base;
@@ -260,6 +268,20 @@ export function comprarItemLoja(
     return { sucesso: false, mensagem: 'Item indisponível na loja.' };
   }
 
+  const hojeBr = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  if (itemId === 'minerio-brilhante') {
+    if (!personagem.comprasDiariasLoja || personagem.comprasDiariasLoja.data !== hojeBr) {
+      personagem.comprasDiariasLoja = { data: hojeBr, itens: {} };
+    }
+    const jaComprado = personagem.comprasDiariasLoja.itens[itemId] ?? 0;
+    if (jaComprado + quantidade > LIMITE_DIARIO_MINERIO_BRILHANTE) {
+      return {
+        sucesso: false,
+        mensagem: `Limite diário de ${LIMITE_DIARIO_MINERIO_BRILHANTE}x Minério Brilhante atingido.`,
+      };
+    }
+  }
+
   const custoTotal = def.valorCompra * quantidade;
   if (personagem.coroas < custoTotal) {
     return {
@@ -271,6 +293,11 @@ export function comprarItemLoja(
   const add = adicionarItemMochila(personagem, itemId, quantidade);
   if (!add.sucesso) {
     return add;
+  }
+
+  if (itemId === 'minerio-brilhante' && personagem.comprasDiariasLoja) {
+    personagem.comprasDiariasLoja.itens[itemId] =
+      (personagem.comprasDiariasLoja.itens[itemId] ?? 0) + quantidade;
   }
 
   personagem.coroas -= custoTotal;
@@ -355,7 +382,7 @@ export function obterRequisitosRefino(nivelAtual: number): RequisitosRefino {
   return {
     minerioId: 'minerio-brilhante',
     nomeMinerio: 'Minério Brilhante',
-    custoCoroas: (nivelAtual + 1) * 90,
+    custoCoroas: 180 * Math.pow(2, nivelAtual - 4),
     chancePercent: chance,
   };
 }
@@ -662,5 +689,87 @@ export function criarItemReceita(
   return {
     sucesso: true,
     mensagem: `${def.nome} criado com sucesso!`,
+  };
+}
+
+export function repararEquipamento(
+  personagem: Personagem,
+  uid: number
+): { sucesso: boolean; mensagem: string } {
+  const item =
+    Object.values(personagem.equipamentos).find((e) => e?.uid === uid) ??
+    personagem.mochila.find((i) => i.uid === uid);
+  if (!item || item.categoria !== 'equipamento') {
+    return { sucesso: false, mensagem: 'Equipamento não encontrado.' };
+  }
+  const dur = item.durabilidade ?? 100;
+  if (dur >= 100) {
+    return { sucesso: false, mensagem: `${item.nome} já está com 100% de durabilidade.` };
+  }
+  const custo = custoReparoItem(item.raridade, item.nivelRefino, dur);
+  if (personagem.coroas < custo) {
+    return {
+      sucesso: false,
+      mensagem: `Reparar ${item.nome} custa ${custo} Coroas.`,
+    };
+  }
+  personagem.coroas -= custo;
+  item.durabilidade = 100;
+  return {
+    sucesso: true,
+    mensagem: `${item.nome} reparado por ${custo} Coroas.`,
+  };
+}
+
+export function expandirPesoMochila(
+  personagem: Personagem
+): { sucesso: boolean; mensagem: string } {
+  const atual = personagem.expansaoPeso ?? 0;
+  if (atual >= LIMITE_EXPANSAO_PESO) {
+    return { sucesso: false, mensagem: 'Capacidade extra máxima (+100) atingida.' };
+  }
+  const custo = custoProximaExpansaoPeso(atual);
+  if (custo === null || personagem.coroas < custo) {
+    return {
+      sucesso: false,
+      mensagem: `Expandir mochila custa ${custo ?? 0} Coroas.`,
+    };
+  }
+  personagem.coroas -= custo;
+  personagem.expansaoPeso = atual + PASSO_EXPANSAO_PESO;
+  return {
+    sucesso: true,
+    mensagem: `Mochila expandida (+${PASSO_EXPANSAO_PESO} peso)!`,
+  };
+}
+
+export function comprarCosmeticoCoroas(
+  personagem: Personagem,
+  cosmeticoId: string
+): { sucesso: boolean; mensagem: string } {
+  const def = COSMETICOS_COROAS.find((c) => c.id === cosmeticoId);
+  if (!def) return { sucesso: false, mensagem: 'Cosmético inválido.' };
+  const comprados = personagem.cosmeticosComprados ?? [];
+  if (comprados.includes(def.id)) {
+    if (def.tipo === 'titulo') {
+      personagem.titulo = def.nome;
+      return { sucesso: true, mensagem: `Título "${def.nome}" equipado!` };
+    }
+    return { sucesso: false, mensagem: 'Você já possui este cosmético.' };
+  }
+  if (personagem.coroas < def.custoCoroas) {
+    return {
+      sucesso: false,
+      mensagem: `Precisa de ${def.custoCoroas} Coroas para ${def.nome}.`,
+    };
+  }
+  personagem.coroas -= def.custoCoroas;
+  personagem.cosmeticosComprados = [...comprados, def.id];
+  if (def.tipo === 'titulo') {
+    personagem.titulo = def.nome;
+  }
+  return {
+    sucesso: true,
+    mensagem: `${def.nome} adquirido por ${def.custoCoroas} Coroas!`,
   };
 }
