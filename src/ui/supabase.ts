@@ -1083,6 +1083,7 @@ export interface JogadorNoMapaRemoto {
   paletaCabelo?: string;
   paletaRoupa?: string;
   visualEquipado?: VisualEquipamentoResumo;
+  cosmeticosEquipados?: Partial<Record<string, string | null>>;
   x: number;
   y: number;
   direcao: number;

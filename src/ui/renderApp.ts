@@ -33,6 +33,10 @@ import {
   renderizarConquistas,
 } from './renderAchievements';
 import { renderizarProfissoes } from './renderProfessions';
+import {
+  criarEstadoCosmeticosUi,
+  renderizarCosmeticos,
+} from './renderCosmetics';
 import { estimarCustoProximoRefino, formatarCoroas } from '../game/currency';
 import { custoTeleporteMapa } from '../game/economy';
 import { obterZonaNoPonto } from '../game/zones';
@@ -259,6 +263,7 @@ type SubAbaMais =
   | 'enciclopedia'
   | 'conquistas'
   | 'profissoes'
+  | 'cosmeticos'
   | 'creditos'
   | 'debug';
 
@@ -435,6 +440,7 @@ export function montarAplicacao(
   const estadoEnciclopediaUi: EstadoEnciclopediaUi =
     criarEstadoEnciclopediaUi();
   const estadoConquistasUi = criarEstadoConquistasUi();
+  const estadoCosmeticosUi = criarEstadoCosmeticosUi();
   const estadoMercadoUi: EstadoMercadoRankingUi =
     criarEstadoMercadoRankingUi();
   const estadoSocialUi: EstadoSocialUi = criarEstadoSocialUi();
@@ -1196,6 +1202,7 @@ export function montarAplicacao(
       const opcoes: Array<{ id: SubAbaMais; label: string }> = [
         { id: 'conquistas', label: 'Conquistas' },
         { id: 'profissoes', label: 'Profissões' },
+        { id: 'cosmeticos', label: 'Cosméticos' },
         { id: 'analise', label: 'Análise' },
         { id: 'enciclopedia', label: 'Enciclopédia' },
         { id: 'vip', label: save.isVip ? 'VIP (Ativo)' : 'VIP' },
@@ -1225,6 +1232,14 @@ export function montarAplicacao(
       } else if (subAbaMais === 'profissoes') {
         renderizarProfissoes(subHost, save, render, (msg) =>
           adicionarToast(msg, 'mais')
+        );
+      } else if (subAbaMais === 'cosmeticos') {
+        renderizarCosmeticos(
+          subHost,
+          save.personagem,
+          save.isVip,
+          estadoCosmeticosUi,
+          render
         );
       } else if (subAbaMais === 'vip') {
         renderizarVip(subHost, save, estadoNuvemUi, estadoVipUi, render);
@@ -3441,6 +3456,7 @@ export function montarAplicacao(
         save.personagem.equipamentos,
         Boolean(configJogador.graficos.esconderChapeu)
       ),
+      cosmeticosEquipados: save.personagem.cosmeticosEquipados,
       x: save.estadoCaca.jogadorX,
       y: save.estadoCaca.jogadorY,
       direcao: 0,

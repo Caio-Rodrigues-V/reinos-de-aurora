@@ -80,6 +80,7 @@ import {
   combosAtivosNoEquipamento,
   fundirCartaBrilhante,
 } from '../data/comboCartas';
+import { adquirirOuEquiparCosmetico } from '../cosmetics';
 import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
@@ -802,5 +803,15 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     equiparItem(p, eq.uid);
     const ativos = combosAtivosNoEquipamento(p);
     expect(ativos.some((c) => c.id === 'combo-cacador-veloz')).toBe(true);
+  });
+
+  it('E17: cosméticos são visuais (não alteram stats) e VIP mensal exige VIP', () => {
+    const p = criarPersonagem('Fashion');
+    p.coroas = 10000;
+    const atqAntes = calcularEstatisticas(p).ataqueFisico;
+    expect(adquirirOuEquiparCosmetico(p, 'cos-roupa-carmesim', false).sucesso).toBe(true);
+    expect(calcularEstatisticas(p).ataqueFisico).toBe(atqAntes);
+    expect(adquirirOuEquiparCosmetico(p, 'cos-vip-mensal', false).sucesso).toBe(false);
+    expect(adquirirOuEquiparCosmetico(p, 'cos-vip-mensal', true).sucesso).toBe(true);
   });
 });

@@ -141,6 +141,7 @@ export interface Personagem {
   montariaAtivaId?: string | null;
   expansaoPeso?: number;
   cosmeticosComprados?: string[];
+  cosmeticosEquipados?: Partial<Record<string, string | null>>;
   comprasDiariasLoja?: { data: string; itens: Record<string, number> };
   bonusConquistaXpPercent?: number;
 }
