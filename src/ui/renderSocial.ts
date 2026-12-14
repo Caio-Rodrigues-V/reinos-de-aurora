@@ -15,6 +15,14 @@ import {
   type ConstrucaoGuildaId,
 } from '../game/guildBase';
 import {
+  criarGuerraGuildasPadrao,
+  horarioGuerraGuildasBrt,
+  inscreverGuildaGuerra,
+  registrarDanoCristal,
+  type EstadoGuerraGuildas,
+} from '../game/guildWar';
+import { obterSemanaBrasiliaIso } from '../game/raids';
+import {
   expulsarMembroGrupo,
   passarLiderancaGrupo,
   type GrupoAtivo,
@@ -826,6 +834,60 @@ export function renderizarSocial(
       baseBox.appendChild(rC);
     }
     panel.appendChild(baseBox);
+
+    // E13: Guerra de Guildas (Fortaleza de Aurora — Sábados 20h-21h BRT)
+    const guerraKey = obterSemanaBrasiliaIso();
+    const guerraEstado: EstadoGuerraGuildas =
+      (window as unknown as { __guerraGuildas?: EstadoGuerraGuildas }).__guerraGuildas ??
+      criarGuerraGuildasPadrao(guerraKey);
+    (window as unknown as { __guerraGuildas?: EstadoGuerraGuildas }).__guerraGuildas =
+      guerraEstado;
+    const hrGuerra = horarioGuerraGuildasBrt();
+    const guerraBox = document.createElement('div');
+    guerraBox.className = 'panel';
+    guerraBox.style.marginTop = '8px';
+    guerraBox.innerHTML = `
+      <div class="panel-header">
+        <h3>⚔ Guerra de Guildas — Fortaleza de Aurora</h3>
+        <span class="points-pill">${hrGuerra.emGuerra ? 'AO VIVO (20h–21h BRT)' : 'Sábados 20h–21h BRT'}</span>
+      </div>
+      <div class="bot-hint" style="margin-bottom:6px">5 Cristais disputados · Guilda vencedora ganha +10% XP por 1 semana.</div>
+    `;
+    const btnInscr = document.createElement('button');
+    btnInscr.type = 'button';
+    btnInscr.className = 'btn';
+    const minhaGuildaId = ui.clas[0]?.id ?? 'guilda-local';
+    const jaInscrita = guerraEstado.inscritas.includes(minhaGuildaId);
+    btnInscr.textContent = jaInscrita
+      ? 'Guilda Inscrita ✓'
+      : `Inscrever Guilda (Nv. ${baseG.nivel}/3+)`;
+    btnInscr.disabled = jaInscrita;
+    btnInscr.addEventListener('click', () => {
+      const r = inscreverGuildaGuerra(guerraEstado, minhaGuildaId, baseG.nivel);
+      ui.mensagem = r.mensagem;
+      ui.erro = !r.sucesso;
+      aoAtualizar();
+    });
+    guerraBox.appendChild(btnInscr);
+
+    for (const cr of guerraEstado.cristais) {
+      const rowCr = document.createElement('div');
+      rowCr.className = 'slot-row';
+      rowCr.innerHTML = `<div class="slot-meta"><strong>${cr.nome}</strong><span>HP: ${cr.hpAtual.toLocaleString('pt-BR')} · Controle: ${cr.controladoPorGuildaId ?? 'Neutro'}</span></div>`;
+      const bAtk = document.createElement('button');
+      bAtk.type = 'button';
+      bAtk.className = 'btn';
+      bAtk.textContent = 'Atacar';
+      bAtk.addEventListener('click', () => {
+        const dano = registrarDanoCristal(guerraEstado, cr.id, minhaGuildaId, personagem, 1500);
+        ui.mensagem = `Causou ${dano} de dano em ${cr.nome}!`;
+        ui.erro = false;
+        aoAtualizar();
+      });
+      rowCr.appendChild(bAtk);
+      guerraBox.appendChild(rowCr);
+    }
+    panel.appendChild(guerraBox);
 
     const list = document.createElement('div');
     list.className = 'slots-list';

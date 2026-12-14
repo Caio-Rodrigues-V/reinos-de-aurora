@@ -68,7 +68,8 @@ export type AcaoJogo =
   | { tipo: 'dormir' }
   | { tipo: 'acordar' }
   | { tipo: 'atualizar_bot'; dados: ConfiguracaoBotDados }
-  | { tipo: 'dano_chefe_mundo'; bossId: string; dano: number };
+  | { tipo: 'dano_chefe_mundo'; bossId: string; dano: number }
+  | { tipo: 'dano_cristal_guerra'; cristalId: string; guildaId: string; dano: number };
 
 export interface RespostaAcaoServidor {
   sucesso: boolean;
@@ -340,6 +341,15 @@ export function executarAcaoServidor(
       return {
         sucesso: danoValido > 0,
         mensagem: `Dano validado no Chefe de Mundo: ${danoValido}.`,
+        save,
+      };
+    }
+
+    case 'dano_cristal_guerra': {
+      const danoValido = validarDanoChefeMundo(save.personagem, acao.dano);
+      return {
+        sucesso: danoValido > 0,
+        mensagem: `Dano validado no Cristal (${acao.cristalId}): ${danoValido}.`,
         save,
       };
     }

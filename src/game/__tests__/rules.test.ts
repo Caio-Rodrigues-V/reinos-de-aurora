@@ -57,6 +57,13 @@ import {
   doarCoroasCofreGuilda,
 } from '../guildBase';
 import {
+  contabilizarMinutoGuerra,
+  criarGuerraGuildasPadrao,
+  horarioGuerraGuildasBrt,
+  inscreverGuildaGuerra,
+  registrarDanoCristal,
+} from '../guildWar';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -717,5 +724,23 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(base.nivel).toBeGreaterThan(1);
     expect(construirOuMelhorarBase(base, 'altar').sucesso).toBe(true);
     expect(bonusConstrucoesGuilda(base).xpPercent).toBe(2);
+  });
+
+  it('E13: guerra de guildas exige nível 3+, controla cristais e pontua por minuto', () => {
+    // Sábado 20:30 BRT = 23:30 UTC
+    const sab2030 = Date.UTC(2026, 11, 12, 23, 30, 0);
+    expect(horarioGuerraGuildasBrt(sab2030).emGuerra).toBe(true);
+
+    const g = criarGuerraGuildasPadrao('2026-W50');
+    expect(inscreverGuildaGuerra(g, 'g1', 2, sab2030 - 3600_000).sucesso).toBe(false);
+    expect(inscreverGuildaGuerra(g, 'g1', 3, sab2030 - 3600_000).sucesso).toBe(true);
+
+    const p = criarPersonagem('Guerreiro');
+    const dano = registrarDanoCristal(g, 'cristal-1', 'g1', p, 300);
+    expect(dano).toBeGreaterThan(0);
+    expect(g.cristais[0].controladoPorGuildaId).toBe('g1');
+    contabilizarMinutoGuerra(g);
+    expect(g.pontosPorGuilda.g1).toBe(10);
+    expect(g.vencedoraSemanaId).toBe('g1');
   });
 });
