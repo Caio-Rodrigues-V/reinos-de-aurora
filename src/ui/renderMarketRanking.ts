@@ -6,6 +6,9 @@ import {
 } from '../game/data/items';
 import { removerItemMochila } from '../game/inventory';
 import { calcularTaxaAnuncioMercado } from '../game/economy';
+import { resgatarMensagemCorreio } from '../game/mailbox';
+import { obterArteClasse } from '../game/data/arte';
+import type { ClasseId } from '../game/types';
 import type { SaveJogo } from '../game/save';
 import type { EstadoNuvemUi } from './renderCloud';
 import {
@@ -19,14 +22,16 @@ import {
   sincronizarPersonagemNuvem,
   supabaseConfigurado,
   type AnuncioMercado,
+  type CriterioRanking,
   type EntradaRanking,
   type OfertaCompraMercado,
   type RegistroHistoricoPreco,
 } from './supabase';
 
 export interface EstadoMercadoRankingUi {
-  subAba: 'ranking' | 'mercado';
-  criterioRanking: 'nivel' | 'classe' | 'cartas' | 'renascimentos';
+  subAba: 'ranking' | 'mercado' | 'correio';
+  criterioRanking: CriterioRanking;
+  filtroClasseRanking: string;
   rankingLista: EntradaRanking[];
   jogadorInspecionado: EntradaRanking | null;
   anuncios: AnuncioMercado[];
@@ -51,6 +56,7 @@ export function criarEstadoMercadoRankingUi(): EstadoMercadoRankingUi {
   return {
     subAba: 'ranking',
     criterioRanking: 'nivel',
+    filtroClasseRanking: 'todas',
     rankingLista: [],
     jogadorInspecionado: null,
     anuncios: [],
@@ -79,7 +85,7 @@ export async function carregarDadosMercadoRanking(
 ): Promise<void> {
   if (!supabaseConfigurado()) return;
   const [rk, an, of, hist] = await Promise.all([
-    buscarRanking(ui.criterioRanking),
+    buscarRanking(ui.criterioRanking, ui.filtroClasseRanking),
     listarAnunciosMercado(),
     listarOfertasCompra(),
     buscarHistoricoPreco(ui.historicoItemId, ui.historicoDias),
@@ -137,21 +143,71 @@ export function renderizarMercadoRanking(
     void carregarDadosMercadoRanking(ui, aoAtualizar);
   });
 
-  subTabs.append(btnRk, btnMk, btnAtualizarDados);
+  const btnCorreio = document.createElement('button');
+  btnCorreio.type = 'button';
+  btnCorreio.className = ui.subAba === 'correio' ? 'btn btn-tab active' : 'btn btn-tab';
+  const naoLidas = (save.correio ?? []).filter((c) => !c.resgatado).length;
+  btnCorreio.textContent = naoLidas > 0 ? `Correio (${naoLidas})` : 'Correio';
+  btnCorreio.addEventListener('click', () => {
+    ui.subAba = 'correio';
+    aoAtualizar();
+  });
+
+  subTabs.append(btnRk, btnMk, btnCorreio, btnAtualizarDados);
   header.appendChild(subTabs);
   panel.appendChild(header);
+
+  if (ui.subAba === 'correio') {
+    const corrPanel = document.createElement('div');
+    corrPanel.className = 'slots-list';
+    const lista = save.correio ?? [];
+    if (lista.length === 0) {
+      corrPanel.innerHTML =
+        '<div class="bot-hint">Sua caixa de correio está vazia. Recompensas semanais de ranking chegam aqui toda segunda-feira às 00:00 (BRT).</div>';
+    } else {
+      for (const msg of lista) {
+        const row = document.createElement('div');
+        row.className = 'slot-row';
+        row.innerHTML = `
+          <div class="slot-meta">
+            <strong>${msg.titulo}</strong>
+            <span>${msg.mensagem} · +${msg.coroasAnexas} Coroas · +${msg.selosAnexos} Selos</span>
+          </div>
+        `;
+        const bResg = document.createElement('button');
+        bResg.type = 'button';
+        bResg.className = 'btn';
+        bResg.disabled = msg.resgatado;
+        bResg.textContent = msg.resgatado ? 'Resgatado' : 'Resgatar';
+        bResg.addEventListener('click', () => {
+          const r = resgatarMensagemCorreio(personagem, lista, msg.id);
+          ui.mensagem = r.mensagem;
+          ui.erro = !r.sucesso;
+          aoAtualizar();
+        });
+        row.appendChild(bResg);
+        corrPanel.appendChild(row);
+      }
+    }
+    panel.appendChild(corrPanel);
+    container.appendChild(panel);
+    return;
+  }
 
   if (ui.subAba === 'ranking') {
     const critRow = document.createElement('div');
     critRow.className = 'nav-tabs';
     const criterios: Array<{
-      id: EstadoMercadoRankingUi['criterioRanking'];
+      id: CriterioRanking;
       label: string;
     }> = [
-      { id: 'nivel', label: 'Por Nível' },
-      { id: 'classe', label: 'Por Classe' },
-      { id: 'cartas', label: 'Por Cartas' },
-      { id: 'renascimentos', label: 'Por Renascimentos' },
+      { id: 'nivel', label: 'Nível' },
+      { id: 'riqueza', label: 'Riqueza' },
+      { id: 'cartas', label: 'Cartas' },
+      { id: 'torre', label: 'Torre' },
+      { id: 'masmorras', label: 'Masmorras' },
+      { id: 'raide', label: 'Raide' },
+      { id: 'guildas', label: 'Guildas' },
     ];
     for (const c of criterios) {
       const b = document.createElement('button');
@@ -165,6 +221,19 @@ export function renderizarMercadoRanking(
       });
       critRow.appendChild(b);
     }
+    const selClasse = document.createElement('select');
+    selClasse.className = 'name-input';
+    selClasse.innerHTML = `<option value="todas">Todas as classes</option>${Object.values(
+      CATALOGO_CLASSES
+    )
+      .map((cl) => `<option value="${cl.id}">${cl.nome}</option>`)
+      .join('')}`;
+    selClasse.value = ui.filtroClasseRanking;
+    selClasse.addEventListener('change', () => {
+      ui.filtroClasseRanking = selClasse.value;
+      void carregarDadosMercadoRanking(ui, aoAtualizar);
+    });
+    critRow.appendChild(selClasse);
     panel.appendChild(critRow);
 
     const grid = document.createElement('div');
@@ -193,10 +262,22 @@ export function renderizarMercadoRanking(
       const nomeClasse =
         CATALOGO_CLASSES[entry.classe as keyof typeof CATALOGO_CLASSES]?.nome ??
         entry.classe;
+      const arteRk =
+        entry.classe === 'guilda'
+          ? obterArteClasse('espadachim').faceset
+          : obterArteClasse(entry.classe as ClasseId).faceset;
+      const tituloHtml = entry.titulo
+        ? `<small style="color:#ffd75e">[${entry.titulo}]</small> `
+        : '';
       row.innerHTML = `
-        <div class="slot-meta">
-          <strong>#${idx + 1} ${entry.nome} — ${nomeClasse}</strong>
-          <span>Nv. ${entry.nivel_base} · ${entry.cartas_encontradas} cartas · ${entry.renascimentos} renascimentos</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <img src="${arteRk}" width="28" height="28" style="image-rendering:pixelated;border-radius:4px" alt="" />
+          <div class="slot-meta">
+            <strong>#${idx + 1} ${tituloHtml}${entry.nome} — ${nomeClasse}</strong>
+            <span>Nv. ${entry.nivel_base} · ${entry.cartas_encontradas} cartas · ${entry.renascimentos} renascimentos${
+              entry.torre_andar ? ` · Torre ${entry.torre_andar}` : ''
+            }</span>
+          </div>
         </div>
       `;
       const btnVer = document.createElement('button');
@@ -232,6 +313,17 @@ export function renderizarMercadoRanking(
 
     grid.append(listCol, inspCol);
     panel.appendChild(grid);
+
+    const idxMinha = listaExibida.findIndex(
+      (e) => e.nome === personagem.nome || e.nome.startsWith(`${personagem.nome} (`)
+    );
+    const rodapePos = document.createElement('div');
+    rodapePos.className = 'slot-row';
+    rodapePos.style.marginTop = '8px';
+    rodapePos.innerHTML = `<strong>Minha posição:</strong><span>${
+      idxMinha >= 0 ? `#${idxMinha + 1} (${personagem.nome})` : `Fora do Top 100 (${personagem.nome})`
+    }</span>`;
+    panel.appendChild(rodapePos);
   } else {
     // Mercado Central
     const filtros = document.createElement('div');

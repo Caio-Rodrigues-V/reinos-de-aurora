@@ -16,8 +16,21 @@ export interface EntradaRanking {
   classe: string;
   cartas_encontradas: number;
   renascimentos: number;
+  coroas?: number;
+  torre_andar?: number;
+  raide_tempo_seg?: number;
+  titulo?: string | null;
   equipamentos: EquipamentosPersonagem;
 }
+
+export type CriterioRanking =
+  | 'nivel'
+  | 'riqueza'
+  | 'cartas'
+  | 'torre'
+  | 'masmorras'
+  | 'raide'
+  | 'guildas';
 
 export interface AnuncioMercado {
   id: string;
@@ -416,27 +429,51 @@ export async function enviarAcaoServidor(
 }
 
 export async function buscarRanking(
-  criterio: 'nivel' | 'classe' | 'cartas' | 'renascimentos'
+  criterio: CriterioRanking,
+  classeFiltro = 'todas'
 ): Promise<EntradaRanking[]> {
   const sb = obterSupabase();
   if (!sb) return [];
 
-  const coluna =
-    criterio === 'nivel'
-      ? 'nivel_base'
-      : criterio === 'classe'
-        ? 'classe'
-        : criterio === 'cartas'
-          ? 'cartas_encontradas'
-          : 'renascimentos';
+  if (criterio === 'guildas') {
+    const { data } = await sb
+      .from('guild_rankings')
+      .select('id, nome, nivel_soma, membros')
+      .order('nivel_soma', { ascending: false })
+      .limit(100);
+    return (data ?? []).map((g: { id: string; nome: string; nivel_soma: number; membros: number }) => ({
+      id: g.id,
+      nome: `${g.nome} (${g.membros} membros)`,
+      nivel_base: g.nivel_soma,
+      classe: 'guilda',
+      cartas_encontradas: 0,
+      renascimentos: 0,
+      equipamentos: {} as EquipamentosPersonagem,
+    }));
+  }
 
-  const { data } = await sb
+  const coluna =
+    criterio === 'riqueza'
+      ? 'coroas'
+      : criterio === 'cartas'
+        ? 'cartas_encontradas'
+        : criterio === 'torre'
+          ? 'torre_andar'
+          : criterio === 'raide'
+            ? 'raide_tempo_seg'
+            : 'nivel_base';
+
+  let q = sb
     .from('ranking_characters')
     .select(
-      'id, nome, nivel_base, classe, cartas_encontradas, renascimentos, equipamentos'
-    )
-    .order(coluna, { ascending: criterio === 'classe' })
-    .limit(30);
+      'id, nome, nivel_base, classe, cartas_encontradas, renascimentos, coroas, torre_andar, raide_tempo_seg, titulo, equipamentos'
+    );
+  if (classeFiltro !== 'todas') {
+    q = q.eq('classe', classeFiltro);
+  }
+  const { data } = await q
+    .order(coluna, { ascending: criterio === 'raide' })
+    .limit(100);
 
   return (data ?? []) as EntradaRanking[];
 }

@@ -157,21 +157,62 @@ create policy "characters_delete_own"
 -- ETAPA 17: Ranking, Mercado Central, Histórico e RPC Transacional
 -- =========================================================
 
--- Permite leitura pública de ranking (dados não sensíveis via view)
+-- Permite leitura pública de ranking (dados não sensíveis via view, exclui suspeita aberta)
 create or replace view public.ranking_characters as
 select
-  id,
-  nome,
-  coalesce((data->'personagem'->>'nivelBase')::int, 1) as nivel_base,
-  coalesce(data->'personagem'->>'classe', 'aprendiz') as classe,
+  c.id,
+  c.nome,
+  coalesce((c.data->'personagem'->>'nivelBase')::int, 1) as nivel_base,
+  coalesce(c.data->'personagem'->>'classe', 'aprendiz') as classe,
   coalesce((
     select count(*)
-    from jsonb_object_keys(coalesce(data->'personagem'->'albumCartas', '{}'::jsonb))
+    from jsonb_object_keys(coalesce(c.data->'personagem'->'albumCartas', '{}'::jsonb))
   ), 0)::int as cartas_encontradas,
-  coalesce((data->'personagem'->>'renascimentos')::int, 0) as renascimentos,
-  coalesce(data->'personagem'->'equipamentos', '{}'::jsonb) as equipamentos,
-  updated_at
-from public.characters;
+  coalesce((c.data->'personagem'->>'renascimentos')::int, 0) as renascimentos,
+  coalesce((c.data->'personagem'->>'coroas')::bigint, 0) as coroas,
+  coalesce((c.data->'torre'->>'maiorAndar')::int, 0) as torre_andar,
+  coalesce((c.data->'raideSemanal'->'rankingSemanal'->0->>'tempoSeg')::int, 999999) as raide_tempo_seg,
+  c.data->'personagem'->>'titulo' as titulo,
+  coalesce(c.data->'personagem'->'equipamentos', '{}'::jsonb) as equipamentos,
+  c.updated_at
+from public.characters c
+where not exists (
+  select 1 from public.suspeitas s
+  where s.user_id = c.user_id and s.status = 'aberta'
+);
+
+create or replace view public.guild_rankings as
+select
+  g.id,
+  g.name as nome,
+  coalesce(sum(coalesce((c.data->'personagem'->>'nivelBase')::int, 1)), 0)::int as nivel_soma,
+  count(gm.user_id)::int as membros
+from public.guilds g
+left join public.guild_members gm on gm.guild_id = g.id
+left join public.characters c on c.user_id = gm.user_id
+group by g.id, g.name;
+
+create table if not exists public.mailbox (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  titulo text not null,
+  mensagem text not null,
+  coroas_anexas bigint not null default 0,
+  selos_anexos int not null default 0,
+  item_id_anexo text,
+  resgatado boolean not null default false,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.mailbox enable row level security;
+
+create policy "mailbox_select_own"
+  on public.mailbox for select
+  using (auth.uid() = user_id);
+
+create policy "mailbox_update_own"
+  on public.mailbox for update
+  using (auth.uid() = user_id);
 
 -- Listagens do Mercado Central
 create table if not exists public.market_listings (

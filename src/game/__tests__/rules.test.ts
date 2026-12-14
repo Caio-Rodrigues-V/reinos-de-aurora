@@ -58,6 +58,11 @@ import {
   obterTierRefino,
 } from '../../ui/art/refineGlow';
 import {
+  recompensaFaixaRanking,
+  resgatarMensagemCorreio,
+  type MensagemCorreio,
+} from '../mailbox';
+import {
   criarDefinicaoZona,
   nivelEfetivoMonstroNoPonto,
   obterZonaNoPonto,
@@ -525,5 +530,29 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(atqQuebrado).toBeLessThan(atqNormal);
     expect(repararEquipamento(p, espada.uid).sucesso).toBe(true);
     expect(p.equipamentos.arma!.durabilidade).toBe(100);
+  });
+
+  it('E3: recompensas de ranking por faixa e resgate no correio', () => {
+    expect(recompensaFaixaRanking(1).faixa).toBe('Top 1');
+    expect(recompensaFaixaRanking(10).faixa).toBe('Top 10');
+    expect(recompensaFaixaRanking(50).faixa).toBe('Top 100');
+    expect(recompensaFaixaRanking(101).faixa).toBeNull();
+
+    const p = criarPersonagem('Campeao');
+    const correio: MensagemCorreio[] = [
+      {
+        id: 'm1',
+        titulo: 'Recompensa Semanal Top 10',
+        mensagem: 'Parabéns!',
+        coroasAnexas: 10000,
+        selosAnexos: 15,
+        resgatado: false,
+        criadoEmIso: '2026-12-14T00:00:00Z',
+      },
+    ];
+    expect(resgatarMensagemCorreio(p, correio, 'm1').sucesso).toBe(true);
+    expect(p.coroas).toBe(10000);
+    expect(p.selosCaca).toBe(15);
+    expect(resgatarMensagemCorreio(p, correio, 'm1').sucesso).toBe(false);
   });
 });
