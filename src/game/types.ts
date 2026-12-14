@@ -137,4 +137,5 @@ export interface Personagem {
   expansaoPeso?: number;
   cosmeticosComprados?: string[];
   comprasDiariasLoja?: { data: string; itens: Record<string, number> };
+  bonusConquistaXpPercent?: number;
 }

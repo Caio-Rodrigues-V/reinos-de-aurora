@@ -27,6 +27,11 @@ import {
   temBauParaAbrir,
 } from '../game/dailyTasks';
 import { renderizarMissoesDoDia } from './renderDailyTasks';
+import { avaliarConquistas } from '../game/data/conquistas';
+import {
+  criarEstadoConquistasUi,
+  renderizarConquistas,
+} from './renderAchievements';
 import { estimarCustoProximoRefino, formatarCoroas } from '../game/currency';
 import { custoTeleporteMapa } from '../game/economy';
 import { obterZonaNoPonto } from '../game/zones';
@@ -249,6 +254,7 @@ type SubAbaMais =
   | 'conta'
   | 'analise'
   | 'enciclopedia'
+  | 'conquistas'
   | 'creditos'
   | 'debug';
 
@@ -424,6 +430,7 @@ export function montarAplicacao(
   const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
   const estadoEnciclopediaUi: EstadoEnciclopediaUi =
     criarEstadoEnciclopediaUi();
+  const estadoConquistasUi = criarEstadoConquistasUi();
   const estadoMercadoUi: EstadoMercadoRankingUi =
     criarEstadoMercadoRankingUi();
   const estadoSocialUi: EstadoSocialUi = criarEstadoSocialUi();
@@ -1183,6 +1190,7 @@ export function montarAplicacao(
       subTabs.className = 'slot-buttons';
       subTabs.style.marginBottom = '10px';
       const opcoes: Array<{ id: SubAbaMais; label: string }> = [
+        { id: 'conquistas', label: 'Conquistas' },
         { id: 'analise', label: 'Análise' },
         { id: 'enciclopedia', label: 'Enciclopédia' },
         { id: 'vip', label: save.isVip ? 'VIP (Ativo)' : 'VIP' },
@@ -1207,7 +1215,9 @@ export function montarAplicacao(
       body.appendChild(subTabs);
 
       const subHost = document.createElement('div');
-      if (subAbaMais === 'vip') {
+      if (subAbaMais === 'conquistas') {
+        renderizarConquistas(subHost, save, estadoConquistasUi, render);
+      } else if (subAbaMais === 'vip') {
         renderizarVip(subHost, save, estadoNuvemUi, estadoVipUi, render);
       } else if (subAbaMais === 'conta') {
         renderizarContaNuvem(
@@ -3206,6 +3216,15 @@ export function montarAplicacao(
           adicionarToast(`Tarefa concluída: ${tit}!`, 'missoes_dia');
         }
       }
+      if (dAbates > 0 || dNiveis > 0) {
+        const resConq = avaliarConquistas(save);
+        save.conquistasDesbloqueadas = resConq.desbloqueadas;
+        save.personagem.bonusConquistaXpPercent = resConq.bonusXpPercent;
+        for (const cNova of resConq.novas) {
+          tocarSomNivel();
+          adicionarToast(`🏆 Conquista: ${cNova.nome} (+${cNova.pontos} pts)!`, 'mais');
+        }
+      }
       if (save.estadoCaca.chefesDerrotados) {
         save.chefesDerrotados = {
           ...(save.chefesDerrotados ?? {}),
@@ -3393,6 +3412,7 @@ export function montarAplicacao(
       direcao: 0,
       anim: save.estadoCaca.jogadorAndando ? 'andar' : 'parado',
       nivel: save.personagem.nivelBase,
+      titulo: save.personagem.titulo ?? null,
       hp: save.personagem.hp,
       hpMax: statsP.hpMaximo,
       sp: save.personagem.sp,

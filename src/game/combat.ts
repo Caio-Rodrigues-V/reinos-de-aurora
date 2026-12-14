@@ -1893,6 +1893,7 @@ function finalizarMorteMonstro(
     1 +
     (bonusXpAlmasPercent(personagem.almasEstelares ?? 0) +
       bonusDiario.bonusXpPercent +
+      (personagem.bonusConquistaXpPercent ?? 0) +
       bonusVipXp) /
       100;
   const multEventoXp = estado.eventoMapa?.tipo === 'horda' ? 1.5 : 1;

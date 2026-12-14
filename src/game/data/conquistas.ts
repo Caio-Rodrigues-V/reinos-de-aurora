@@ -279,7 +279,7 @@ export const CATALOGO_CONQUISTAS: DefinicaoConquista[] = [
     pontos: 15 + i * 15,
     tituloRecompensa: andar === 50 ? 'Mestre da Torre' : undefined,
     progresso: (s: SaveJogo) => ({
-      atual: Math.min(andar, s.torre?.maiorAndar ?? 0),
+      atual: Math.min(andar, s.torre?.andarMaximo ?? 0),
       meta: andar,
     }),
   })),
@@ -290,7 +290,7 @@ export const CATALOGO_CONQUISTAS: DefinicaoConquista[] = [
     descricao: 'Conclua uma masmorra de farm.',
     pontos: 20,
     progresso: (s) => ({
-      atual: Object.keys(s.masmorras?.melhoresNotas ?? {}).length > 0 ? 1 : 0,
+      atual: Object.keys(s.masmorras?.recordes ?? {}).length > 0 ? 1 : 0,
       meta: 1,
     }),
   },
@@ -302,7 +302,11 @@ export const CATALOGO_CONQUISTAS: DefinicaoConquista[] = [
     pontos: 40,
     tituloRecompensa: 'Estrategista S',
     progresso: (s) => ({
-      atual: Object.values(s.masmorras?.melhoresNotas ?? {}).includes('S') ? 1 : 0,
+      atual: Object.values(s.masmorras?.recordes ?? {}).some(
+        (r) => r.melhorNota === 'S'
+      )
+        ? 1
+        : 0,
       meta: 1,
     }),
   },

@@ -36,6 +36,10 @@ import {
   obterVisualEquipamentoPersonagem,
 } from '../data/items';
 import { MAPAS } from '../data/maps';
+import {
+  CATALOGO_CONQUISTAS,
+  avaliarConquistas,
+} from '../data/conquistas';
 import { NPCS_CIDADE } from '../data/cidade';
 import {
   DIALOGOS_HISTORIA,
@@ -619,5 +623,16 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(resgatarBauDiario(p, est, 20).sucesso).toBe(true);
     expect(p.coroas).toBe(300);
     expect(temBauParaAbrir(est)).toBe(false);
+  });
+
+  it('E7: conquistas concedem pontos, títulos e +1% XP/100 pts (máx +10%)', () => {
+    expect(CATALOGO_CONQUISTAS.length).toBeGreaterThanOrEqual(55);
+    const save = criarSavePadrao();
+    save.diarioAbates['lobo-cinza'] = 100;
+    save.personagem.coroas = 10000;
+    const res = avaliarConquistas(save);
+    expect(res.desbloqueadas).toContain('caca-lobos-100');
+    expect(res.titulosDisponiveis).toContain('Caçador de Lobos');
+    expect(res.bonusXpPercent).toBeLessThanOrEqual(10);
   });
 });

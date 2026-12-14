@@ -1138,6 +1138,12 @@ export class RenderizadorMapa60fps {
         ctx.strokeText(nomeExibido, 0, 0);
         ctx.fillStyle = '#fbf6ea';
         ctx.fillText(nomeExibido, 0, 0);
+        if (personagem.titulo) {
+          ctx.font = '700 10px "Nunito", sans-serif';
+          ctx.strokeText(`[${personagem.titulo}]`, 0, -13);
+          ctx.fillStyle = '#ffd75e';
+          ctx.fillText(`[${personagem.titulo}]`, 0, -13);
+        }
         ctx.restore();
 
         const badgesJog: { simbolo: string; cor: string; seg: number }[] = [];
@@ -1239,6 +1245,12 @@ export class RenderizadorMapa60fps {
               ctx.strokeText(rotulo, 0, 0);
               ctx.fillStyle = rem.guilda ? '#8be9fd' : '#d8e2ff';
               ctx.fillText(rotulo, 0, 0);
+              if (rem.titulo) {
+                ctx.font = '700 10px "Nunito", sans-serif';
+                ctx.strokeText(`[${rem.titulo}]`, 0, -13);
+                ctx.fillStyle = '#ffd75e';
+                ctx.fillText(`[${rem.titulo}]`, 0, -13);
+              }
               ctx.restore();
             }
             if (rem.fala && rem.falaAteMs && agoraMs < rem.falaAteMs) {

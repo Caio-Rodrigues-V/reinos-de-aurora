@@ -1088,6 +1088,7 @@ export interface JogadorNoMapaRemoto {
   direcao: number;
   anim: 'parado' | 'andar' | 'atacar';
   nivel: number;
+  titulo?: string | null;
   hp?: number;
   hpMax?: number;
   sp?: number;

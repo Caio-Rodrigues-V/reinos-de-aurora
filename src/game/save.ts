@@ -67,6 +67,7 @@ export interface SaveJogo {
   raideSemanal?: EstadoRaideSemanal;
   correio?: MensagemCorreio[];
   missoesDoDia?: EstadoMissoesDoDia;
+  conquistasDesbloqueadas?: string[];
 }
 
 export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
@@ -92,6 +93,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     raideSemanal: criarEstadoRaidePadrao(agoraMs),
     correio: [],
     missoesDoDia: criarEstadoMissoesDoDiaPadrao(agoraMs),
+    conquistasDesbloqueadas: [],
   };
 }
 
