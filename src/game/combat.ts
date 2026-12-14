@@ -25,6 +25,7 @@ import {
   concederBauMasmorra,
 } from './dungeons';
 import { custoTeleporteMapa } from './economy';
+import { obterRatesAtuais } from './data/rates';
 import {
   RAIDE_COLOSSO_ECLIPSE,
   concluirRaideSemanal,
@@ -1901,14 +1902,15 @@ function finalizarMorteMonstro(
   const multEventoCoroas = estado.eventoMapa?.tipo === 'hora_dourada' ? 2 : 1;
   const multZonaXp = 1 + (zonaDoAlvo?.bonusXp ?? 0);
   const multZonaCoroas = 1 + (zonaDoAlvo?.bonusCoroas ?? 0);
+  const ratesMundo = obterRatesAtuais(agoraMs);
   const xpBaseGanho = Math.floor(
-    alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp * multZonaXp
+    alvo.definicao.xpBase * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp * multZonaXp * ratesMundo.xpMult
   );
   const xpClasseGanho = Math.floor(
-    alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp * multZonaXp
+    alvo.definicao.xpClasse * mult * multAlmas * multNivel * multPergaminhoXp * multEventoXp * multGrupoXp * multZonaXp * ratesMundo.xpMult
   );
   const coroasGanhas = Math.floor(
-    alvo.definicao.coroas * mult * multEventoCoroas * multZonaCoroas
+    alvo.definicao.coroas * mult * multEventoCoroas * multZonaCoroas * ratesMundo.coroasMult
   );
 
   const subiuBase = ganharXpBase(personagem, xpBaseGanho);

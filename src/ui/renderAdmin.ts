@@ -298,6 +298,41 @@ export async function montarPainelAdmin(container: HTMLElement): Promise<void> {
     }`;
     wrap.appendChild(ecoPanel);
 
+    const evPanel = document.createElement('section');
+    evPanel.className = 'panel';
+    evPanel.innerHTML = `
+      <div class="panel-header"><h2>Criar Evento de Mundo (E10)</h2></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="adm-ev-tipo" class="name-input">
+          <option value="xp_dobro">XP em Dobro</option>
+          <option value="chuva_coroas">Chuva de Coroas (+100%)</option>
+          <option value="invasao_mundo">Invasão</option>
+          <option value="caca_tesouro">Caça ao Tesouro</option>
+        </select>
+        <input id="adm-ev-titulo" type="text" class="name-input" placeholder="Título do evento" value="Fim de Semana XP 2x" />
+        <input id="adm-ev-horas" type="number" min="1" max="168" class="name-input" value="2" style="width:80px" title="Duração (horas)" />
+        <button id="adm-ev-criar" type="button" class="btn btn-tab active">Publicar Evento</button>
+      </div>
+    `;
+    evPanel.querySelector('#adm-ev-criar')?.addEventListener('click', async () => {
+      if (!supabase) return;
+      const tipo = (evPanel.querySelector('#adm-ev-tipo') as HTMLSelectElement).value;
+      const titulo = (evPanel.querySelector('#adm-ev-titulo') as HTMLInputElement).value.trim() || 'Evento de Mundo';
+      const horas = Math.max(1, Number((evPanel.querySelector('#adm-ev-horas') as HTMLInputElement).value) || 1);
+      const inicio = new Date();
+      const fim = new Date(inicio.getTime() + horas * 3600_000);
+      await supabase.from('world_events').insert({
+        tipo,
+        titulo,
+        inicio: inicio.toISOString(),
+        fim: fim.toISOString(),
+        parametros: tipo === 'xp_dobro' ? { xpMult: 2 } : tipo === 'chuva_coroas' ? { coroasMult: 2 } : {},
+      });
+      feedback = `Evento "${titulo}" publicado (${horas}h).`;
+      void renderAdmin();
+    });
+    wrap.appendChild(evPanel);
+
     container.appendChild(wrap);
   }
 

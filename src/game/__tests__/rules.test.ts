@@ -42,6 +42,10 @@ import {
   validarDanoChefeMundo,
 } from '../worldBoss';
 import {
+  definirEventoMundoAtual,
+  obterRatesAtuais,
+} from '../data/rates';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -663,5 +667,20 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(r.qualificado).toBe(true);
     expect(r.bauMelhor).toBe(true);
     expect(r.tituloSemana).toBe('Matador do Mundo');
+  });
+
+  it('E10: eventos de mundo alteram RATES globais', () => {
+    const agora = 1_700_000_000_000;
+    definirEventoMundoAtual({
+      id: 'ev1',
+      tipo: 'xp_dobro',
+      titulo: 'XP 2x',
+      inicioMs: agora - 1000,
+      fimMs: agora + 60_000,
+    });
+    expect(obterRatesAtuais(agora).xpMult).toBe(2);
+    expect(obterRatesAtuais(agora).coroasMult).toBe(1);
+    definirEventoMundoAtual(null);
+    expect(obterRatesAtuais(agora).xpMult).toBe(1);
   });
 });

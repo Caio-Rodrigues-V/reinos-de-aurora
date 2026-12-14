@@ -80,6 +80,7 @@ import {
 import { usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES, resgatarRecompensaMissao } from '../game/missions';
 import { proximoHorarioChefeMundo } from '../game/worldBoss';
+import { obterEventoMundoAtual } from '../game/data/rates';
 import {
   criarSavePadrao,
   finalizarModoDormirSeAtivo,
@@ -1449,6 +1450,18 @@ export function montarAplicacao(
         ? `<strong style="color:#ff6b6b">🐉 Chefe de Mundo: ${wbProx.chefe.nome}</strong> <small>(${buscarMapaPorId(wbProx.chefe.mapaId).nome})</small><div class="bar-track" style="height:6px;margin-top:4px"><div class="bar-fill bar-hp" style="width:100%"></div></div>`
         : `<strong style="color:#ffd75e">⏳ ${wbProx.chefe.nome} nasce em ${wbProx.minutosRestantes} min</strong> <small>(${buscarMapaPorId(wbProx.chefe.mapaId).nome})</small>`;
       viewport.appendChild(wbBar);
+    }
+
+    const evMundo = obterEventoMundoAtual();
+    if (evMundo) {
+      const minRest = Math.max(1, Math.ceil((evMundo.fimMs - Date.now()) / 60_000));
+      const evBar = document.createElement('div');
+      evBar.id = 'hud-world-event';
+      evBar.className = 'hud-box';
+      evBar.style.cssText =
+        'position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:21;padding:4px 10px;font-size:12px;border:1px solid #ffd75e;color:#ffd75e';
+      evBar.textContent = `🌟 Evento de Mundo: ${evMundo.titulo} (${minRest} min restantes)`;
+      viewport.appendChild(evBar);
     }
 
     const charRow = document.createElement('div');

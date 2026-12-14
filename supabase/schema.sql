@@ -231,6 +231,26 @@ create policy "world_bosses_select_all"
   on public.world_bosses for select
   using (true);
 
+-- E10: Eventos de Mundo
+create table if not exists public.world_events (
+  id uuid primary key default gen_random_uuid(),
+  tipo text not null,
+  titulo text not null,
+  inicio timestamptz not null,
+  fim timestamptz not null,
+  parametros jsonb not null default '{}'::jsonb
+);
+
+alter table public.world_events enable row level security;
+
+create policy "world_events_select_all"
+  on public.world_events for select
+  using (true);
+
+create policy "world_events_admin_write"
+  on public.world_events for all
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
 -- Listagens do Mercado Central
 create table if not exists public.market_listings (
   id uuid primary key default gen_random_uuid(),
