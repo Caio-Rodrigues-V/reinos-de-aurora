@@ -30,8 +30,12 @@ import {
 import { METAS_DIARIO, calcularBonusDiario } from '../game/journal';
 import {
   CATALOGO_MASCOTES,
+  CATALOGO_MONTARIAS,
   alimentarMascote,
+  bonusColecaoEstabuloPercent,
+  comprarMontaria,
   definirMascoteAtivo,
+  evoluirMascote,
 } from '../game/pets';
 import {
   CATALOGO_MISSOES,
@@ -602,7 +606,18 @@ export function renderizarEnciclopedia(
             }
             aoAtualizar();
           });
-          btns.append(btnAtivar, btnAlimentar);
+          const btnEvol = document.createElement('button');
+          btnEvol.type = 'button';
+          btnEvol.className = 'btn';
+          btnEvol.disabled = Boolean(estadoPet.evoluido) || estadoPet.intimidade < 100;
+          btnEvol.textContent = estadoPet.evoluido ? 'Evoluído ★' : 'Evoluir (Intim. 100)';
+          btnEvol.addEventListener('click', () => {
+            const r = evoluirMascote(p, pet.id);
+            ui.mensagem = r.mensagem;
+            ui.erro = !r.sucesso;
+            aoAtualizar();
+          });
+          btns.append(btnAtivar, btnAlimentar, btnEvol);
           row.appendChild(btns);
         } else if (aoCacarAqui) {
           const btnC = document.createElement('button');
@@ -615,6 +630,42 @@ export function renderizarEnciclopedia(
           row.appendChild(btnC);
         }
         list.appendChild(row);
+      }
+      const estabTitle = document.createElement('div');
+      estabTitle.className = 'panel-header';
+      estabTitle.style.marginTop = '12px';
+      estabTitle.innerHTML = `<h3>Estábulo — Montarias</h3><span class="points-pill">Bônus Coleção: +${bonusColecaoEstabuloPercent(p)}% atributos</span>`;
+      list.appendChild(estabTitle);
+
+      for (const m of CATALOGO_MONTARIAS) {
+        const possui = (p.montarias ?? []).includes(m.id);
+        const equipada = p.montariaAtivaId === m.id;
+        const mRow = document.createElement('div');
+        mRow.className = 'slot-row';
+        mRow.innerHTML = `<div class="slot-meta"><strong>${m.nome} (+${m.bonusVelocidadePercent}% vel.)</strong><span>${
+          m.custoCoroas > 0 ? `${m.custoCoroas} Coroas` : `${m.custoSelos} Selos`
+        }</span></div>`;
+        const bM = document.createElement('button');
+        bM.type = 'button';
+        bM.className = equipada ? 'btn btn-tab active' : 'btn';
+        bM.textContent = equipada
+          ? 'Desmontar'
+          : possui
+            ? 'Montar'
+            : 'Comprar';
+        bM.addEventListener('click', () => {
+          if (equipada) {
+            p.montariaAtivaId = null;
+            aoAtualizar();
+            return;
+          }
+          const r = comprarMontaria(p, m.id);
+          ui.mensagem = r.mensagem;
+          ui.erro = !r.sucesso;
+          aoAtualizar();
+        });
+        mRow.appendChild(bM);
+        list.appendChild(mRow);
       }
     } else {
       for (const mapa of MAPAS) {

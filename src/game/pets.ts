@@ -303,7 +303,8 @@ export function calcularBonusMascoteAtivo(personagem: Personagem): {
 
   const multIntimidade = 1 + estado.intimidade / 100;
   const multFome = estado.fome > 0 ? 1 : 0.5;
-  const valor = Math.round(def.bonusBase * multIntimidade * multFome * 10) / 10;
+  const multEvol = estado.evoluido ? 1.5 : 1;
+  const valor = Math.round(def.bonusBase * multIntimidade * multFome * multEvol * 10) / 10;
 
   if (def.bonusTipo === 'ataque') res.ataquePercent = valor;
   else if (def.bonusTipo === 'ataqueMagico') res.ataqueMagicoPercent = valor;
@@ -314,4 +315,102 @@ export function calcularBonusMascoteAtivo(personagem: Personagem): {
   else if (def.bonusTipo === 'sp') res.spPercent = valor;
   else if (def.bonusTipo === 'velocidade') res.velocidadePercent = valor;
   return res;
+}
+
+export interface DefinicaoMontaria {
+  id: string;
+  nome: string;
+  pastaAnimal: 'Horse' | 'WildBoar' | 'Lion' | 'DogBlack';
+  bonusVelocidadePercent: number; // +30..+60%
+  custoCoroas: number;
+  custoSelos: number;
+}
+
+export const CATALOGO_MONTARIAS: DefinicaoMontaria[] = [
+  {
+    id: 'montaria-cavalo',
+    nome: 'Corcel de Aurora',
+    pastaAnimal: 'Horse',
+    bonusVelocidadePercent: 30,
+    custoCoroas: 5000,
+    custoSelos: 0,
+  },
+  {
+    id: 'montaria-javali',
+    nome: 'Javali Blindado',
+    pastaAnimal: 'WildBoar',
+    bonusVelocidadePercent: 40,
+    custoCoroas: 0,
+    custoSelos: 15,
+  },
+  {
+    id: 'montaria-lobo',
+    nome: 'Mastim Sombrio',
+    pastaAnimal: 'DogBlack',
+    bonusVelocidadePercent: 50,
+    custoCoroas: 15000,
+    custoSelos: 0,
+  },
+  {
+    id: 'montaria-leao',
+    nome: 'Leão Dourado',
+    pastaAnimal: 'Lion',
+    bonusVelocidadePercent: 60,
+    custoCoroas: 25000,
+    custoSelos: 0,
+  },
+];
+
+export function evoluirMascote(
+  personagem: Personagem,
+  mascoteId: string
+): { sucesso: boolean; mensagem: string } {
+  const est = personagem.mascotes?.[mascoteId];
+  const def = buscarMascotePorId(mascoteId);
+  if (!est || !def) return { sucesso: false, mensagem: 'Mascote não encontrado.' };
+  if (est.evoluido) return { sucesso: false, mensagem: 'Mascote já evoluído.' };
+  if (est.intimidade < 100) {
+    return { sucesso: false, mensagem: 'Exige intimidade máxima (100) para evoluir.' };
+  }
+  const matEvolucao = 'minerio-brilhante';
+  if (contarItemPorId(personagem, matEvolucao) < 1) {
+    return { sucesso: false, mensagem: 'Precisa de 1x Minério Brilhante para evoluir.' };
+  }
+  consumirItemPorId(personagem, matEvolucao, 1);
+  est.evoluido = true;
+  return {
+    sucesso: true,
+    mensagem: `${def.nome} evoluiu! Bônus x1.5 e habilidade passiva ativa.`,
+  };
+}
+
+export function comprarMontaria(
+  personagem: Personagem,
+  montariaId: string
+): { sucesso: boolean; mensagem: string } {
+  const m = CATALOGO_MONTARIAS.find((x) => x.id === montariaId);
+  if (!m) return { sucesso: false, mensagem: 'Montaria inválida.' };
+  const atuais = personagem.montarias ?? [];
+  if (atuais.includes(m.id)) {
+    personagem.montariaAtivaId = m.id;
+    return { sucesso: true, mensagem: `${m.nome} equipada!` };
+  }
+  if (m.custoCoroas > 0 && personagem.coroas < m.custoCoroas) {
+    return { sucesso: false, mensagem: `Precisa de ${m.custoCoroas} Coroas.` };
+  }
+  if (m.custoSelos > 0 && (personagem.selosCaca ?? 0) < m.custoSelos) {
+    return { sucesso: false, mensagem: `Precisa de ${m.custoSelos} Selos de Caça.` };
+  }
+  if (m.custoCoroas > 0) personagem.coroas -= m.custoCoroas;
+  if (m.custoSelos > 0) personagem.selosCaca = (personagem.selosCaca ?? 0) - m.custoSelos;
+  personagem.montarias = [...atuais, m.id];
+  personagem.montariaAtivaId = m.id;
+  return { sucesso: true, mensagem: `${m.nome} adquirida e equipada!` };
+}
+
+export function bonusColecaoEstabuloPercent(personagem: Personagem): number {
+  const total =
+    Object.keys(personagem.mascotes ?? {}).length +
+    (personagem.montarias?.length ?? 0);
+  return Math.floor(total / 5);
 }

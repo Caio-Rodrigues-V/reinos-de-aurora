@@ -14,7 +14,7 @@ import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeItem } from '../../game/data/itemIcones';
 import { obterVisualEquipamentoPersonagem } from '../../game/data/items';
 import { iconeSkill } from '../../game/data/skillIcones';
-import { buscarMascotePorId } from '../../game/pets';
+import { CATALOGO_MONTARIAS, buscarMascotePorId } from '../../game/pets';
 import type { Personagem } from '../../game/types';
 import type { JogadorNoMapaRemoto } from '../supabase';
 import { obterCorMonstro, obterVisualClasse } from '../sprites';
@@ -1017,6 +1017,7 @@ export class RenderizadorMapa60fps {
       desenhar: () => {
         if (personagem.mascoteAtivoId && !estado.emCidade) {
           const defPet = buscarMascotePorId(personagem.mascoteAtivoId);
+          const estPet = personagem.mascotes?.[personagem.mascoteAtivoId];
           if (defPet) {
             const petX = jx + (dirJog === 2 ? 14 : -14);
             const petY = jy + 3;
@@ -1028,7 +1029,8 @@ export class RenderizadorMapa60fps {
               direcao: dirJog,
               anim: estado.jogadorAndando ? 'andar' : 'parado',
               tempoSeg: agoraMs / 1000 + 0.5,
-              escala: 0.65,
+              escala: estPet?.evoluido ? 0.9 : 0.65,
+              paletaFiltro: estPet?.evoluido ? 'hue-rotate(30deg) saturate(1.3)' : undefined,
             });
             if (agoraMs < this.petCoracaoAteMs) {
               ctx.save();
@@ -1084,6 +1086,23 @@ export class RenderizadorMapa60fps {
         const nivelRefinoArma = personagem.equipamentos.arma?.nivelRefino ?? 0;
         if (nivelRefinoArma >= 4) {
           desenharBrilhoRefino(ctx, jx, jy - 2, 14, nivelRefinoArma, agoraMs);
+        }
+
+        if (!jogAtacando && personagem.montariaAtivaId) {
+          const defMont = CATALOGO_MONTARIAS.find(
+            (x) => x.id === personagem.montariaAtivaId
+          );
+          if (defMont) {
+            const imgMount = obterImagemUrl(
+              `${import.meta.env.BASE_URL}assets/ninja/Actor/Animal/${defMont.pastaAnimal}/SpriteSheet.png`
+            );
+            if (imgMount) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(imgMount, 0, 0, 16, 16, jx - 8, jy - 5, 16, 16);
+              ctx.restore();
+            }
+          }
         }
 
         const ok = desenharAtorNinja(ctx, {

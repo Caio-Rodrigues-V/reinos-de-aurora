@@ -133,8 +133,10 @@ export interface Personagem {
     xpAteMs?: number;
     cartaAteMs?: number;
   };
-  mascotes?: Record<string, { fome: number; intimidade: number }>;
+  mascotes?: Record<string, { fome: number; intimidade: number; evoluido?: boolean }>;
   mascoteAtivoId?: string | null;
+  montarias?: string[];
+  montariaAtivaId?: string | null;
   expansaoPeso?: number;
   cosmeticosComprados?: string[];
   comprasDiariasLoja?: { data: string; itens: Record<string, number> };

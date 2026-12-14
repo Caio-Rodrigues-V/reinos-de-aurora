@@ -70,6 +70,12 @@ import {
   usarComidaBuff,
 } from '../professions';
 import {
+  bonusColecaoEstabuloPercent,
+  calcularBonusMascoteAtivo,
+  comprarMontaria,
+  evoluirMascote,
+} from '../pets';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -761,5 +767,20 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(executarReceitaProfissao(p, profs, 'cul-ensopado').sucesso).toBe(true);
     expect(usarComidaBuff(p, profs, 'ensopado-aurora').sucesso).toBe(true);
     expect(profs.comidaAtiva?.bonusXpPercent).toBe(10);
+  });
+
+  it('E15: mascote evolui com intimidade 100 e montarias aumentam coleção', () => {
+    const p = criarPersonagem('Montador');
+    p.coroas = 10000;
+    p.mascotes = { 'pet-gelinho': { fome: 100, intimidade: 100 } };
+    p.mascoteAtivoId = 'pet-gelinho';
+    const antes = calcularBonusMascoteAtivo(p).hpPercent;
+    adicionarItemMochila(p, 'minerio-brilhante', 1);
+    expect(evoluirMascote(p, 'pet-gelinho').sucesso).toBe(true);
+    expect(calcularBonusMascoteAtivo(p).hpPercent).toBeGreaterThan(antes);
+
+    expect(comprarMontaria(p, 'montaria-cavalo').sucesso).toBe(true);
+    expect(p.montariaAtivaId).toBe('montaria-cavalo');
+    expect(bonusColecaoEstabuloPercent(p)).toBe(0);
   });
 });
