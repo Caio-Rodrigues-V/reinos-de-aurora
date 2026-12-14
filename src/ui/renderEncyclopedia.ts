@@ -42,6 +42,15 @@ import {
   resgatarRecompensaMissao,
 } from '../game/missions';
 import type { SaveJogo } from '../game/save';
+import type { WikiDestino } from '../game/wikiSearch';
+import {
+  renderizarAbaClassesWiki,
+  renderizarAbaMecanicasWiki,
+  renderizarAbaReceitasWiki,
+  renderizarAbaRunasWiki,
+  renderizarBuscaGlobalWiki,
+  renderizarDetalheWiki,
+} from './renderWiki';
 
 export type SubAbaEnciclopedia =
   | 'missoes'
@@ -51,11 +60,19 @@ export type SubAbaEnciclopedia =
   | 'monstros'
   | 'itens'
   | 'mapas'
-  | 'mascotes';
+  | 'mascotes'
+  | 'classes'
+  | 'receitas'
+  | 'runas'
+  | 'mecanicas';
 
 export interface EstadoEnciclopediaUi {
   subAba: SubAbaEnciclopedia;
   busca: string;
+  buscaGlobal?: string;
+  historicoWiki?: WikiDestino[];
+  paginaWikiAtual?: WikiDestino | null;
+  mecanicaSelecionadaId?: string;
   filtroCategoriaItem?: 'todos' | CategoriaItem;
   filtroRaridadeItem?: 'todos' | RaridadeItem;
   calcMonstroId: string;
@@ -68,9 +85,13 @@ export function criarEstadoEnciclopediaUi(): EstadoEnciclopediaUi {
   return {
     subAba: 'missoes',
     busca: '',
+    buscaGlobal: '',
+    historicoWiki: [],
+    paginaWikiAtual: null,
+    mecanicaSelecionadaId: 'mec-dano-elementos',
     calcMonstroId: MAPAS[0].monstros[0].id,
     calcHabilidadeId: '',
-    mensagem: 'Explore o Diário de caça, Missões e a Enciclopédia.',
+    mensagem: 'Explore a Wiki, o Diário de caça e as Missões.',
     erro: false,
   };
 }
@@ -84,6 +105,10 @@ const SUB_ABAS: Array<{ id: SubAbaEnciclopedia; label: string }> = [
   { id: 'itens', label: 'Itens' },
   { id: 'mapas', label: 'Mapas' },
   { id: 'mascotes', label: 'Mascotes' },
+  { id: 'classes', label: 'Classes' },
+  { id: 'receitas', label: 'Receitas' },
+  { id: 'runas', label: 'Runas' },
+  { id: 'mecanicas', label: 'Mecânicas' },
 ];
 
 export function renderizarEnciclopedia(
@@ -100,16 +125,63 @@ export function renderizarEnciclopedia(
 
   const header = document.createElement('div');
   header.className = 'panel-header';
-  header.innerHTML = `<h2>Enciclopédia, Diário e Missões</h2>`;
+  header.innerHTML = `<h2>Wiki de Reinos de Aurora</h2>`;
+
+  const navWiki = (dest: WikiDestino) => {
+    if (!ui.historicoWiki) ui.historicoWiki = [];
+    if (ui.paginaWikiAtual) {
+      ui.historicoWiki.push(ui.paginaWikiAtual);
+    }
+    ui.paginaWikiAtual = dest;
+    ui.buscaGlobal = '';
+    aoAtualizar();
+  };
+
+  const barraGlobal = document.createElement('div');
+  barraGlobal.style.cssText =
+    'display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap';
+  if ((ui.historicoWiki?.length ?? 0) > 0 || ui.paginaWikiAtual) {
+    const btnVoltar = document.createElement('button');
+    btnVoltar.type = 'button';
+    btnVoltar.className = 'btn';
+    btnVoltar.textContent = '← Voltar';
+    btnVoltar.addEventListener('click', () => {
+      const ant = ui.historicoWiki?.pop() ?? null;
+      ui.paginaWikiAtual = ant;
+      aoAtualizar();
+    });
+    barraGlobal.appendChild(btnVoltar);
+  }
+  const inpGlobal = document.createElement('input');
+  inpGlobal.type = 'search';
+  inpGlobal.className = 'name-input';
+  inpGlobal.style.flex = '1';
+  inpGlobal.style.minWidth = '200px';
+  inpGlobal.placeholder =
+    'Busca global na Wiki (itens, monstros, mapas, receitas, runas, classes, mecânicas)...';
+  inpGlobal.value = ui.buscaGlobal ?? '';
+  inpGlobal.addEventListener('input', () => {
+    ui.buscaGlobal = inpGlobal.value;
+    if (ui.buscaGlobal.trim()) {
+      ui.paginaWikiAtual = null;
+    }
+    aoAtualizar();
+  });
+  barraGlobal.appendChild(inpGlobal);
 
   const subTabs = document.createElement('div');
   subTabs.className = 'nav-tabs';
   for (const s of SUB_ABAS) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = ui.subAba === s.id ? 'btn btn-tab active' : 'btn btn-tab';
+    b.className =
+      !ui.paginaWikiAtual && !(ui.buscaGlobal ?? '').trim() && ui.subAba === s.id
+        ? 'btn btn-tab active'
+        : 'btn btn-tab';
     b.textContent = s.label;
     b.addEventListener('click', () => {
+      ui.paginaWikiAtual = null;
+      ui.buscaGlobal = '';
       ui.subAba = s.id;
       aoAtualizar();
     });
@@ -117,6 +189,65 @@ export function renderizarEnciclopedia(
   }
   header.appendChild(subTabs);
   panel.appendChild(header);
+  panel.appendChild(barraGlobal);
+
+  if ((ui.buscaGlobal ?? '').trim()) {
+    const hostBusca = document.createElement('div');
+    renderizarBuscaGlobalWiki(hostBusca, ui.buscaGlobal!.trim(), navWiki);
+    panel.appendChild(hostBusca);
+    container.appendChild(panel);
+    return;
+  }
+
+  if (ui.paginaWikiAtual) {
+    const hostDet = document.createElement('div');
+    renderizarDetalheWiki(
+      hostDet,
+      ui.paginaWikiAtual,
+      save,
+      navWiki,
+      aoCacarAqui
+    );
+    panel.appendChild(hostDet);
+    container.appendChild(panel);
+    return;
+  }
+
+  if (ui.subAba === 'classes') {
+    const host = document.createElement('div');
+    renderizarAbaClassesWiki(host, save, aoAtualizar, aoCacarAqui);
+    panel.appendChild(host);
+    container.appendChild(panel);
+    return;
+  }
+  if (ui.subAba === 'receitas') {
+    const host = document.createElement('div');
+    renderizarAbaReceitasWiki(host, navWiki);
+    panel.appendChild(host);
+    container.appendChild(panel);
+    return;
+  }
+  if (ui.subAba === 'runas') {
+    const host = document.createElement('div');
+    renderizarAbaRunasWiki(host, save, navWiki);
+    panel.appendChild(host);
+    container.appendChild(panel);
+    return;
+  }
+  if (ui.subAba === 'mecanicas') {
+    const host = document.createElement('div');
+    renderizarAbaMecanicasWiki(
+      host,
+      ui.mecanicaSelecionadaId ?? 'mec-dano-elementos',
+      (id) => {
+        ui.mecanicaSelecionadaId = id;
+        aoAtualizar();
+      }
+    );
+    panel.appendChild(host);
+    container.appendChild(panel);
+    return;
+  }
 
   if (ui.subAba === 'missoes') {
     const trilhaAtual = save.trilhaMissao ?? 'com-historia';

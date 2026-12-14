@@ -455,6 +455,17 @@ export function montarAplicacao(
   const estadoCartasUi: EstadoCartasUi = criarEstadoCartasUi();
   const estadoEnciclopediaUi: EstadoEnciclopediaUi =
     criarEstadoEnciclopediaUi();
+
+  window.addEventListener('aurora:abrir-wiki', (ev) => {
+    const det = (ev as CustomEvent<{ tipo: 'item' | 'monstro' | 'mapa' | 'classe' | 'receita' | 'runa' | 'mecanica'; id: string }>).detail;
+    if (!det?.id) return;
+    estadoEnciclopediaUi.paginaWikiAtual = det;
+    estadoEnciclopediaUi.buscaGlobal = '';
+    subAbaMais = 'enciclopedia';
+    janelaAtiva = 'mais';
+    tocarSomUiAbrir();
+    render();
+  });
   const estadoConquistasUi = criarEstadoConquistasUi();
   const estadoCosmeticosUi = criarEstadoCosmeticosUi();
   const estadoMercadoUi: EstadoMercadoRankingUi =
@@ -676,6 +687,14 @@ export function montarAplicacao(
           Math.hypot(b.x - mundoX, b.y - mundoY)
       )[0];
     if (monstroTocado) {
+      if (ev.shiftKey) {
+        window.dispatchEvent(
+          new CustomEvent('aurora:abrir-wiki', {
+            detail: { tipo: 'monstro', id: monstroTocado.definicao.id },
+          })
+        );
+        return;
+      }
       save.estadoCaca.alvoMonstroUid = monstroTocado.uid;
       atualizarHud();
       return;
@@ -1228,7 +1247,7 @@ export function montarAplicacao(
         { id: 'cosmeticos', label: 'Cosméticos' },
         { id: 'sazonal', label: 'Sazonal' },
         { id: 'analise', label: 'Análise' },
-        { id: 'enciclopedia', label: 'Enciclopédia' },
+        { id: 'enciclopedia', label: 'Wiki' },
         { id: 'vip', label: save.isVip ? 'VIP (Ativo)' : 'VIP' },
         { id: 'conta', label: 'Conta' },
         { id: 'creditos', label: 'Créditos' },
@@ -2033,7 +2052,7 @@ export function montarAplicacao(
       { id: 'habilidades', label: 'Skills', atalho: 'K', icon: ICONES_HUD_NINJA.habilidades },
       { id: 'ficha', label: 'Ficha', atalho: 'P', icon: ICONES_HUD_NINJA.ficha },
       { id: 'cartas', label: 'Cartas', icon: ICONES_HUD_NINJA.cartas },
-      { id: 'codice', label: 'Códice', atalho: 'C', icon: ICONES_HUD_NINJA.mais },
+      { id: 'codice', label: 'Wiki', atalho: 'C', icon: ICONES_HUD_NINJA.mais },
     ];
     const grupoMundo: Array<{
       id: JanelaAtiva;
@@ -2362,6 +2381,19 @@ export function montarAplicacao(
     targetPanel.style.alignItems = 'center';
     targetPanel.style.gap = '8px';
     targetPanel.style.padding = '6px 10px';
+    targetPanel.title = 'Shift+clique: abrir na Wiki';
+    targetPanel.addEventListener('click', (ev) => {
+      if (!ev.shiftKey) return;
+      const alvo = save.estadoCaca.monstrosNoMapa.find(
+        (m) => m.uid === save.estadoCaca.alvoMonstroUid && m.vivo
+      );
+      if (!alvo) return;
+      window.dispatchEvent(
+        new CustomEvent('aurora:abrir-wiki', {
+          detail: { tipo: 'monstro', id: alvo.definicao.id },
+        })
+      );
+    });
     targetPanel.innerHTML = `
       <img id="hud-target-img" src="${
         alvoAtual ? obterArteMonstro(alvoAtual.definicao.id).faceset : ''

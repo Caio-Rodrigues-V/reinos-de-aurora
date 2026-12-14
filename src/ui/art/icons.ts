@@ -315,11 +315,28 @@ export function vincularTooltipItem(
       box.appendChild(sem);
     }
 
+    const wikiHint = document.createElement('div');
+    wikiHint.style.cssText =
+      'margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);font-size:10px;color:#5fd3f5';
+    wikiHint.textContent = 'Shift+clique: abrir na Wiki';
+    box.appendChild(wikiHint);
+
     box.style.display = 'block';
     const x = Math.min(window.innerWidth - 290, ev.clientX + 12);
     const y = Math.min(window.innerHeight - 200, Math.max(8, ev.clientY - 10));
     box.style.left = `${x}px`;
     box.style.top = `${y}px`;
+  });
+
+  el.addEventListener('click', (ev) => {
+    if (!ev.shiftKey) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    window.dispatchEvent(
+      new CustomEvent('aurora:abrir-wiki', {
+        detail: { tipo: 'item', id: itemId },
+      })
+    );
   });
 
   el.addEventListener('mouseleave', () => {
