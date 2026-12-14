@@ -702,7 +702,7 @@ begin
     p_preco,
     coalesce((v_item->>'nivelRefino')::int, 0),
     coalesce(jsonb_array_length(v_item->'cartasEncaixadas'), 0),
-    0,
+    coalesce(jsonb_array_length(v_item->'runas'), 0),
     'active'
   ) returning id into v_listing_id;
 

@@ -26,6 +26,15 @@ import {
   type OrdenacaoMochila,
 } from '../game/inventory';
 import type { ItemNaMochila, Personagem } from '../game/types';
+import {
+  CUSTO_REMOCAO_RUNA,
+  desmontarItem,
+  engastarRuna,
+  removerRuna,
+  slotRunaDoEquipamento,
+} from '../game/runes';
+import { buscarRunaPorId } from '../game/data/runas';
+import { contarItemPorId } from '../game/inventory';
 import { criarHtmlIconeItem, vincularTooltipItem } from './art/icons';
 import { desenharAtorNinja } from './art/ninjaArt';
 
@@ -151,6 +160,45 @@ export function renderizarMochila(
         ui.erro = !res.sucesso;
         aoAtualizar();
       });
+      addAcao(
+        'Desmontar (Pó Rúnico)',
+        () => {
+          const res = desmontarItem(personagem, item.uid);
+          ui.mensagem = res.mensagem;
+          ui.erro = !res.sucesso;
+          aoAtualizar();
+        },
+        Boolean(item.travado)
+      );
+      if ((item.slotsRuna ?? 0) > (item.runas?.length ?? 0)) {
+        const defEq = buscarDefinicaoItem(item.itemId);
+        const slotPerm = slotRunaDoEquipamento(defEq?.slotEquipamento);
+        const runasDisp = personagem.mochila.filter((m) => {
+          const rDef = buscarRunaPorId(m.itemId);
+          return rDef && slotPerm && rDef.slotsPermitidos.includes(slotPerm);
+        });
+        for (const rItem of runasDisp.slice(0, 4)) {
+          addAcao(`Engastar: ${rItem.nome}`, () => {
+            const res = engastarRuna(personagem, item.uid, rItem.itemId);
+            ui.mensagem = res.mensagem;
+            ui.erro = !res.sucesso;
+            aoAtualizar();
+          });
+        }
+      }
+      if ((item.runas?.length ?? 0) > 0) {
+        const temMartelo = contarItemPorId(personagem, 'martelo-artesao') > 0;
+        item.runas!.forEach((rid, idx) => {
+          const rDef = buscarRunaPorId(rid);
+          const custo = CUSTO_REMOCAO_RUNA[rDef?.tier ?? 'menor'];
+          addAcao(`Remover ${rDef?.nome ?? rid} (${custo}c)`, () => {
+            const res = removerRuna(personagem, item.uid, idx, temMartelo);
+            ui.mensagem = res.mensagem;
+            ui.erro = !res.sucesso;
+            aoAtualizar();
+          });
+        });
+      }
     }
     addAcao(item.travado ? 'Destravar' : 'Travar', () => {
       const res = alternarTravaItem(personagem, item.uid);

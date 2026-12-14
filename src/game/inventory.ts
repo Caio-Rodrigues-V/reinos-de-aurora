@@ -7,6 +7,7 @@ import {
   type SlotEquipamento,
 } from './data/items';
 import { calcularHpMaximo, calcularSpMaximo } from './formulas';
+import { sortearSlotsRuna } from './runes';
 import {
   COSMETICOS_COROAS,
   LIMITE_DIARIO_MINERIO_BRILHANTE,
@@ -104,6 +105,8 @@ export function adicionarItemMochila(
       nivelRefino: 0,
       slotsCarta: Math.min(4, Math.max(0, def.slotsCarta ?? 0)),
       cartasEncaixadas: [],
+      slotsRuna: def.categoria === 'equipamento' ? sortearSlotsRuna() : 0,
+      runas: [],
     });
   }
   return { sucesso: true, mensagem: `${def.nome} adicionado à mochila.` };

@@ -1,4 +1,5 @@
 import { adicionarItemMochila } from './inventory';
+import { RUNAS } from './data/runas';
 import { proximoRng } from './rng';
 import type { Personagem } from './types';
 
@@ -87,6 +88,18 @@ export function concluirRaideSemanal(
   } else {
     adicionarItemMochila(personagem, 'fragmento-stelar-puro', 2);
     recompensas.push('+2 Fragmento Estelar Puro');
+  }
+
+  const ancestrais = RUNAS.filter((r) => r.tier === 'ancestral');
+  if (ancestrais.length > 0) {
+    const rRuna = proximoRng(curSeed);
+    curSeed = rRuna.proximaSeed;
+    const runa =
+      ancestrais[Math.floor(rRuna.valor * ancestrais.length) % ancestrais.length];
+    if (runa) {
+      adicionarItemMochila(personagem, runa.id, 1);
+      recompensas.push(`+1 ${runa.nome}`);
+    }
   }
 
   personagem.coroas += 15000;

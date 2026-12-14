@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SAVE_VERSION } from '../save';
 import {
   montarSaveInicialServidor,
   validarVisualPersonagem,
@@ -44,7 +45,7 @@ describe('C10: funções puras das RPCs de servidor', () => {
       1700000000000
     );
 
-    expect(save.version).toBe(1);
+    expect(save.version).toBe(SAVE_VERSION);
     expect(save.salvoEmMs).toBe(1700000000000);
     expect(save.personagem.nome).toBe('Herói Aurora');
     expect(save.personagem.classe).toBe('aprendiz');

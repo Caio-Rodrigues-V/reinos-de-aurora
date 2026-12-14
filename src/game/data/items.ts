@@ -1373,6 +1373,25 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
   'projeto-armadura-vidro': { id: 'projeto-armadura-vidro', nome: 'Projeto: Armadura de Cristal', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 900, descricao: 'Leia para aprender a forjar a Armadura de Cristal.' },
   'projeto-machado-vulcao': { id: 'projeto-machado-vulcao', nome: 'Projeto: Machado Vulcânico', categoria: 'consumivel', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 1200, descricao: 'Leia para aprender a forjar o Machado Vulcânico.' },
   'projeto-coroa-estelar': { id: 'projeto-coroa-estelar', nome: 'Projeto: Coroa Estelar', categoria: 'consumivel', raridade: 'lendario', peso: 1, valorCompra: 0, valorVenda: 2000, descricao: 'Leia para aprender a lapidar a Coroa Estelar.' },
+
+  // W2: Pó Rúnico, Martelo do Artesão e Runas
+  'po-runico': { id: 'po-runico', nome: 'Pó Rúnico', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 35, descricao: 'Obtido ao desmontar equipamentos. Usado na Joalheria para forjar Runas Menores.' },
+  'martelo-artesao': { id: 'martelo-artesao', nome: 'Martelo do Artesão', categoria: 'consumivel', raridade: 'raro', peso: 1, valorCompra: 1500, valorVenda: 400, descricao: 'Garante remoção de runa sem risco de quebra.' },
+  'runa-forca-menor': { id: 'runa-forca-menor', nome: 'Runa da Brasa Menor', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 120, descricao: 'Runa Menor (Arma/Acessório): +2 FOR e +5 Ataque.' },
+  'runa-agilidade-menor': { id: 'runa-agilidade-menor', nome: 'Runa do Vento Menor', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 120, descricao: 'Runa Menor (Armadura/Acessório): +2 AGI e +2% Crítico.' },
+  'runa-vitalidade-menor': { id: 'runa-vitalidade-menor', nome: 'Runa da Rocha Menor', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 120, descricao: 'Runa Menor (Armadura): +2 VIT e +8 Defesa.' },
+  'runa-intelecto-menor': { id: 'runa-intelecto-menor', nome: 'Runa da Maré Menor', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 120, descricao: 'Runa Menor (Arma/Acessório): +2 INT e +5% dano de Água.' },
+  'runa-aprendiz-xp': { id: 'runa-aprendiz-xp', nome: 'Runa da Aurora Menor', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 150, descricao: 'Runa Menor (Acessório): +4% XP.' },
+  'runa-furia-maior': { id: 'runa-furia-maior', nome: 'Runa da Fúria Maior', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 450, descricao: 'Runa Maior (Arma): +5 FOR e +5% Crítico.' },
+  'runa-sanguessuga-maior': { id: 'runa-sanguessuga-maior', nome: 'Runa Sombria Maior', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 450, descricao: 'Runa Maior (Arma): +3% Roubo de Vida e +14 Ataque.' },
+  'runa-bencao-maior': { id: 'runa-bencao-maior', nome: 'Runa da Luz Maior', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 450, descricao: 'Runa Maior (Armadura): +5 VIT e +22 Defesa.' },
+  'runa-arcana-maior': { id: 'runa-arcana-maior', nome: 'Runa Arcana Maior', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 450, descricao: 'Runa Maior (Arma/Acessório): +5 INT e +10% dano de Vento.' },
+  'runa-fortuna-maior': { id: 'runa-fortuna-maior', nome: 'Runa da Fortuna Maior', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 500, descricao: 'Runa Maior (Acessório): +4 SOR e +4% Drop.' },
+  'runa-sol-ancestral': { id: 'runa-sol-ancestral', nome: 'Runa Solar Ancestral', categoria: 'material', raridade: 'lendario', peso: 1, valorCompra: 0, valorVenda: 1800, descricao: 'Runa Ancestral (Arma): +9 FOR, +35 Ataque e +15% Fogo.' },
+  'runa-eclipse-ancestral': { id: 'runa-eclipse-ancestral', nome: 'Runa do Eclipse Ancestral', categoria: 'material', raridade: 'lendario', peso: 1, valorCompra: 0, valorVenda: 1800, descricao: 'Runa Ancestral (Arma): +10% Crítico e +5% Roubo de Vida.' },
+  'runa-egide-ancestral': { id: 'runa-egide-ancestral', nome: 'Runa da Égide Ancestral', categoria: 'material', raridade: 'lendario', peso: 1, valorCompra: 0, valorVenda: 1800, descricao: 'Runa Ancestral (Armadura): +9 VIT e +45 Defesa.' },
+  'runa-sabedoria-ancestral': { id: 'runa-sabedoria-ancestral', nome: 'Runa Estelar Ancestral', categoria: 'material', raridade: 'lendario', peso: 1, valorCompra: 0, valorVenda: 1800, descricao: 'Runa Ancestral (Acessório): +8 INT e +10% XP.' },
+  'runa-tesouro-ancestral': { id: 'runa-tesouro-ancestral', nome: 'Runa Áurea Ancestral', categoria: 'material', raridade: 'lendario', peso: 1, valorCompra: 0, valorVenda: 2000, descricao: 'Runa Ancestral (Acessório): +8 SOR e +6% Drop.' },
 };
 
 export interface ReceitaFerreiro {
@@ -1506,6 +1525,7 @@ export const ITENS_LOJA_CIDADE: string[] = [
   'pocao-sp-menor',
   'minerio-forja',
   'minerio-brilhante',
+  'martelo-artesao',
   'espada-viajante',
   'escudo-madeira',
   'capuz-pano',

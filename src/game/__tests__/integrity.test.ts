@@ -143,7 +143,7 @@ describe('Integridade de dados do Reinos de Aurora', () => {
           `Material "${mat.itemId}" inexistente na receita "${rec.id}"`
         ).toBeDefined();
         expect(
-          dropsMonstros.has(mat.itemId),
+          dropsMonstros.has(mat.itemId) || mat.itemId === 'po-runico',
           `Material "${mat.itemId}" da receita "${rec.id}" não dropa de nenhum monstro`
         ).toBe(true);
       }

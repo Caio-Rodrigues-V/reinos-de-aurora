@@ -1,6 +1,7 @@
 import { calcularBonusAlbum, type BonusAlbumTotal } from './cards';
 import { DEFINICOES_CLASSES } from './data/attributes';
 import { multiplicadorQualidade } from './crafting';
+import { somarBonusRunasEquipamentos } from './runes';
 import { buscarCartaPorId } from './data/cards';
 import { combosAtivosNoEquipamento } from './data/comboCartas';
 import {
@@ -163,6 +164,17 @@ function somarBonusEquipamentos(personagem: Personagem): BonusEquipamentos {
     if (pecas >= 4) aplicarBonusConjunto(conjunto.bonus4);
   }
 
+  const runasBonus = somarBonusRunasEquipamentos(personagem);
+  bonus.ataque += runasBonus.ataque;
+  bonus.defesa += runasBonus.defesa;
+  bonus.critico += runasBonus.critico;
+  bonus.atributos.forca += runasBonus.atributos.forca;
+  bonus.atributos.agilidade += runasBonus.atributos.agilidade;
+  bonus.atributos.vitalidade += runasBonus.atributos.vitalidade;
+  bonus.atributos.inteligencia += runasBonus.atributos.inteligencia;
+  bonus.atributos.destreza += runasBonus.atributos.destreza;
+  bonus.atributos.sorte += runasBonus.atributos.sorte;
+
   return bonus;
 }
 
@@ -189,6 +201,9 @@ export function calcularModificadoresCartasCombate(
       }
     }
   }
+
+  const runasBonus = somarBonusRunasEquipamentos(personagem);
+  rouboHpPercent += runasBonus.rouboVidaPercent;
 
   return { danoExtraPercent, rouboHpPercent };
 }

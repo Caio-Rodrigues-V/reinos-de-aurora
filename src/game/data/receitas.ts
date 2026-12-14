@@ -442,6 +442,58 @@ export const RECEITAS_CRAFT: ReceitaCraft[] = [
     xp: 650,
     requerProjeto: 'projeto-coroa-estelar',
   },
+
+  // === W2: Runas Menores na Joalheria (com Pó Rúnico) ===
+  {
+    id: 'craft-runa-forca-menor',
+    profissao: 'joalheria',
+    nivelMinimo: 1,
+    resultadoItemId: 'runa-forca-menor',
+    materiais: [{ itemId: 'po-runico', quantidade: 5 }],
+    custoCoroas: 150,
+    tempoSegundos: 8,
+    xp: 35,
+  },
+  {
+    id: 'craft-runa-agilidade-menor',
+    profissao: 'joalheria',
+    nivelMinimo: 2,
+    resultadoItemId: 'runa-agilidade-menor',
+    materiais: [{ itemId: 'po-runico', quantidade: 5 }],
+    custoCoroas: 150,
+    tempoSegundos: 8,
+    xp: 35,
+  },
+  {
+    id: 'craft-runa-vitalidade-menor',
+    profissao: 'joalheria',
+    nivelMinimo: 3,
+    resultadoItemId: 'runa-vitalidade-menor',
+    materiais: [{ itemId: 'po-runico', quantidade: 5 }],
+    custoCoroas: 150,
+    tempoSegundos: 8,
+    xp: 35,
+  },
+  {
+    id: 'craft-runa-intelecto-menor',
+    profissao: 'joalheria',
+    nivelMinimo: 4,
+    resultadoItemId: 'runa-intelecto-menor',
+    materiais: [{ itemId: 'po-runico', quantidade: 6 }],
+    custoCoroas: 180,
+    tempoSegundos: 8,
+    xp: 40,
+  },
+  {
+    id: 'craft-runa-aprendiz-xp',
+    profissao: 'joalheria',
+    nivelMinimo: 6,
+    resultadoItemId: 'runa-aprendiz-xp',
+    materiais: [{ itemId: 'po-runico', quantidade: 8 }],
+    custoCoroas: 250,
+    tempoSegundos: 10,
+    xp: 50,
+  },
 ];
 
 export function buscarReceitaCraft(id: string): ReceitaCraft | undefined {

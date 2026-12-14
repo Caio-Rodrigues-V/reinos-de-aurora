@@ -15,6 +15,7 @@ import {
   type DefinicaoHabilidade,
 } from './data/classes';
 import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
+import { somarBonusRunasEquipamentos } from './runes';
 import { celulaBloqueadaNaCidade } from './data/cidade';
 import {
   buscarMasmorraPorId,
@@ -1933,11 +1934,13 @@ function finalizarMorteMonstro(
   const bonusVipXp = isVip ? 30 : 0;
   const buffXpAtivo = (personagem.buffsTemporarios?.xpAteMs ?? 0) > agoraMs;
   const multPergaminhoXp = buffXpAtivo ? 1.5 : 1;
+  const bonusRunas = somarBonusRunasEquipamentos(personagem);
   const multAlmas =
     1 +
     (bonusXpAlmasPercent(personagem.almasEstelares ?? 0) +
       bonusDiario.bonusXpPercent +
       (personagem.bonusConquistaXpPercent ?? 0) +
+      bonusRunas.bonusXpPercent +
       bonusVipXp) /
       100;
   const multEventoXp = estado.eventoMapa?.tipo === 'horda' ? 1.5 : 1;

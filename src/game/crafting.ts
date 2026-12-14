@@ -9,6 +9,7 @@ import {
   consumirItemPorId,
   contarItemPorId,
 } from './inventory';
+import { sortearSlotsRuna } from './runes';
 import {
   criarEstadoProfissoesPadrao,
   ganharXpProfissao,
@@ -201,6 +202,8 @@ export function processarFilaCraft(
       if (criado) {
         criado.qualidade = qualidade;
         criado.forjadoPor = personagem.nome;
+        criado.slotsRuna = sortearSlotsRuna(qualidade, rng);
+        criado.runas = [];
         if (qualidade === 'obra_prima') {
           criado.slotsCarta = Math.min(4, (criado.slotsCarta ?? 0) + 1);
         }

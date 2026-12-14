@@ -179,6 +179,23 @@ export const ICONE_ITEM: Record<string, string> = {
   'projeto-armadura-vidro': `${BASE}/Object/ScrollRock.png`,
   'projeto-machado-vulcao': `${BASE}/Object/ScrollThunder.png`,
   'projeto-coroa-estelar': `${BASE}/Object/Scroll.png`,
+  'po-runico': `${BASE}/Resource/GemPurple.png`,
+  'martelo-artesao': `${BASE}/WeaponCharacter/Hammer/Sprite.png`,
+  'runa-forca-menor': `${BASE}/Resource/GemRed.png`,
+  'runa-agilidade-menor': `${BASE}/Resource/GemGreen.png`,
+  'runa-vitalidade-menor': `${BASE}/Resource/GemYellow.png`,
+  'runa-intelecto-menor': `${BASE}/Resource/GemPurple.png`,
+  'runa-aprendiz-xp': `${BASE}/Other/Moon.png`,
+  'runa-furia-maior': `${BASE}/Resource/GemRed.png`,
+  'runa-sanguessuga-maior': `${BASE}/Resource/GemPurple.png`,
+  'runa-bencao-maior': `${BASE}/Resource/GemYellow.png`,
+  'runa-arcana-maior': `${BASE}/Resource/GemGreen.png`,
+  'runa-fortuna-maior': `${BASE}/Other/Clover.png`,
+  'runa-sol-ancestral': `${BASE}/Resource/GemRed.png`,
+  'runa-eclipse-ancestral': `${BASE}/Other/Moon.png`,
+  'runa-egide-ancestral': `${BASE}/Resource/GemYellow.png`,
+  'runa-sabedoria-ancestral': `${BASE}/Resource/GemPurple.png`,
+  'runa-tesouro-ancestral': `${BASE}/Treasure/GoldCoin.png`,
 };
 
 export function iconeItem(itemId: string): string {

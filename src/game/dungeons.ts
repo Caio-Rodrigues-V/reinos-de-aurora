@@ -8,6 +8,7 @@ import {
   type NotaMasmorra,
 } from './data/dungeons';
 import { adicionarItemMochila, consumirItemPorId, contarItemPorId } from './inventory';
+import { RUNAS } from './data/runas';
 import { obterDiaBrasiliaIso } from './tower';
 import type { Personagem } from './types';
 
@@ -124,6 +125,12 @@ export function concederBauMasmorra(
 
   personagem.coroas += coroas;
   adicionarItemMochila(personagem, def.materialExclusivoId, qtdMat);
+
+  if (nota === 'S' || nota === 'A') {
+    const maiores = RUNAS.filter((r) => r.tier === 'maior');
+    const runa = maiores[(coroas + qtdMat) % maiores.length];
+    if (runa) adicionarItemMochila(personagem, runa.id, 1);
+  }
 
   const prev = estadoMasmorras.recordes[def.id];
   if (

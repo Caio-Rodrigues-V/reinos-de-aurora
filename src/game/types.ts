@@ -88,6 +88,8 @@ export interface ItemNaMochila {
   encanto?: { atributo: AtributoId; valor: number };
   qualidade?: QualidadeCraft;
   forjadoPor?: string;
+  slotsRuna?: number;
+  runas?: string[];
   travado?: boolean;
   durabilidade?: number;
   pesadelo?: boolean;

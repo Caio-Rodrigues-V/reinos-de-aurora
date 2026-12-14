@@ -1,5 +1,9 @@
 import { iconeItem } from '../../game/data/itemIcones';
 import { INFO_QUALIDADE } from '../../game/crafting';
+import {
+  buscarRunaPorId,
+  detectarPalavrasRunicasNoItem,
+} from '../../game/data/runas';
 import { classeCssRefino } from './refineGlow';
 import {
   ROTULOS_RARIDADE,
@@ -118,6 +122,8 @@ export function vincularTooltipItem(
   itemInstancia?: {
     nivelRefino?: number;
     cartasEncaixadas?: string[];
+    slotsRuna?: number;
+    runas?: string[];
     qualidade?: QualidadeCraft;
     forjadoPor?: string;
   }
@@ -183,6 +189,31 @@ export function vincularTooltipItem(
             .join(', ')}</div>`
         : '';
 
+    const runas = itemInstancia?.runas ?? [];
+    const slotsRuna = itemInstancia?.slotsRuna ?? 0;
+    const palavrasRunicas = detectarPalavrasRunicasNoItem(runas);
+    const runasHtml =
+      slotsRuna > 0 || runas.length > 0
+        ? `<div style="font-size:11px;color:#c792ea;margin-bottom:4px">
+            Runas (${runas.length}/${slotsRuna}): ${
+              runas.length > 0
+                ? runas
+                    .map((rid) => {
+                      const rDef = buscarRunaPorId(rid);
+                      return `<span style="display:inline-flex;align-items:center;gap:2px;margin-right:4px"><img src="${iconeItem(rid)}" width="12" height="12" style="image-rendering:pixelated" alt="" />${rDef?.nome ?? rid}</span>`;
+                    })
+                    .join('')
+                : 'Vazio'
+            }
+            ${palavrasRunicas
+              .map(
+                (pw) =>
+                  `<div style="color:#ffd75e;font-weight:bold">✦ Palavra Rúnica: ${pw.nome} (${pw.descricao})</div>`
+              )
+              .join('')}
+          </div>`
+        : '';
+
     const refTxt =
       itemInstancia?.nivelRefino && itemInstancia.nivelRefino > 0
         ? `+${itemInstancia.nivelRefino} `
@@ -227,6 +258,7 @@ export function vincularTooltipItem(
       ${statsHtml}
       ${compHtml}
       ${cartasHtml}
+      ${runasHtml}
       <div style="margin-bottom:6px">${def.descricao}</div>
       ${setHtml}
       <div style="font-weight:bold;color:#ffd75e;font-size:11px;margin-bottom:3px">Onde conseguir:</div>

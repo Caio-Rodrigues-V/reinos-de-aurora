@@ -38,7 +38,7 @@ import {
 import { criarEstadoTorrePadrao, type EstadoTorre } from './tower';
 import type { ItemNaMochila, Personagem } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface EstadoModoDormir {
   ativo: boolean;
@@ -88,6 +88,7 @@ export interface SaveJogo {
   profissoes?: EstadoProfissoes;
   receitasConhecidas?: string[];
   filaCraft?: ItemFilaCraft[];
+  palavrasRunicasDescobertas?: string[];
   sazonal?: EstadoSazonalJogador;
 }
 
@@ -119,6 +120,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     profissoes: criarEstadoProfissoesPadrao(),
     receitasConhecidas: [],
     filaCraft: [],
+    palavrasRunicasDescobertas: [],
     sazonal: criarEstadoSazonalPadrao(),
   };
 }
@@ -152,6 +154,15 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
   personagem.selosCaca = personagem.selosCaca ?? 0;
   personagem.titulo = personagem.titulo ?? null;
   personagem.buffsTemporarios = personagem.buffsTemporarios ?? {};
+
+  const normalizarItem = (it: ItemNaMochila | null | undefined) => {
+    if (!it) return;
+    it.slotsRuna = it.slotsRuna ?? 0;
+    it.runas = Array.isArray(it.runas) ? it.runas : [];
+  };
+  for (const it of personagem.mochila ?? []) normalizarItem(it);
+  for (const eq of Object.values(personagem.equipamentos ?? {})) normalizarItem(eq);
+  for (const ar of obj.armazem ?? []) normalizarItem(ar);
 
   const vipExpiresAtMs =
     typeof obj.vipExpiresAtMs === 'number' ? obj.vipExpiresAtMs : null;
@@ -222,6 +233,9 @@ export function migrarSave(bruto: unknown): SaveJogo | null {
       ? obj.receitasConhecidas
       : [],
     filaCraft: Array.isArray(obj.filaCraft) ? obj.filaCraft : [],
+    palavrasRunicasDescobertas: Array.isArray(obj.palavrasRunicasDescobertas)
+      ? obj.palavrasRunicasDescobertas
+      : [],
   };
 }
 
