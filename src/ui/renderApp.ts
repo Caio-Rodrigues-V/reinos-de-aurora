@@ -79,6 +79,7 @@ import {
 } from '../game/pets';
 import { usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES, resgatarRecompensaMissao } from '../game/missions';
+import { proximoHorarioChefeMundo } from '../game/worldBoss';
 import {
   criarSavePadrao,
   finalizarModoDormirSeAtivo,
@@ -1436,6 +1437,19 @@ export function montarAplicacao(
     // 2) Canto superior esquerdo: retrato, nome, classe, nível e barras HP/SP/XP
     const topLeft = document.createElement('section');
     topLeft.className = 'hud-box hud-top-left';
+
+    const wbProx = proximoHorarioChefeMundo();
+    if (wbProx.ativoAgora || wbProx.minutosRestantes <= 10) {
+      const wbBar = document.createElement('div');
+      wbBar.id = 'hud-world-boss';
+      wbBar.className = 'hud-box';
+      wbBar.style.cssText =
+        'position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:22;padding:6px 12px;min-width:260px;text-align:center;border:1px solid #ff4d5a';
+      wbBar.innerHTML = wbProx.ativoAgora
+        ? `<strong style="color:#ff6b6b">🐉 Chefe de Mundo: ${wbProx.chefe.nome}</strong> <small>(${buscarMapaPorId(wbProx.chefe.mapaId).nome})</small><div class="bar-track" style="height:6px;margin-top:4px"><div class="bar-fill bar-hp" style="width:100%"></div></div>`
+        : `<strong style="color:#ffd75e">⏳ ${wbProx.chefe.nome} nasce em ${wbProx.minutosRestantes} min</strong> <small>(${buscarMapaPorId(wbProx.chefe.mapaId).nome})</small>`;
+      viewport.appendChild(wbBar);
+    }
 
     const charRow = document.createElement('div');
     charRow.className = 'hud-char-row';

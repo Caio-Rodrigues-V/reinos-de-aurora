@@ -19,6 +19,7 @@ import {
   venderTodosMateriais,
 } from './inventory';
 import { executarRenascer } from './rebirth';
+import { validarDanoChefeMundo } from './worldBoss';
 import {
   acionarModoDormir,
   finalizarModoDormirSeAtivo,
@@ -66,7 +67,8 @@ export type AcaoJogo =
   | { tipo: 'renascer' }
   | { tipo: 'dormir' }
   | { tipo: 'acordar' }
-  | { tipo: 'atualizar_bot'; dados: ConfiguracaoBotDados };
+  | { tipo: 'atualizar_bot'; dados: ConfiguracaoBotDados }
+  | { tipo: 'dano_chefe_mundo'; bossId: string; dano: number };
 
 export interface RespostaAcaoServidor {
   sucesso: boolean;
@@ -331,6 +333,15 @@ export function executarAcaoServidor(
       save.configBot.coleta = copia.coleta;
       save.configBot.cidade = copia.cidade;
       return { sucesso: true, mensagem: 'Configuração do bot salva.', save };
+    }
+
+    case 'dano_chefe_mundo': {
+      const danoValido = validarDanoChefeMundo(save.personagem, acao.dano);
+      return {
+        sucesso: danoValido > 0,
+        mensagem: `Dano validado no Chefe de Mundo: ${danoValido}.`,
+        save,
+      };
     }
   }
 }

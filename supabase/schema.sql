@@ -214,6 +214,23 @@ create policy "mailbox_update_own"
   on public.mailbox for update
   using (auth.uid() = user_id);
 
+-- E9: Chefes de Mundo
+create table if not exists public.world_bosses (
+  id text primary key,
+  mapa_id text not null,
+  hp_atual bigint not null,
+  hp_max bigint not null,
+  nasce_em timestamptz not null,
+  morto_em timestamptz,
+  dano_por_jogador jsonb not null default '{}'::jsonb
+);
+
+alter table public.world_bosses enable row level security;
+
+create policy "world_bosses_select_all"
+  on public.world_bosses for select
+  using (true);
+
 -- Listagens do Mercado Central
 create table if not exists public.market_listings (
   id uuid primary key default gen_random_uuid(),

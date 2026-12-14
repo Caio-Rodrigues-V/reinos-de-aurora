@@ -37,6 +37,11 @@ import {
 } from '../data/items';
 import { MAPAS } from '../data/maps';
 import {
+  calcularRecompensaChefeMundo,
+  proximoHorarioChefeMundo,
+  validarDanoChefeMundo,
+} from '../worldBoss';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -645,5 +650,18 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     for (let i = 1; i < MAPAS.length; i += 1) {
       expect(MAPAS[i].nivelMinimo).toBeGreaterThanOrEqual(MAPAS[i - 1].nivelMinimo);
     }
+  });
+
+  it('E9: chefes de mundo validam dano plausível, horários BRT e recompensa >= 1%', () => {
+    const p = criarPersonagem('Titan');
+    const dano = validarDanoChefeMundo(p, 9999999);
+    expect(dano).toBeLessThan(1000);
+    expect(proximoHorarioChefeMundo().chefe.horaBrasilia).toBeGreaterThanOrEqual(12);
+
+    expect(calcularRecompensaChefeMundo(500, 100000, 1, true).qualificado).toBe(false);
+    const r = calcularRecompensaChefeMundo(1500, 100000, 2, true);
+    expect(r.qualificado).toBe(true);
+    expect(r.bauMelhor).toBe(true);
+    expect(r.tituloSemana).toBe('Matador do Mundo');
   });
 });
