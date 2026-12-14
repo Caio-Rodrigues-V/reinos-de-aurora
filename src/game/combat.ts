@@ -306,8 +306,8 @@ function pxParaCelula(px: number, maxCel: number): number {
 }
 
 export function criarEstadoCaca(seedInicial = 133742): EstadoCaca {
-  const cx = celulaParaPx(Math.floor(GRID_COLS / 2));
-  const cy = celulaParaPx(Math.floor(GRID_ROWS / 2));
+  const cx = celulaParaPx(28);
+  const cy = celulaParaPx(18);
 
   const estado: EstadoCaca = {
     seed: seedInicial,
@@ -488,8 +488,28 @@ export function moverJogadorParaCelula(
   celX: number,
   celY: number
 ): void {
-  const atualX = pxParaCelula(estado.jogadorX, GRID_COLS);
-  const atualY = pxParaCelula(estado.jogadorY, GRID_ROWS);
+  let atualX = pxParaCelula(estado.jogadorX, GRID_COLS);
+  let atualY = pxParaCelula(estado.jogadorY, GRID_ROWS);
+  if (estado.emCidade && celulaBloqueadaNaCidade(atualX, atualY)) {
+    let achou = false;
+    for (let r = 1; r <= 6 && !achou; r += 1) {
+      for (let dy = -r; dy <= r && !achou; dy += 1) {
+        for (let dx = -r; dx <= r && !achou; dx += 1) {
+          const nx = Math.max(0, Math.min(GRID_COLS - 1, atualX + dx));
+          const ny = Math.max(0, Math.min(GRID_ROWS - 1, atualY + dy));
+          if (!celulaBloqueadaNaCidade(nx, ny)) {
+            atualX = nx;
+            atualY = ny;
+            estado.jogadorX = celulaParaPx(nx);
+            estado.jogadorY = celulaParaPx(ny);
+            estado.jogadorAnteriorX = estado.jogadorX;
+            estado.jogadorAnteriorY = estado.jogadorY;
+            achou = true;
+          }
+        }
+      }
+    }
+  }
   estado.caminhoJogador = encontrarCaminhoAStar(
     atualX,
     atualY,
@@ -497,7 +517,7 @@ export function moverJogadorParaCelula(
     celY,
     GRID_COLS,
     GRID_ROWS,
-    400,
+    1500,
     estado.emCidade ? celulaBloqueadaNaCidade : undefined
   );
   estado.sentado = false;

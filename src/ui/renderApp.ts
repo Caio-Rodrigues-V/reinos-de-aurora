@@ -50,7 +50,7 @@ import {
   obterArteClasse,
   obterArteMonstro,
 } from '../game/data/arte';
-import { NPCS_CIDADE, type NpcCidade } from '../game/data/cidade';
+import { NPCS_CIDADE, OBSTACULOS_CIDADE, type NpcCidade } from '../game/data/cidade';
 import {
   DIALOGOS_HISTORIA,
   MISSOES_MENTOR_CLASSE,
@@ -1777,7 +1777,7 @@ export function montarAplicacao(
     tracker.id = 'hud-quest-tracker';
     tracker.className = 'hud-box';
     tracker.style.cssText =
-      'position:absolute;top:172px;right:10px;width:210px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;z-index:18;font-size:11px';
+      'position:absolute;top:218px;right:10px;width:210px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;z-index:18;font-size:11px';
     const itensTracker: Array<{ titulo: string; texto: string; mapaId: string }> = [];
     for (let i = 0; i < DIALOGOS_HISTORIA.length && itensTracker.length < 2; i += 1) {
       const dlg = DIALOGOS_HISTORIA[i];
@@ -2805,6 +2805,30 @@ export function montarAplicacao(
 
     ctx.fillStyle = '#0d0b12';
     ctx.fillRect(0, 0, minimap.width, minimap.height);
+
+    if (save.estadoCaca.emCidade) {
+      ctx.fillStyle = '#3b3648';
+      for (const obs of OBSTACULOS_CIDADE) {
+        ctx.fillRect(
+          Math.round(obs.x * sx),
+          Math.round(obs.y * sy),
+          Math.max(3, Math.round(obs.w * sx)),
+          Math.max(3, Math.round(obs.h * sy))
+        );
+      }
+      ctx.fillStyle = '#ffd75e';
+      for (const npc of NPCS_CIDADE) {
+        ctx.fillRect(Math.round(npc.x * sx) - 1, Math.round(npc.y * sy) - 1, 3, 3);
+      }
+      ctx.fillStyle = '#5fd3f5';
+      ctx.fillRect(
+        Math.round(save.estadoCaca.jogadorX * sx) - 2,
+        Math.round(save.estadoCaca.jogadorY * sy) - 2,
+        4,
+        4
+      );
+      return;
+    }
 
     // Zonas de bônus (destaque para Zona Abençoada no minimapa)
     if (!save.estadoCaca.emCidade && save.estadoCaca.zonasAtivas) {
