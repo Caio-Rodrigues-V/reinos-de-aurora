@@ -86,6 +86,7 @@ export interface ItemNaMochila {
   encanto?: { atributo: AtributoId; valor: number };
   travado?: boolean;
   durabilidade?: number;
+  pesadelo?: boolean;
 }
 
 export type EquipamentosPersonagem = Record<

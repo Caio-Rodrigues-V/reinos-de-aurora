@@ -46,6 +46,11 @@ import {
   obterRatesAtuais,
 } from '../data/rates';
 import {
+  CONFIG_DIFICULDADE,
+  obterModificadoresPesadeloSemana,
+  pesadeloLiberado,
+} from '../endgame';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -682,5 +687,18 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(obterRatesAtuais(agora).coroasMult).toBe(1);
     definirEventoMundoAtual(null);
     expect(obterRatesAtuais(agora).xpMult).toBe(1);
+  });
+
+  it('E11: dificuldades Normal/Difícil/Pesadelo, desbloqueio e 2 modificadores semanais', () => {
+    expect(CONFIG_DIFICULDADE.dificil.multHp).toBe(2);
+    expect(CONFIG_DIFICULDADE.pesadelo.multHp).toBe(4);
+    expect(obterModificadoresPesadeloSemana().length).toBe(2);
+
+    const est = criarEstadoMasmorrasPadrao();
+    expect(pesadeloLiberado(est, 'toca-dos-gelinhos')).toBe(false);
+    est.recordesPorDificuldade = {
+      dificil: { 'toca-dos-gelinhos': { melhorNota: 'A', melhorTempoSeg: 180 } },
+    };
+    expect(pesadeloLiberado(est, 'toca-dos-gelinhos')).toBe(true);
   });
 });

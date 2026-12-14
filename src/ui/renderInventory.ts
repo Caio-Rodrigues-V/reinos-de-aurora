@@ -446,7 +446,9 @@ export function renderizarMochila(
     for (const item of itensFiltrados) {
       const slot = document.createElement('button');
       slot.type = 'button';
-      slot.className = `inv-slot rarity-bg-${item.raridade}`;
+      slot.className = `inv-slot rarity-bg-${item.raridade}${
+        item.pesadelo ? ' item-pesadelo' : ''
+      }`;
       slot.draggable = true;
       slot.addEventListener('dragstart', (ev) => {
         ev.dataTransfer?.setData('text/plain', `bag:${item.uid}`);

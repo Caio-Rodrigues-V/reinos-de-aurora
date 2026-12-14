@@ -12,7 +12,15 @@ import {
   garantirSemanaRaide,
   type EstadoRaideSemanal,
 } from '../game/raids';
+import {
+  CONFIG_DIFICULDADE,
+  obterModificadoresPesadeloSemana,
+  pesadeloLiberado,
+  type DificuldadeEndgame,
+} from '../game/endgame';
 import type { Personagem } from '../game/types';
+
+let dificuldadeSelecionada: DificuldadeEndgame = 'normal';
 
 export function renderizarMasmorras(
   container: HTMLElement,
@@ -23,9 +31,9 @@ export function renderizarMasmorras(
   mensagem: string,
   erro: boolean,
   aoAtualizar: (msg?: string, err?: boolean) => void,
-  aoEntrarMasmorra: (masmorraId: string, membros: number) => void,
+  aoEntrarMasmorra: (masmorraId: string, membros: number, dif?: DificuldadeEndgame) => void,
   raideSemanal?: EstadoRaideSemanal,
-  aoEntrarRaide?: (membros: number) => void
+  aoEntrarRaide?: (membros: number, dif?: DificuldadeEndgame) => void
 ): void {
   container.innerHTML = '';
   garantirDiaMasmorras(estadoMasmorras);
@@ -44,6 +52,34 @@ export function renderizarMasmorras(
       Grupo de até 4 membros (+60% HP dos monstros por membro; cada um rola seu próprio baú S/A/B/C).
     </p>
   `;
+
+  const difRow = document.createElement('div');
+  difRow.className = 'nav-tabs';
+  difRow.style.marginBottom = '8px';
+  for (const d of ['normal', 'dificil', 'pesadelo'] as DificuldadeEndgame[]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = dificuldadeSelecionada === d ? 'btn btn-tab active' : 'btn btn-tab';
+    b.textContent = CONFIG_DIFICULDADE[d].nome;
+    b.addEventListener('click', () => {
+      dificuldadeSelecionada = d;
+      aoAtualizar();
+    });
+    difRow.appendChild(b);
+  }
+  panel.appendChild(difRow);
+
+  if (dificuldadeSelecionada === 'pesadelo') {
+    const mods = obterModificadoresPesadeloSemana();
+    const modBox = document.createElement('div');
+    modBox.className = 'tooltip-box';
+    modBox.style.marginBottom = '8px';
+    modBox.style.borderColor = '#ff384c';
+    modBox.innerHTML = `<div class="tooltip-title" style="color:#ff6b6b">Modificadores Pesadelo da Semana (libera após nota A no Difícil)</div>${mods
+      .map((m) => `<div style="font-size:11px">• <strong>${m.nome}:</strong> ${m.descricao}</div>`)
+      .join('')}`;
+    panel.appendChild(modBox);
+  }
 
   if (mensagem) {
     const fb = document.createElement('div');
@@ -91,6 +127,13 @@ export function renderizarMasmorras(
       : `Nv. ${d.nivelMinimo}`;
     btnEntrar.disabled = !desbloqueada || (restantes <= 0 && chaves <= 0);
     btnEntrar.addEventListener('click', () => {
+      if (
+        dificuldadeSelecionada === 'pesadelo' &&
+        !pesadeloLiberado(estadoMasmorras, d.id)
+      ) {
+        aoAtualizar('Libere o Pesadelo conseguindo nota A ou S no Difícil.', true);
+        return;
+      }
       const r = tentarIniciarMasmorra(
         personagem,
         estadoMasmorras,
@@ -102,7 +145,7 @@ export function renderizarMasmorras(
         aoAtualizar(r.mensagem, true);
         return;
       }
-      aoEntrarMasmorra(d.id, Math.min(4, Math.max(1, membrosGrupo)));
+      aoEntrarMasmorra(d.id, Math.min(4, Math.max(1, membrosGrupo)), dificuldadeSelecionada);
     });
 
     btns.append(btnChave, btnEntrar);

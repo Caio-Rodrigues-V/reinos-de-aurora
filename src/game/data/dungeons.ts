@@ -24,6 +24,9 @@ export interface EstadoMasmorras {
   diaIso: string;
   entradasGratisUsadas: number;
   recordes: Record<string, RecordeMasmorra>;
+  recordesPorDificuldade?: Partial<
+    Record<'normal' | 'dificil' | 'pesadelo', Record<string, RecordeMasmorra>>
+  >;
 }
 
 export const MASMORRAS: DefinicaoMasmorra[] = [

@@ -25,6 +25,11 @@ import {
   concederBauMasmorra,
 } from './dungeons';
 import { custoTeleporteMapa } from './economy';
+import {
+  CONFIG_DIFICULDADE,
+  obterModificadoresPesadeloSemana,
+  type DificuldadeEndgame,
+} from './endgame';
 import { obterRatesAtuais } from './data/rates';
 import {
   RAIDE_COLOSSO_ECLIPSE,
@@ -251,12 +256,14 @@ export interface EstadoCaca {
     ticksRestantes: number;
     ticksDecorridos: number;
     membrosGrupo: number;
+    dificuldade?: DificuldadeEndgame;
   } | null;
   raideAtiva?: {
     raideId: string;
     fase: 1 | 2 | 3;
     ticksDecorridos: number;
     membrosGrupo: number;
+    dificuldade?: DificuldadeEndgame;
     addsInvocados: boolean;
     areasPerigo: Array<{
       id: number;
@@ -1049,7 +1056,8 @@ export function entrarMasmorra(
   personagem: Personagem,
   estado: EstadoCaca,
   masmorraId: string,
-  membrosGrupo = 1
+  membrosGrupo = 1,
+  dificuldade: DificuldadeEndgame = 'normal'
 ): void {
   const def = buscarMasmorraPorId(masmorraId);
   if (!def) return;
@@ -1066,6 +1074,7 @@ export function entrarMasmorra(
     ticksRestantes: def.tempoLimiteSeg * 20,
     ticksDecorridos: 0,
     membrosGrupo: Math.min(4, Math.max(1, membrosGrupo)),
+    dificuldade,
   };
   estado.jogadorX = MAPA_LARGURA / 2;
   estado.jogadorY = MAPA_ALTURA / 2 + 48;
@@ -1073,7 +1082,19 @@ export function entrarMasmorra(
   estado.jogadorAnteriorY = estado.jogadorY;
   estado.caminhoJogador = [];
   popularSalaMasmorra(estado, masmorraId, 1, estado.masmorraAtiva.membrosGrupo);
-  registrarLog(estado, `[MASMORRA] Entrou em ${def.nome} (Sala 1/3)!`);
+  const cfgDif = CONFIG_DIFICULDADE[dificuldade];
+  if (dificuldade !== 'normal') {
+    for (const m of estado.monstrosNoMapa) {
+      m.hpMaximo = Math.floor(m.hpMaximo * cfgDif.multHp);
+      m.hpAtual = m.hpMaximo;
+      m.definicao = { ...m.definicao, nivel: m.definicao.nivel + cfgDif.bonusNivel };
+    }
+  }
+  const modsStr =
+    dificuldade === 'pesadelo'
+      ? ` · Modificadores: ${obterModificadoresPesadeloSemana().map((m) => m.nome).join(', ')}`
+      : '';
+  registrarLog(estado, `[MASMORRA] Entrou em ${def.nome} [${cfgDif.nome}] (Sala 1/3${modsStr})!`);
 }
 
 export function sairMasmorra(
@@ -1094,7 +1115,8 @@ export function sairMasmorra(
 export function entrarRaide(
   personagem: Personagem,
   estado: EstadoCaca,
-  membrosGrupo = 1
+  membrosGrupo = 1,
+  dificuldade: DificuldadeEndgame = 'normal'
 ): void {
   const stats = calcularEstatisticas(personagem);
   personagem.hp = stats.hpMaximo;
@@ -1109,6 +1131,7 @@ export function entrarRaide(
     fase: 1,
     ticksDecorridos: 0,
     membrosGrupo: Math.min(6, Math.max(1, membrosGrupo)),
+    dificuldade,
     addsInvocados: false,
     areasPerigo: [],
   };
