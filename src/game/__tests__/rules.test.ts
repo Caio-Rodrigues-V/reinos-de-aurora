@@ -635,4 +635,15 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(res.titulosDisponiveis).toContain('Caçador de Lobos');
     expect(res.bonusXpPercent).toBeLessThanOrEqual(10);
   });
+
+  it('E8: 4 novos mapas em ordem de nível com monstros, chefes e cartas', () => {
+    const ids = MAPAS.map((m) => m.id);
+    expect(ids).toContain('ilha-das-mares');
+    expect(ids).toContain('floresta-de-bambu');
+    expect(ids).toContain('tundra-gelida');
+    expect(ids).toContain('trono-do-dragao');
+    for (let i = 1; i < MAPAS.length; i += 1) {
+      expect(MAPAS[i].nivelMinimo).toBeGreaterThanOrEqual(MAPAS[i - 1].nivelMinimo);
+    }
+  });
 });

@@ -95,6 +95,30 @@ const BONUS_POR_MAPA: Record<
       t.danoPercent += 5;
     },
   },
+  'ilha-das-mares': {
+    descricao: '+3% Defesa Física',
+    aplicar: (t) => {
+      t.defesaPercent += 3;
+    },
+  },
+  'floresta-de-bambu': {
+    descricao: '+3% Esquiva',
+    aplicar: (t) => {
+      t.esquivaPercent += 3;
+    },
+  },
+  'tundra-gelida': {
+    descricao: '+4% Defesa Mágica',
+    aplicar: (t) => {
+      t.defesaMagicaPercent += 4;
+    },
+  },
+  'trono-do-dragao': {
+    descricao: '+5% Dano',
+    aplicar: (t) => {
+      t.danoPercent += 5;
+    },
+  },
 };
 
 export function calcularBonusAlbum(personagem: Personagem): BonusAlbumTotal {

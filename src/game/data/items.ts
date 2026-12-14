@@ -1332,6 +1332,27 @@ export const CATALOGO_ITENS: Record<string, DefinicaoItem> = {
   'armadura-eclipse-raid': { id: 'armadura-eclipse-raid', nome: 'Armadura do Eclipse', categoria: 'equipamento', raridade: 'epico', peso: 12, valorCompra: 0, valorVenda: 6500, descricao: 'Peça do Set do Eclipse (Raide Semanal).', slotEquipamento: 'armadura', defesaBonus: 95, bonusAtributos: { vitalidade: 12, resistencia: 0 } as never, slotsCarta: 3 },
   'capa-eclipse-raid': { id: 'capa-eclipse-raid', nome: 'Manto do Eclipse', categoria: 'equipamento', raridade: 'epico', peso: 4, valorCompra: 0, valorVenda: 4200, descricao: 'Peça do Set do Eclipse (Raide Semanal).', slotEquipamento: 'capa', defesaBonus: 48, bonusAtributos: { agilidade: 9, sorte: 8 }, slotsCarta: 3 },
   'bota-eclipse-raid': { id: 'bota-eclipse-raid', nome: 'Botas do Eclipse', categoria: 'equipamento', raridade: 'epico', peso: 5, valorCompra: 0, valorVenda: 4200, descricao: 'Peça do Set do Eclipse (Raide Semanal).', slotEquipamento: 'botas', defesaBonus: 44, bonusAtributos: { agilidade: 10, destreza: 7 }, slotsCarta: 3 },
+
+  // E8: Materiais e chapéus dos 4 mapas novos
+  'tentaculo-salgado': { id: 'tentaculo-salgado', nome: 'Tentáculo Salgado', categoria: 'material', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 28, descricao: 'Drop comum da Ilha das Marés.' },
+  'concha-perola': { id: 'concha-perola', nome: 'Concha de Pérola', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 65, descricao: 'Material brilhante da Ilha das Marés.' },
+  'tinta-lula-rubra': { id: 'tinta-lula-rubra', nome: 'Tinta da Lula Rubra', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 320, descricao: 'Troféu do chefe da Ilha das Marés.' },
+  'chapeu-mares': { id: 'chapeu-mares', nome: 'Tricórnio das Marés', categoria: 'equipamento', raridade: 'raro', peso: 4, valorCompra: 0, valorVenda: 1100, descricao: 'Chapéu forjado com materiais da Ilha das Marés.', slotEquipamento: 'cabeca', defesaBonus: 18, bonusAtributos: { vitalidade: 4, sorte: 3 }, slotsCarta: 2 },
+
+  'broto-bambu': { id: 'broto-bambu', nome: 'Broto de Bambu', categoria: 'material', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 45, descricao: 'Drop comum da Floresta de Bambu.' },
+  'pelo-panda': { id: 'pelo-panda', nome: 'Pelo Macio de Panda', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 95, descricao: 'Material resistente da Floresta de Bambu.' },
+  'cerne-bambu-gigante': { id: 'cerne-bambu-gigante', nome: 'Cerne de Bambu Gigante', categoria: 'material', raridade: 'raro', peso: 1, valorCompra: 0, valorVenda: 450, descricao: 'Troféu do chefe da Floresta de Bambu.' },
+  'chapeu-bambu': { id: 'chapeu-bambu', nome: 'Chapéu de Bambu', categoria: 'equipamento', raridade: 'raro', peso: 4, valorCompra: 0, valorVenda: 1600, descricao: 'Chapéu leve da Floresta de Bambu.', slotEquipamento: 'cabeca', defesaBonus: 26, bonusAtributos: { agilidade: 5, destreza: 4 }, slotsCarta: 2 },
+
+  'cristal-gelo': { id: 'cristal-gelo', nome: 'Cristal de Gelo', categoria: 'material', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 85, descricao: 'Drop comum da Tundra Gélida.' },
+  'essencia-glacial': { id: 'essencia-glacial', nome: 'Essência Glacial', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 190, descricao: 'Material gélido da Tundra.' },
+  'elmo-samurai-gelido': { id: 'elmo-samurai-gelido', nome: 'Insígnia do Samurai Gélido', categoria: 'material', raridade: 'epico', peso: 1, valorCompra: 0, valorVenda: 900, descricao: 'Troféu do chefe da Tundra Gélida.' },
+  'elmo-tundra': { id: 'elmo-tundra', nome: 'Elmo da Tundra', categoria: 'equipamento', raridade: 'epico', peso: 6, valorCompra: 0, valorVenda: 3800, descricao: 'Elmo forjado com gelo eterno.', slotEquipamento: 'cabeca', defesaBonus: 48, bonusAtributos: { inteligencia: 7, vitalidade: 6 }, slotsCarta: 2 },
+
+  'escama-draconica': { id: 'escama-draconica', nome: 'Escama Dracônica', categoria: 'material', raridade: 'comum', peso: 1, valorCompra: 0, valorVenda: 220, descricao: 'Drop comum do Trono do Dragão.' },
+  'chama-antiga': { id: 'chama-antiga', nome: 'Chama Antiga', categoria: 'material', raridade: 'incomum', peso: 1, valorCompra: 0, valorVenda: 480, descricao: 'Essência ardente do Trono do Dragão.' },
+  'coracao-dragao-verde': { id: 'coracao-dragao-verde', nome: 'Coração do Dragão Verde', categoria: 'material', raridade: 'lendario', peso: 2, valorCompra: 0, valorVenda: 2500, descricao: 'Troféu supremo do Trono do Dragão.' },
+  'coroa-dragao': { id: 'coroa-dragao', nome: 'Coroa do Dragão', categoria: 'equipamento', raridade: 'lendario', peso: 6, valorCompra: 0, valorVenda: 12000, descricao: 'Coroa forjada no Trono do Dragão.', slotEquipamento: 'cabeca', defesaBonus: 78, ataqueBonus: 24, bonusAtributos: { forca: 10, inteligencia: 10, vitalidade: 8 }, slotsCarta: 3 },
 };
 
 export interface ReceitaFerreiro {
@@ -1453,6 +1474,10 @@ export const RECEITAS_FERREIRO: ReceitaFerreiro[] = [
   { id: 'rec-isca-catacumbas', mapaNome: 'Catacumbas Esquecidas', resultadoItemId: 'isca-catacumbas', custoCoroas: 2600, materiais: [{ itemId: 'osso-antigo', quantidade: 10 }] },
   { id: 'rec-isca-forja', mapaNome: 'Forja Vulcânica', resultadoItemId: 'isca-forja', custoCoroas: 3200, materiais: [{ itemId: 'brasa-eterna', quantidade: 10 }] },
   { id: 'rec-isca-pico', mapaNome: 'Pico Estelar', resultadoItemId: 'isca-pico', custoCoroas: 5000, materiais: [{ itemId: 'pena-estelar', quantidade: 10 }] },
+  { id: 'rec-chapeu-mares', mapaNome: 'Ilha das Marés', resultadoItemId: 'chapeu-mares', custoCoroas: 1400, materiais: [{ itemId: 'tentaculo-salgado', quantidade: 30 }, { itemId: 'concha-perola', quantidade: 10 }] },
+  { id: 'rec-chapeu-bambu', mapaNome: 'Floresta de Bambu', resultadoItemId: 'chapeu-bambu', custoCoroas: 2800, materiais: [{ itemId: 'broto-bambu', quantidade: 30 }, { itemId: 'pelo-panda', quantidade: 10 }] },
+  { id: 'rec-elmo-tundra', mapaNome: 'Tundra Gélida', resultadoItemId: 'elmo-tundra', custoCoroas: 5500, materiais: [{ itemId: 'cristal-gelo', quantidade: 30 }, { itemId: 'essencia-glacial', quantidade: 10 }] },
+  { id: 'rec-coroa-dragao', mapaNome: 'Trono do Dragão', resultadoItemId: 'coroa-dragao', custoCoroas: 18000, materiais: [{ itemId: 'escama-draconica', quantidade: 30 }, { itemId: 'chama-antiga', quantidade: 10 }] },
 ];
 
 export const ITENS_LOJA_CIDADE: string[] = [

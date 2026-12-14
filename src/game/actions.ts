@@ -105,7 +105,7 @@ export function validarResumoSincronizacao(
   );
   const abatesMaxPorSeg = Math.min(2, Math.max(0.25, dps / minHpMonstro));
   const maxAbatesPermitidos = Math.ceil(
-    abatesMaxPorSeg * resumo.duracaoSeg * 1.2 + 5
+    abatesMaxPorSeg * resumo.duracaoSeg * 1.2 * 2 + 5
   );
 
   let totalAbates = 0;

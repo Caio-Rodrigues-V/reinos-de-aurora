@@ -143,6 +143,24 @@ export const ICONE_ITEM: Record<string, string> = {
   'armadura-eclipse-raid': `${BASE}/Equipment/Armor/ArmorSamuraiBlack.png`,
   'capa-eclipse-raid': `${BASE}/Equipment/Cloth/CapeDark.png`,
   'bota-eclipse-raid': `${BASE}/Equipment/Shoes/ShoesBlack.png`,
+
+  // E8: 4 novos mapas
+  'tentaculo-salgado': `${BASE}/Food/Octopus.png`,
+  'concha-perola': `${BASE}/Resource/Water.png`,
+  'tinta-lula-rubra': `${BASE}/Resource/Water.png`,
+  'chapeu-mares': `${BASE}/Equipment/Helmet/HelmetKnightIron.png`,
+  'broto-bambu': `${BASE}/Resource/Plant.png`,
+  'pelo-panda': `${BASE}/Resource/Grass.png`,
+  'cerne-bambu-gigante': `${BASE}/Resource/Log.png`,
+  'chapeu-bambu': `${BASE}/Equipment/Helmet/HelmetSamuraiIron.png`,
+  'cristal-gelo': `${BASE}/Resource/BarSilver.png`,
+  'essencia-glacial': `${BASE}/Resource/Water.png`,
+  'elmo-samurai-gelido': `${BASE}/Equipment/Helmet/HelmetSamuraiBlue.png`,
+  'elmo-tundra': `${BASE}/Equipment/Helmet/HelmetSamuraiBlue.png`,
+  'escama-draconica': `${BASE}/Resource/GemRed.png`,
+  'chama-antiga': `${BASE}/Resource/GemYellow.png`,
+  'coracao-dragao-verde': `${BASE}/Resource/GemGreen.png`,
+  'coroa-dragao': `${BASE}/Equipment/Helmet/HelmetKnightGold.png`,
 };
 
 export function iconeItem(itemId: string): string {
