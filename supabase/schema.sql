@@ -491,3 +491,75 @@ alter table public.vip_payments enable row level security;
 create policy "vip_payments_select_own"
   on public.vip_payments for select
   using (auth.uid() = user_id);
+
+-- E1: Anti-bot externo, auditoria e moderação (/admin)
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.admins enable row level security;
+
+create policy "admins_select_self"
+  on public.admins for select
+  using (auth.uid() = user_id);
+
+create table if not exists public.suspeitas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  character_id uuid,
+  motivo text not null,
+  resumo jsonb,
+  status text not null default 'aberta',
+  criado_em timestamptz not null default now()
+);
+
+alter table public.suspeitas enable row level security;
+
+create policy "suspeitas_admin_select"
+  on public.suspeitas for select
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+create policy "suspeitas_admin_update"
+  on public.suspeitas for update
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+create table if not exists public.audit_log (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  character_id uuid,
+  acao text not null,
+  payload jsonb not null default '{}'::jsonb,
+  ip_hash text,
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists idx_audit_log_user_time
+  on public.audit_log (user_id, criado_em desc);
+
+alter table public.audit_log enable row level security;
+-- Apenas service role (e admins via Edge Function / SQL) leem audit_log.
+
+create table if not exists public.account_moderation (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  status text not null default 'ok',
+  suspenso_ate timestamptz,
+  aviso text,
+  atualizado_em timestamptz not null default now()
+);
+
+alter table public.account_moderation enable row level security;
+
+create policy "moderation_select_own"
+  on public.account_moderation for select
+  using (auth.uid() = user_id or exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+create table if not exists public.active_sessions (
+  character_id uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  session_token text not null,
+  ip_hash text,
+  atualizado_em timestamptz not null default now()
+);
+
+alter table public.active_sessions enable row level security;

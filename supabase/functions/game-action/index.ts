@@ -3,7 +3,24 @@ import {
   executarAcaoServidor,
   type AcaoJogo,
 } from '../../../src/game/actions.ts';
+import {
+  detectarSuspeitaAuditoria,
+  mapearAcaoParaAuditoria,
+  verificarLimiteAcoes,
+} from '../../../src/game/audit.ts';
 import { migrarSave } from '../../../src/game/save.ts';
+
+const rateLimitsPorConta = new Map<string, number[]>();
+const ultimoMercadoPorConta = new Map<string, number>();
+
+async function hashIp(ip: string): Promise<string> {
+  const data = new TextEncoder().encode(ip);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .slice(0, 8)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -49,6 +66,7 @@ Deno.serve(async (req: Request) => {
 
     const body = (await req.json()) as {
       characterId?: string;
+      sessionToken?: string;
       acao?: AcaoJogo;
     };
 
@@ -57,6 +75,79 @@ Deno.serve(async (req: Request) => {
         JSON.stringify({ sucesso: false, mensagem: 'Parâmetros inválidos.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    const agoraMs = Date.now();
+    const rl = verificarLimiteAcoes(
+      rateLimitsPorConta.get(user.id) ?? [],
+      agoraMs,
+      10
+    );
+    rateLimitsPorConta.set(user.id, rl.timestampsRecentes);
+    if (!rl.permitido) {
+      return new Response(
+        JSON.stringify({ sucesso: false, mensagem: 'Limite de ações por segundo excedido.' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const ipRaw =
+      req.headers.get('cf-connecting-ip') ??
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+      '0.0.0.0';
+    const ipHash = await hashIp(ipRaw);
+    const maxContasIp = Number(Deno.env.get('MAX_CONTAS_POR_IP') ?? '3');
+
+    const { data: mod } = await adminSupabase
+      .from('account_moderation')
+      .select('status, suspenso_ate, aviso')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (mod?.status === 'banido') {
+      return new Response(
+        JSON.stringify({ sucesso: false, mensagem: 'Conta banida.' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    if (
+      mod?.status === 'suspenso' &&
+      mod.suspenso_ate &&
+      new Date(mod.suspenso_ate).getTime() > agoraMs
+    ) {
+      return new Response(
+        JSON.stringify({
+          sucesso: false,
+          mensagem: `Conta suspensa até ${new Date(mod.suspenso_ate).toLocaleString('pt-BR')}.`,
+        }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const corteAtivoIso = new Date(agoraMs - 5 * 60_000).toISOString();
+    const { data: sessoesIp } = await adminSupabase
+      .from('active_sessions')
+      .select('user_id')
+      .eq('ip_hash', ipHash)
+      .gte('atualizado_em', corteAtivoIso);
+    const usuariosNoIp = new Set((sessoesIp ?? []).map((s) => s.user_id));
+    if (!usuariosNoIp.has(user.id) && usuariosNoIp.size >= maxContasIp) {
+      return new Response(
+        JSON.stringify({
+          sucesso: false,
+          mensagem: 'Limite de contas simultâneas por IP atingido.',
+        }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (body.sessionToken) {
+      await adminSupabase.from('active_sessions').upsert({
+        character_id: body.characterId,
+        user_id: user.id,
+        session_token: body.sessionToken,
+        ip_hash: ipHash,
+        atualizado_em: new Date(agoraMs).toISOString(),
+      });
     }
 
     const { data: row, error: fetchError } = await supabase
@@ -115,6 +206,57 @@ Deno.serve(async (req: Request) => {
         JSON.stringify({ sucesso: false, mensagem: updateError.message }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    const acaoAudit = mapearAcaoParaAuditoria(body.acao.tipo);
+    if (body.acao.tipo === 'mercado') {
+      const ant = ultimoMercadoPorConta.get(user.id) ?? 0;
+      const diff = agoraMs - ant;
+      ultimoMercadoPorConta.set(user.id, agoraMs);
+      if (ant > 0 && diff < 200) {
+        await adminSupabase.from('suspeitas').insert({
+          user_id: user.id,
+          character_id: body.characterId,
+          motivo: `Ação de mercado em ${diff}ms (< 200ms)`,
+          resumo: body.acao,
+        });
+      }
+    }
+    if (acaoAudit) {
+      await adminSupabase.from('audit_log').insert({
+        user_id: user.id,
+        character_id: body.characterId,
+        acao: acaoAudit,
+        payload: {
+          ...body.acao,
+          coroasAntes: save.personagem.coroas,
+          coroasDepois: resultado.save.personagem.coroas,
+        },
+        ip_hash: ipHash,
+      });
+    }
+
+    if (body.acao.tipo === 'sincronizar' && body.acao.resumo) {
+      const susp = detectarSuspeitaAuditoria({
+        resumo: body.acao.resumo,
+        xpGanhoNoPeriodo: Math.max(
+          0,
+          resultado.save.personagem.xpBase - save.personagem.xpBase
+        ),
+        coroasSemOrigem:
+          body.acao.resumo.coroasGanhas >
+          (save.personagem.coroas + body.acao.resumo.coroasGanhas)
+            ? 1
+            : 0,
+      });
+      if (susp.suspeito) {
+        await adminSupabase.from('suspeitas').insert({
+          user_id: user.id,
+          character_id: body.characterId,
+          motivo: susp.motivos.join('; '),
+          resumo: body.acao.resumo,
+        });
+      }
     }
 
     return new Response(JSON.stringify(resultado), {

@@ -34,6 +34,11 @@ import { buscarDefinicaoItem } from '../data/items';
 import { MAPAS } from '../data/maps';
 import { formatarCoroas } from '../currency';
 import {
+  detectarIntervalosRegulares,
+  detectarSuspeitaAuditoria,
+  verificarLimiteAcoes,
+} from '../audit';
+import {
   classeCssRefino,
   formatarNomeRefinado,
   obterTierRefino,
@@ -457,5 +462,23 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(classeCssRefino(9)).toBe('refino-dourado');
     expect(classeCssRefino(10)).toBe('refino-arcoiris');
     expect(formatarNomeRefinado('Lâmina de Solis', 9)).toBe('+9 Lâmina de Solis');
+  });
+
+  it('E1: rate limit de 10 ações/s e detecção de suspeitas sem auto-banir', () => {
+    let ts: number[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      const r = verificarLimiteAcoes(ts, 1000 + i * 50, 10);
+      expect(r.permitido).toBe(true);
+      ts = r.timestampsRecentes;
+    }
+    expect(verificarLimiteAcoes(ts, 1500, 10).permitido).toBe(false);
+
+    expect(detectarIntervalosRegulares(Array(12).fill(60000))).toBe(true);
+    const susp = detectarSuspeitaAuditoria({
+      intervaloMercadoMs: 120,
+      coroasSemOrigem: 500,
+    });
+    expect(susp.suspeito).toBe(true);
+    expect(susp.motivos.length).toBe(2);
   });
 });

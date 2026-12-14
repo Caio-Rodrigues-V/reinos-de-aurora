@@ -1,0 +1,277 @@
+import { obterSupabase, supabaseConfigurado } from './supabase';
+
+interface SuspeitaRow {
+  id: string;
+  user_id: string;
+  character_id: string | null;
+  motivo: string;
+  resumo: unknown;
+  status: string;
+  criado_em: string;
+}
+
+interface AuditLogRow {
+  id: string;
+  user_id: string;
+  character_id: string | null;
+  acao: string;
+  payload: Record<string, unknown>;
+  ip_hash: string | null;
+  criado_em: string;
+}
+
+export async function montarPainelAdmin(container: HTMLElement): Promise<void> {
+  container.innerHTML =
+    '<div style="padding:24px;max-width:1100px;margin:0 auto;color:#f4efe6">Carregando painel /admin...</div>';
+
+  const supabase = obterSupabase();
+  if (!supabaseConfigurado() || !supabase) {
+    container.innerHTML = `
+      <div style="padding:24px;max-width:720px;margin:40px auto;background:#151221;border:1px solid #5a5248;border-radius:8px;color:#f4efe6">
+        <h2>Administração — Reinos de Aurora</h2>
+        <p>Supabase não configurado neste ambiente. Conecte as variáveis <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_ANON_KEY</code> para moderar jogadores online.</p>
+        <a href="/" class="btn">Voltar ao jogo</a>
+      </div>
+    `;
+    return;
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    container.innerHTML = `
+      <div style="padding:24px;max-width:520px;margin:40px auto;background:#151221;border:1px solid #5a5248;border-radius:8px;color:#f4efe6">
+        <h2>Acesso restrito (/admin)</h2>
+        <p>Faça login na conta de administrador no jogo antes de abrir <code>/admin</code>.</p>
+        <a href="/" class="btn">Ir para o login</a>
+      </div>
+    `;
+    return;
+  }
+
+  const { data: adminRow } = await supabase
+    .from('admins')
+    .select('user_id')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (!adminRow) {
+    container.innerHTML = `
+      <div style="padding:24px;max-width:520px;margin:40px auto;background:#151221;border:1px solid #8e1b2a;border-radius:8px;color:#f4efe6">
+        <h2>Acesso negado</h2>
+        <p>Seu usuário não está listado na tabela <code>admins</code>.</p>
+        <a href="/" class="btn">Voltar ao jogo</a>
+      </div>
+    `;
+    return;
+  }
+
+  let filtroStatus = 'aberta';
+  let usuarioSelecionado: string | null = null;
+  let feedback = '';
+
+  async function renderAdmin(): Promise<void> {
+    if (!supabase) return;
+    let query = supabase
+      .from('suspeitas')
+      .select('*')
+      .order('criado_em', { ascending: false })
+      .limit(100);
+    if (filtroStatus !== 'todas') {
+      query = query.eq('status', filtroStatus);
+    }
+    const { data: suspeitas } = await query;
+    const listaSuspeitas = (suspeitas ?? []) as SuspeitaRow[];
+
+    let logsJogador: AuditLogRow[] = [];
+    if (usuarioSelecionado) {
+      const { data: logs } = await supabase
+        .from('audit_log')
+        .select('*')
+        .eq('user_id', usuarioSelecionado)
+        .order('criado_em', { ascending: false })
+        .limit(50);
+      logsJogador = (logs ?? []) as AuditLogRow[];
+    }
+
+    container.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.style.cssText =
+      'padding:20px;max-width:1180px;margin:0 auto;color:#f4efe6;display:flex;flex-direction:column;gap:14px';
+
+    const header = document.createElement('div');
+    header.style.cssText =
+      'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap';
+    header.innerHTML = `
+      <div>
+        <h1 style="margin:0;font-size:1.35rem;color:#ffd75e">Painel /admin — Auditoria &amp; Moderação</h1>
+        <small style="color:#9aa6c8">Suspeitas, log de auditoria e reversão de troca/mercado</small>
+      </div>
+      <a href="/" class="btn">Voltar ao jogo</a>
+    `;
+    wrap.appendChild(header);
+
+    if (feedback) {
+      const fb = document.createElement('div');
+      fb.className = 'feedback';
+      fb.textContent = feedback;
+      wrap.appendChild(fb);
+    }
+
+    const filterRow = document.createElement('div');
+    filterRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+    for (const st of ['aberta', 'advertida', 'suspensa', 'banida', 'todas']) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = filtroStatus === st ? 'btn btn-tab active' : 'btn';
+      b.textContent = st.toUpperCase();
+      b.addEventListener('click', () => {
+        filtroStatus = st;
+        void renderAdmin();
+      });
+      filterRow.appendChild(b);
+    }
+    wrap.appendChild(filterRow);
+
+    const grid = document.createElement('div');
+    grid.style.cssText =
+      'display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:start';
+
+    const suspPanel = document.createElement('section');
+    suspPanel.className = 'panel';
+    suspPanel.innerHTML = `<div class="panel-header"><h2>Suspeitas (${listaSuspeitas.length})</h2></div>`;
+
+    if (listaSuspeitas.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'bot-hint';
+      empty.textContent = 'Nenhuma suspeita neste filtro.';
+      suspPanel.appendChild(empty);
+    } else {
+      for (const s of listaSuspeitas) {
+        const card = document.createElement('div');
+        card.className = 'slot-row';
+        card.style.flexDirection = 'column';
+        card.style.alignItems = 'stretch';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:8px">
+            <strong>${s.motivo}</strong>
+            <span class="points-pill">${s.status}</span>
+          </div>
+          <small style="color:#9aa6c8">Conta: ${s.user_id} · ${new Date(s.criado_em).toLocaleString('pt-BR')}</small>
+        `;
+        const btns = document.createElement('div');
+        btns.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px';
+
+        const btnLogs = document.createElement('button');
+        btnLogs.type = 'button';
+        btnLogs.className = 'btn';
+        btnLogs.textContent = 'Ver audit_log';
+        btnLogs.addEventListener('click', () => {
+          usuarioSelecionado = s.user_id;
+          void renderAdmin();
+        });
+
+        const aplicarModeracao = async (
+          novoStatusMod: 'advertido' | 'suspenso' | 'banido',
+          novoStatusSusp: string
+        ) => {
+          if (!supabase) return;
+          const suspensoAte =
+            novoStatusMod === 'suspenso'
+              ? new Date(Date.now() + 24 * 3600_000).toISOString()
+              : null;
+          await supabase.from('account_moderation').upsert({
+            user_id: s.user_id,
+            status: novoStatusMod,
+            suspenso_ate: suspensoAte,
+            aviso: s.motivo,
+            atualizado_em: new Date().toISOString(),
+          });
+          await supabase
+            .from('suspeitas')
+            .update({ status: novoStatusSusp })
+            .eq('id', s.id);
+          feedback = `Ação "${novoStatusMod}" aplicada em ${s.user_id}.`;
+          void renderAdmin();
+        };
+
+        const btnAdv = document.createElement('button');
+        btnAdv.type = 'button';
+        btnAdv.className = 'btn';
+        btnAdv.textContent = 'Advertir';
+        btnAdv.addEventListener('click', () => void aplicarModeracao('advertido', 'advertida'));
+
+        const btnSusp = document.createElement('button');
+        btnSusp.type = 'button';
+        btnSusp.className = 'btn';
+        btnSusp.textContent = 'Suspender 24h';
+        btnSusp.addEventListener('click', () => void aplicarModeracao('suspenso', 'suspensa'));
+
+        const btnBan = document.createElement('button');
+        btnBan.type = 'button';
+        btnBan.className = 'btn btn-danger';
+        btnBan.textContent = 'Banir';
+        btnBan.addEventListener('click', () => void aplicarModeracao('banido', 'banida'));
+
+        btns.append(btnLogs, btnAdv, btnSusp, btnBan);
+        card.appendChild(btns);
+        suspPanel.appendChild(card);
+      }
+    }
+
+    const logPanel = document.createElement('section');
+    logPanel.className = 'panel';
+    logPanel.innerHTML = `<div class="panel-header"><h2>audit_log do jogador</h2></div>`;
+    if (!usuarioSelecionado) {
+      const hint = document.createElement('div');
+      hint.className = 'bot-hint';
+      hint.textContent = 'Selecione uma suspeita à esquerda para ver o audit_log.';
+      logPanel.appendChild(hint);
+    } else if (logsJogador.length === 0) {
+      const hint = document.createElement('div');
+      hint.className = 'bot-hint';
+      hint.textContent = 'Sem entradas no audit_log (ou leitura restrita ao service role).';
+      logPanel.appendChild(hint);
+    } else {
+      for (const lg of logsJogador) {
+        const row = document.createElement('div');
+        row.className = 'slot-row';
+        row.innerHTML = `
+          <div class="slot-meta">
+            <strong>${lg.acao}</strong>
+            <span>${new Date(lg.criado_em).toLocaleString('pt-BR')} · IP ${lg.ip_hash ?? '-'}</span>
+          </div>
+        `;
+        if (lg.acao === 'troca' || lg.acao === 'mercado') {
+          const btnRev = document.createElement('button');
+          btnRev.type = 'button';
+          btnRev.className = 'btn';
+          btnRev.textContent = 'Reverter transação';
+          btnRev.addEventListener('click', async () => {
+            if (!supabase) return;
+            await supabase.rpc('reverter_transacao_audit', { p_audit_id: lg.id });
+            feedback = `Solicitada reversão da transação (${lg.acao}) ${lg.id}.`;
+            void renderAdmin();
+          });
+          row.appendChild(btnRev);
+        }
+        logPanel.appendChild(row);
+      }
+    }
+
+    grid.append(suspPanel, logPanel);
+    wrap.appendChild(grid);
+
+    const ecoPanel = document.createElement('section');
+    ecoPanel.id = 'admin-economia-panel';
+    ecoPanel.className = 'panel';
+    ecoPanel.innerHTML =
+      '<div class="panel-header"><h2>Economia (Coroas)</h2></div><div class="bot-hint">Resumo diário de entrada e saída de Coroas via audit_log.</div>';
+    wrap.appendChild(ecoPanel);
+
+    container.appendChild(wrap);
+  }
+
+  await renderAdmin();
+}
