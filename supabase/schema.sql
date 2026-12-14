@@ -251,6 +251,29 @@ create policy "world_events_admin_write"
   on public.world_events for all
   using (exists (select 1 from public.admins a where a.user_id = auth.uid()));
 
+-- E12: Cofre da Guilda
+create table if not exists public.guild_bank (
+  id uuid primary key default gen_random_uuid(),
+  guild_id uuid not null references public.guilds(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  tipo text not null,
+  coroas bigint not null default 0,
+  item_id text,
+  quantidade int not null default 0,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.guild_bank enable row level security;
+
+create policy "guild_bank_select_members"
+  on public.guild_bank for select
+  using (
+    exists (
+      select 1 from public.guild_members gm
+      where gm.guild_id = guild_id and gm.user_id = auth.uid()
+    )
+  );
+
 -- Listagens do Mercado Central
 create table if not exists public.market_listings (
   id uuid primary key default gen_random_uuid(),

@@ -7,6 +7,14 @@ import {
 } from '../game/chatFilter';
 import type { SaveJogo } from '../game/save';
 import {
+  CONSTRUCOES_GUILDA,
+  bonusConstrucoesGuilda,
+  construirOuMelhorarBase,
+  criarEstadoBaseGuildaPadrao,
+  doarCoroasCofreGuilda,
+  type ConstrucaoGuildaId,
+} from '../game/guildBase';
+import {
   expulsarMembroGrupo,
   passarLiderancaGrupo,
   type GrupoAtivo,
@@ -762,6 +770,62 @@ export function renderizarSocial(
       </div>
     `;
     panel.appendChild(missoesCla);
+
+    if (!save.baseGuilda) {
+      save.baseGuilda = criarEstadoBaseGuildaPadrao();
+    }
+    const baseG = save.baseGuilda;
+    const bonusG = bonusConstrucoesGuilda(baseG);
+    const baseBox = document.createElement('div');
+    baseBox.className = 'panel';
+    baseBox.style.marginTop = '8px';
+    baseBox.innerHTML = `
+      <div class="panel-header">
+        <h3>${baseG.emblema.icone} Base da Guilda (Nv. ${baseG.nivel}/10)</h3>
+        <span class="points-pill">Cofre: ${baseG.coroasCofre.toLocaleString('pt-BR')} Coroas · +${bonusG.xpPercent}% XP</span>
+      </div>
+      <div class="bar-track" style="height:6px;margin-bottom:8px"><div class="bar-fill bar-xp" style="width:${Math.min(100, Math.round((baseG.xp / Math.max(1, baseG.xpProximo)) * 100))}%"></div></div>
+    `;
+    const rowDoar = document.createElement('div');
+    rowDoar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px';
+    for (const q of [500, 2000]) {
+      const bDoar = document.createElement('button');
+      bDoar.type = 'button';
+      bDoar.className = 'btn';
+      bDoar.textContent = `Doar ${q} Coroas`;
+      bDoar.disabled = personagem.coroas < q;
+      bDoar.addEventListener('click', () => {
+        const r = doarCoroasCofreGuilda(personagem, baseG, q);
+        ui.mensagem = r.mensagem;
+        ui.erro = !r.sucesso;
+        aoAtualizar();
+      });
+      rowDoar.appendChild(bDoar);
+    }
+    baseBox.appendChild(rowDoar);
+
+    for (const cid of Object.keys(CONSTRUCOES_GUILDA) as ConstrucaoGuildaId[]) {
+      const def = CONSTRUCOES_GUILDA[cid];
+      const nv = baseG.construcoes[cid] ?? 0;
+      const custo = def.custoBaseCoroas * (nv + 1);
+      const rC = document.createElement('div');
+      rC.className = 'slot-row';
+      rC.innerHTML = `<div class="slot-meta"><strong>${def.nome} (Nv. ${nv}/5)</strong><span>${def.efeito}</span></div>`;
+      const bUp = document.createElement('button');
+      bUp.type = 'button';
+      bUp.className = 'btn';
+      bUp.textContent = nv >= 5 ? 'Máximo' : `Construir (${custo})`;
+      bUp.disabled = nv >= 5 || baseG.coroasCofre < custo;
+      bUp.addEventListener('click', () => {
+        const res = construirOuMelhorarBase(baseG, cid);
+        ui.mensagem = res.mensagem;
+        ui.erro = !res.sucesso;
+        aoAtualizar();
+      });
+      rC.appendChild(bUp);
+      baseBox.appendChild(rC);
+    }
+    panel.appendChild(baseBox);
 
     const list = document.createElement('div');
     list.className = 'slots-list';

@@ -19,6 +19,10 @@ import {
   criarEstadoMissoesDoDiaPadrao,
   type EstadoMissoesDoDia,
 } from './dailyTasks';
+import {
+  criarEstadoBaseGuildaPadrao,
+  type EstadoBaseGuilda,
+} from './guildBase';
 import { criarEstadoTorrePadrao, type EstadoTorre } from './tower';
 import type { ItemNaMochila, Personagem } from './types';
 
@@ -68,6 +72,7 @@ export interface SaveJogo {
   correio?: MensagemCorreio[];
   missoesDoDia?: EstadoMissoesDoDia;
   conquistasDesbloqueadas?: string[];
+  baseGuilda?: EstadoBaseGuilda;
 }
 
 export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
@@ -94,6 +99,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     correio: [],
     missoesDoDia: criarEstadoMissoesDoDiaPadrao(agoraMs),
     conquistasDesbloqueadas: [],
+    baseGuilda: criarEstadoBaseGuildaPadrao(),
   };
 }
 

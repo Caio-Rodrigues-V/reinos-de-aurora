@@ -51,6 +51,12 @@ import {
   pesadeloLiberado,
 } from '../endgame';
 import {
+  bonusConstrucoesGuilda,
+  construirOuMelhorarBase,
+  criarEstadoBaseGuildaPadrao,
+  doarCoroasCofreGuilda,
+} from '../guildBase';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -700,5 +706,16 @@ describe('Regras principais de progressão, drops e sistemas', () => {
       dificil: { 'toca-dos-gelinhos': { melhorNota: 'A', melhorTempoSeg: 180 } },
     };
     expect(pesadeloLiberado(est, 'toca-dos-gelinhos')).toBe(true);
+  });
+
+  it('E12: base de guilda aceita doações no cofre, sobe nível e constrói bônus', () => {
+    const p = criarPersonagem('Lider');
+    p.coroas = 5000;
+    const base = criarEstadoBaseGuildaPadrao();
+    expect(doarCoroasCofreGuilda(p, base, 3000).sucesso).toBe(true);
+    expect(base.coroasCofre).toBe(3000);
+    expect(base.nivel).toBeGreaterThan(1);
+    expect(construirOuMelhorarBase(base, 'altar').sucesso).toBe(true);
+    expect(bonusConstrucoesGuilda(base).xpPercent).toBe(2);
   });
 });
