@@ -42,6 +42,13 @@ import {
   MISSOES_MENTOR_CLASSE,
   marcadorNpcCidade,
 } from '../data/dialogos';
+import {
+  criarEstadoMissoesDoDiaPadrao,
+  pontosAtividadeDiaria,
+  registrarProgressoTarefa,
+  resgatarBauDiario,
+  temBauParaAbrir,
+} from '../dailyTasks';
 import { formatarCoroas } from '../currency';
 import {
   detectarIntervalosRegulares,
@@ -594,5 +601,23 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     const p = criarPersonagem('Novato');
     expect(marcadorNpcCidade('classes', p, [], {})).toBe('!');
     expect(marcadorNpcCidade('classes', p, [], { gelinho: 5 })).toBe('?');
+  });
+
+  it('E6: missões do dia somam pontos de atividade e liberam baús 20..100', () => {
+    const p = criarPersonagem('Diario');
+    const est = criarEstadoMissoesDoDiaPadrao(Date.UTC(2026, 11, 14, 12, 0, 0));
+    expect(est.diarias.length).toBe(5);
+    expect(est.semanais.length).toBe(4);
+    expect(temBauParaAbrir(est)).toBe(false);
+
+    const primeira = est.diarias[0];
+    const concluidas = registrarProgressoTarefa(est, primeira.tipo, primeira.meta);
+    expect(concluidas).toContain(primeira.titulo);
+    expect(pontosAtividadeDiaria(est)).toBe(20);
+    expect(temBauParaAbrir(est)).toBe(true);
+
+    expect(resgatarBauDiario(p, est, 20).sucesso).toBe(true);
+    expect(p.coroas).toBe(300);
+    expect(temBauParaAbrir(est)).toBe(false);
   });
 });

@@ -15,6 +15,10 @@ import type { EstadoMasmorras } from './data/dungeons';
 import { criarEstadoMasmorrasPadrao } from './dungeons';
 import { criarEstadoRaidePadrao, type EstadoRaideSemanal } from './raids';
 import type { MensagemCorreio } from './mailbox';
+import {
+  criarEstadoMissoesDoDiaPadrao,
+  type EstadoMissoesDoDia,
+} from './dailyTasks';
 import { criarEstadoTorrePadrao, type EstadoTorre } from './tower';
 import type { ItemNaMochila, Personagem } from './types';
 
@@ -62,6 +66,7 @@ export interface SaveJogo {
   masmorras?: EstadoMasmorras;
   raideSemanal?: EstadoRaideSemanal;
   correio?: MensagemCorreio[];
+  missoesDoDia?: EstadoMissoesDoDia;
 }
 
 export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
@@ -86,6 +91,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     masmorras: criarEstadoMasmorrasPadrao(agoraMs),
     raideSemanal: criarEstadoRaidePadrao(agoraMs),
     correio: [],
+    missoesDoDia: criarEstadoMissoesDoDiaPadrao(agoraMs),
   };
 }
 

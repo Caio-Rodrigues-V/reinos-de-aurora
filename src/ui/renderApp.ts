@@ -20,6 +20,13 @@ import {
   usarIscaNoAlvoAtual,
 } from '../game/combat';
 import { garantirQuadroDoDia, progressoContrato } from '../game/contracts';
+import {
+  criarEstadoMissoesDoDiaPadrao,
+  garantirMissoesDoDia,
+  registrarProgressoTarefa,
+  temBauParaAbrir,
+} from '../game/dailyTasks';
+import { renderizarMissoesDoDia } from './renderDailyTasks';
 import { estimarCustoProximoRefino, formatarCoroas } from '../game/currency';
 import { custoTeleporteMapa } from '../game/economy';
 import { obterZonaNoPonto } from '../game/zones';
@@ -233,6 +240,7 @@ type JanelaAtiva =
   | 'social'
   | 'troca'
   | 'perfil'
+  | 'missoes_dia'
   | 'configuracoes'
   | 'mais';
 
@@ -258,6 +266,7 @@ const TITULOS_JANELAS: Record<JanelaAtiva, string> = {
   social: 'Grupo, Clã & Chat',
   troca: 'Troca Direta',
   perfil: 'Perfil do Jogador',
+  missoes_dia: 'Missões do Dia',
   configuracoes: 'Configurações',
   mais: 'Mais Opções',
 };
@@ -948,6 +957,24 @@ export function montarAplicacao(
           }
         }
       );
+    } else if (janelaAtiva === 'missoes_dia') {
+      if (!save.missoesDoDia) {
+        save.missoesDoDia = criarEstadoMissoesDoDiaPadrao();
+      }
+      save.quadroContratos = garantirQuadroDoDia(
+        personagem,
+        save.quadroContratos,
+        save.isVip
+      );
+      renderizarMissoesDoDia(
+        body,
+        personagem,
+        save.missoesDoDia,
+        save.quadroContratos,
+        save.isVip,
+        render,
+        (msg) => adicionarToast(msg, 'missoes_dia')
+      );
     } else if (janelaAtiva === 'masmorras') {
       if (!save.masmorras) save.masmorras = criarEstadoMasmorrasPadrao();
       if (!save.raideSemanal) save.raideSemanal = criarEstadoRaidePadrao();
@@ -1612,15 +1639,17 @@ export function montarAplicacao(
     const contratoPronto = quadro?.contratos.some(
       (c) => !c.entregue && progressoContrato(personagem, c) >= c.quantidadeNecessaria
     );
+    if (!save.missoesDoDia) {
+      save.missoesDoDia = criarEstadoMissoesDoDiaPadrao();
+    }
+    const temBauDia = temBauParaAbrir(save.missoesDoDia);
     const pillContrato = document.createElement('button');
     pillContrato.type = 'button';
     pillContrato.className = 'hud-mini-pill';
-    pillContrato.title = 'Quadro de Contratos';
-    pillContrato.innerHTML = `📜${contratoPronto ? '<span class="hud-mini-dot"></span>' : ''}`;
+    pillContrato.title = 'Missões do Dia & Contratos';
+    pillContrato.innerHTML = `📜${contratoPronto || temBauDia ? '<span class="hud-mini-dot"></span>' : ''}`;
     pillContrato.addEventListener('click', () => {
-      janelaAtiva = 'mais';
-      subAbaMais = 'enciclopedia';
-      estadoEnciclopediaUi.subAba = 'quadro';
+      janelaAtiva = 'missoes_dia';
       render();
     });
     miniPills.appendChild(pillContrato);
@@ -3135,6 +3164,8 @@ export function montarAplicacao(
       executouTick = true;
 
       const cartaTickAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
+      const abatesTickAntes = save.estadoCaca.totalAbates;
+      const nivelBaseTickAntes = save.personagem.nivelBase;
       const passos = debugAtivo && estadoDebugUi.velocidade10x ? 10 : 1;
       const agoraMs = Date.now();
       save.quadroContratos = garantirQuadroDoDia(
@@ -3157,6 +3188,23 @@ export function montarAplicacao(
           save.masmorras,
           save.raideSemanal
         );
+      }
+      if (!save.missoesDoDia) {
+        save.missoesDoDia = criarEstadoMissoesDoDiaPadrao(agoraMs);
+      } else {
+        garantirMissoesDoDia(save.missoesDoDia, agoraMs);
+      }
+      const dAbates = save.estadoCaca.totalAbates - abatesTickAntes;
+      const dNiveis = save.personagem.nivelBase - nivelBaseTickAntes;
+      if (dAbates > 0) {
+        for (const tit of registrarProgressoTarefa(save.missoesDoDia, 'abater_150', dAbates)) {
+          adicionarToast(`Tarefa concluída: ${tit}!`, 'missoes_dia');
+        }
+      }
+      if (dNiveis > 0) {
+        for (const tit of registrarProgressoTarefa(save.missoesDoDia, 'subir_5_niveis', dNiveis)) {
+          adicionarToast(`Tarefa concluída: ${tit}!`, 'missoes_dia');
+        }
       }
       if (save.estadoCaca.chefesDerrotados) {
         save.chefesDerrotados = {
