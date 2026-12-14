@@ -4,6 +4,11 @@ import {
 } from '../game/cards';
 import { obterArteMonstro } from '../game/data/arte';
 import { CATALOGO_CARTAS, type DefinicaoCarta } from '../game/data/cards';
+import {
+  COMBOS_DE_CARTAS,
+  combosAtivosNoEquipamento,
+  fundirCartaBrilhante,
+} from '../game/data/comboCartas';
 import { ROTULOS_RARIDADE } from '../game/data/items';
 import { MAPAS } from '../game/data/maps';
 import { chanceRealDropJogador } from '../game/drops';
@@ -302,6 +307,50 @@ export function renderizarCartas(
     }
     socketPanel.appendChild(eqList);
   }
+
+  // E16: Fusão Brilhante e Combos de Cartas
+  const ativosCombos = combosAtivosNoEquipamento(personagem);
+  for (const c of ativosCombos) {
+    if (!personagem.combosDescobertos) personagem.combosDescobertos = [];
+    if (!personagem.combosDescobertos.includes(c.id)) {
+      personagem.combosDescobertos.push(c.id);
+    }
+  }
+  const selLivres = ui.cartaSelecionadaId
+    ? (personagem.cartasLivres[ui.cartaSelecionadaId] ?? 0)
+    : 0;
+  const btnFundir = document.createElement('button');
+  btnFundir.type = 'button';
+  btnFundir.className = 'btn';
+  btnFundir.style.marginTop = '8px';
+  btnFundir.disabled = !ui.cartaSelecionadaId || selLivres < 3;
+  btnFundir.textContent = `Fundir 3 → Brilhante (+50% efeito) [${selLivres}/3]`;
+  btnFundir.addEventListener('click', () => {
+    if (!ui.cartaSelecionadaId) return;
+    const r = fundirCartaBrilhante(personagem, ui.cartaSelecionadaId);
+    ui.mensagem = r.mensagem;
+    ui.erro = !r.sucesso;
+    aoAtualizar();
+  });
+  socketPanel.appendChild(btnFundir);
+
+  const combosBox = document.createElement('div');
+  combosBox.className = 'tooltip-box';
+  combosBox.style.marginTop = '8px';
+  const descCount = personagem.combosDescobertos?.length ?? 0;
+  combosBox.innerHTML = `<div class="tooltip-title">Combos de Cartas (${descCount}/${COMBOS_DE_CARTAS.length} descobertos · ${ativosCombos.length} ativos)</div>${COMBOS_DE_CARTAS.slice(
+    0,
+    8
+  )
+    .map((c) => {
+      const ativo = ativosCombos.some((a) => a.id === c.id);
+      const desc = personagem.combosDescobertos?.includes(c.id) || ativo;
+      return `<div style="font-size:11px;color:${ativo ? '#ffd75e' : '#9aa6c8'}">${
+        desc ? `${c.nome}: ${c.efeitoDescricao}` : '??? (Combo não descoberto)'
+      }</div>`;
+    })
+    .join('')}`;
+  socketPanel.appendChild(combosBox);
 
   const feedback = document.createElement('div');
   feedback.className = ui.erro ? 'feedback error' : 'feedback';

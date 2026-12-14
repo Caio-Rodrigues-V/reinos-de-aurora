@@ -76,6 +76,11 @@ import {
   evoluirMascote,
 } from '../pets';
 import {
+  COMBOS_DE_CARTAS,
+  combosAtivosNoEquipamento,
+  fundirCartaBrilhante,
+} from '../data/comboCartas';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -782,5 +787,20 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(comprarMontaria(p, 'montaria-cavalo').sucesso).toBe(true);
     expect(p.montariaAtivaId).toBe('montaria-cavalo');
     expect(bonusColecaoEstabuloPercent(p)).toBe(0);
+  });
+
+  it('E16: combos de cartas encaixadas e fusão 3 -> Brilhante', () => {
+    expect(COMBOS_DE_CARTAS.length).toBe(15);
+    const p = criarPersonagem('Carteiro');
+    p.cartasLivres['carta-gelinho'] = 3;
+    expect(fundirCartaBrilhante(p, 'carta-gelinho').sucesso).toBe(true);
+    expect(p.cartasBrilhantes?.['carta-gelinho']).toBe(1);
+
+    adicionarItemMochila(p, 'espada-viajante', 1);
+    const eq = p.mochila.find((i) => i.itemId === 'espada-viajante')!;
+    eq.cartasEncaixadas = ['carta-lobo-cinza', 'carta-grifo-aurora'];
+    equiparItem(p, eq.uid);
+    const ativos = combosAtivosNoEquipamento(p);
+    expect(ativos.some((c) => c.id === 'combo-cacador-veloz')).toBe(true);
   });
 });

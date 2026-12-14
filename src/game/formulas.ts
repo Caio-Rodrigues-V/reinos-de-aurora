@@ -1,6 +1,7 @@
 import { calcularBonusAlbum, type BonusAlbumTotal } from './cards';
 import { DEFINICOES_CLASSES } from './data/attributes';
 import { buscarCartaPorId } from './data/cards';
+import { combosAtivosNoEquipamento } from './data/comboCartas';
 import {
   CONJUNTOS_EQUIPAMENTO,
   contarPecasConjuntoEquipadas,
@@ -261,10 +262,14 @@ export function calcularAtaqueFisico(
     Math.floor(sorte * 0.35);
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const pet = calcularBonusMascoteAtivo(personagem);
+  const combosAtq = combosAtivosNoEquipamento(personagem).reduce(
+    (s, c) => s + (c.bonus.ataquePercent ?? 0),
+    0
+  );
   return Math.floor(
     bruto *
       (1 +
-        (album.ataquePercent + album.danoPercent + pet.ataquePercent) / 100)
+        (album.ataquePercent + album.danoPercent + pet.ataquePercent + combosAtq) / 100)
   );
 }
 
@@ -286,12 +291,17 @@ export function calcularAtaqueMagico(
     Math.floor(sorte * 0.25);
   const album = bonusAlbum ?? calcularBonusAlbum(personagem);
   const pet = calcularBonusMascoteAtivo(personagem);
+  const combosMag = combosAtivosNoEquipamento(personagem).reduce(
+    (s, c) => s + (c.bonus.ataqueMagicoPercent ?? 0),
+    0
+  );
   return Math.floor(
     bruto *
       (1 +
         (album.ataqueMagicoPercent +
           album.danoPercent +
-          pet.ataqueMagicoPercent) /
+          pet.ataqueMagicoPercent +
+          combosMag) /
           100)
   );
 }

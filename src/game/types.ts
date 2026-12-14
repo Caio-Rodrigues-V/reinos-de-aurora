@@ -116,6 +116,8 @@ export interface Personagem {
   equipamentos: EquipamentosPersonagem;
   proximoItemUid: number;
   cartasLivres: Record<string, number>;
+  cartasBrilhantes?: Record<string, number>;
+  combosDescobertos?: string[];
   albumCartas: Record<string, number>;
   abatesSemCarta: Record<string, number>;
   renascimentos: number;
