@@ -27,6 +27,10 @@ import {
   criarEstadoProfissoesPadrao,
   type EstadoProfissoes,
 } from './professions';
+import {
+  criarEstadoSazonalPadrao,
+  type EstadoSazonalJogador,
+} from './seasonalEvents';
 import { criarEstadoTorrePadrao, type EstadoTorre } from './tower';
 import type { ItemNaMochila, Personagem } from './types';
 
@@ -78,6 +82,7 @@ export interface SaveJogo {
   conquistasDesbloqueadas?: string[];
   baseGuilda?: EstadoBaseGuilda;
   profissoes?: EstadoProfissoes;
+  sazonal?: EstadoSazonalJogador;
 }
 
 export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
@@ -106,6 +111,7 @@ export function criarSavePadrao(agoraMs = Date.now()): SaveJogo {
     conquistasDesbloqueadas: [],
     baseGuilda: criarEstadoBaseGuildaPadrao(),
     profissoes: criarEstadoProfissoesPadrao(),
+    sazonal: criarEstadoSazonalPadrao(),
   };
 }
 

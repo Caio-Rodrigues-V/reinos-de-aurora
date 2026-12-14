@@ -87,6 +87,11 @@ import { CATALOGO_MISSOES, resgatarRecompensaMissao } from '../game/missions';
 import { proximoHorarioChefeMundo } from '../game/worldBoss';
 import { obterEventoMundoAtual } from '../game/data/rates';
 import {
+  comprarRecompensaSazonal,
+  criarEstadoSazonalPadrao,
+  obterEventoSazonalAtivo,
+} from '../game/seasonalEvents';
+import {
   criarSavePadrao,
   finalizarModoDormirSeAtivo,
   type ResumoModoDormir,
@@ -264,6 +269,7 @@ type SubAbaMais =
   | 'conquistas'
   | 'profissoes'
   | 'cosmeticos'
+  | 'sazonal'
   | 'creditos'
   | 'debug';
 
@@ -1203,6 +1209,7 @@ export function montarAplicacao(
         { id: 'conquistas', label: 'Conquistas' },
         { id: 'profissoes', label: 'Profissões' },
         { id: 'cosmeticos', label: 'Cosméticos' },
+        { id: 'sazonal', label: 'Sazonal' },
         { id: 'analise', label: 'Análise' },
         { id: 'enciclopedia', label: 'Enciclopédia' },
         { id: 'vip', label: save.isVip ? 'VIP (Ativo)' : 'VIP' },
@@ -1241,6 +1248,39 @@ export function montarAplicacao(
           estadoCosmeticosUi,
           render
         );
+      } else if (subAbaMais === 'sazonal') {
+        if (!save.sazonal) save.sazonal = criarEstadoSazonalPadrao();
+        const evSaz = obterEventoSazonalAtivo();
+        const cardSaz = document.createElement('div');
+        cardSaz.className = 'panel';
+        if (!evSaz) {
+          cardSaz.innerHTML = `<div class="panel-header"><h2>Eventos Sazonais</h2></div><div class="bot-hint">Nenhum evento sazonal ativo neste mês. Eventos: Natal (dez), Carnaval (fev/mar), Festa Junina (jun/jul), Halloween (out).</div>`;
+        } else {
+          const saldoSaz = save.sazonal.moedas[evSaz.id] ?? 0;
+          cardSaz.innerHTML = `<div class="panel-header"><h2>${evSaz.nome}</h2><span class="points-pill">${saldoSaz}x ${evSaz.moedaNome}</span></div><p class="bot-hint">Chefe sazonal: ${evSaz.chefeNome} · Itens marcados com o ano para coleção.</p>`;
+          for (const rec of evSaz.recompensas) {
+            const rRow = document.createElement('div');
+            rRow.className = 'slot-row';
+            rRow.innerHTML = `<div class="slot-meta"><strong>${rec.nomeBase} ${new Date().getFullYear()}</strong><span>Custo: ${rec.custoMoeda}x ${evSaz.moedaNome}</span></div>`;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn';
+            b.textContent = 'Trocar';
+            b.addEventListener('click', () => {
+              const r = comprarRecompensaSazonal(
+                save.personagem,
+                save.sazonal!,
+                evSaz.id,
+                rec.id
+              );
+              adicionarToast(r.mensagem, 'mais');
+              render();
+            });
+            rRow.appendChild(b);
+            cardSaz.appendChild(rRow);
+          }
+        }
+        subHost.appendChild(cardSaz);
       } else if (subAbaMais === 'vip') {
         renderizarVip(subHost, save, estadoNuvemUi, estadoVipUi, render);
       } else if (subAbaMais === 'conta') {

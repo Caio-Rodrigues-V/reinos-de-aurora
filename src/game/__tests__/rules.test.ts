@@ -82,6 +82,12 @@ import {
 } from '../data/comboCartas';
 import { adquirirOuEquiparCosmetico } from '../cosmetics';
 import {
+  EVENTOS_SAZONAIS,
+  comprarRecompensaSazonal,
+  criarEstadoSazonalPadrao,
+  obterEventoSazonalAtivo,
+} from '../seasonalEvents';
+import {
   CATALOGO_CONQUISTAS,
   avaliarConquistas,
 } from '../data/conquistas';
@@ -813,5 +819,20 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     expect(calcularEstatisticas(p).ataqueFisico).toBe(atqAntes);
     expect(adquirirOuEquiparCosmetico(p, 'cos-vip-mensal', false).sucesso).toBe(false);
     expect(adquirirOuEquiparCosmetico(p, 'cos-vip-mensal', true).sucesso).toBe(true);
+  });
+
+  it('E18: eventos sazonais marcam itens com o ano e cobram moeda do evento', () => {
+    expect(EVENTOS_SAZONAIS.length).toBe(4);
+    const dez = Date.UTC(2026, 11, 20, 15, 0, 0);
+    const ev = obterEventoSazonalAtivo(dez);
+    expect(ev?.id).toBe('natal');
+
+    const p = criarPersonagem('Colecionador');
+    const est = criarEstadoSazonalPadrao();
+    est.moedas.natal = 60;
+    const res = comprarRecompensaSazonal(p, est, 'natal', 'saz-gorro-natal', 2026);
+    expect(res.sucesso).toBe(true);
+    expect(res.nomeMarcado).toBe('Gorro de Natal 2026');
+    expect(est.itensColecao).toContain('Gorro de Natal 2026');
   });
 });
