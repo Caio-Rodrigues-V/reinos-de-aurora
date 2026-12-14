@@ -369,6 +369,7 @@ export class RenderizadorMapa60fps {
       mostrarOutrosJogadores?: boolean;
       esconderChapeu?: boolean;
       outrosJogadores?: JogadorNoMapaRemoto[];
+      marcadoresNpc?: Record<string, '!' | '?' | null>;
     }
   ): void {
     const ctx = canvas.getContext('2d');
@@ -809,6 +810,14 @@ export class RenderizadorMapa60fps {
             ctx.strokeText(npc.nome, 0, 0);
             ctx.fillStyle = '#ffd75e';
             ctx.fillText(npc.nome, 0, 0);
+            const marca = opcoes?.marcadoresNpc?.[npc.id];
+            if (marca) {
+              const bob = Math.sin(agoraMs / 200) * 2.5;
+              ctx.font = '800 16px "Nunito", sans-serif';
+              ctx.strokeText(marca, 0, -14 + bob);
+              ctx.fillStyle = marca === '?' ? '#8fdc5a' : '#ffd75e';
+              ctx.fillText(marca, 0, -14 + bob);
+            }
             ctx.restore();
           },
         });

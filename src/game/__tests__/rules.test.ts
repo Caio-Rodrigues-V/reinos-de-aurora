@@ -36,6 +36,12 @@ import {
   obterVisualEquipamentoPersonagem,
 } from '../data/items';
 import { MAPAS } from '../data/maps';
+import { NPCS_CIDADE } from '../data/cidade';
+import {
+  DIALOGOS_HISTORIA,
+  MISSOES_MENTOR_CLASSE,
+  marcadorNpcCidade,
+} from '../data/dialogos';
 import { formatarCoroas } from '../currency';
 import {
   detectarIntervalosRegulares,
@@ -576,5 +582,17 @@ describe('Regras principais de progressão, drops e sistemas', () => {
     const visSemChapeu = obterVisualEquipamentoPersonagem(p.equipamentos, true);
     expect(visSemChapeu.cabecaItemId).toBeUndefined();
     expect(obterVisualArma(buscarDefinicaoItem('espada-viajante'))).toBe('Sword');
+  });
+
+  it('E5: 12 capítulos em dialogos.ts, 6 mentores na cidade e marcador !/?', () => {
+    expect(DIALOGOS_HISTORIA.length).toBe(12);
+    expect(MISSOES_MENTOR_CLASSE.length).toBe(6);
+    for (const m of MISSOES_MENTOR_CLASSE) {
+      expect(m.etapas.length).toBe(3);
+      expect(NPCS_CIDADE.some((n) => n.id === m.npcId)).toBe(true);
+    }
+    const p = criarPersonagem('Novato');
+    expect(marcadorNpcCidade('classes', p, [], {})).toBe('!');
+    expect(marcadorNpcCidade('classes', p, [], { gelinho: 5 })).toBe('?');
   });
 });

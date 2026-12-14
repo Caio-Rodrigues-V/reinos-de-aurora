@@ -35,6 +35,12 @@ import {
 } from '../game/data/arte';
 import { NPCS_CIDADE, type NpcCidade } from '../game/data/cidade';
 import {
+  DIALOGOS_HISTORIA,
+  MISSOES_MENTOR_CLASSE,
+  marcadorNpcCidade,
+} from '../game/data/dialogos';
+import { renderizarDialogoNpc } from './renderDialog';
+import {
   DEFINICOES_CLASSES,
   PONTOS_INICIAIS_ATRIBUTO,
 } from '../game/data/attributes';
@@ -60,7 +66,7 @@ import {
   buscarMascotePorMonstroId,
 } from '../game/pets';
 import { usarConsumivel } from '../game/inventory';
-import { CATALOGO_MISSOES } from '../game/missions';
+import { CATALOGO_MISSOES, resgatarRecompensaMissao } from '../game/missions';
 import {
   criarSavePadrao,
   finalizarModoDormirSeAtivo,
@@ -447,7 +453,7 @@ export function montarAplicacao(
     const mundoX = (ev.clientX - rect.left) / ZOOM_MAPA_NINJA + camX;
     const mundoY = (ev.clientY - rect.top) / ZOOM_MAPA_NINJA + camY;
 
-    const abrirNpcCidade = (npc: NpcCidade) => {
+    const abrirServicoNormalNpc = (npc: NpcCidade) => {
       npcAtivoCidade = npc;
       if (npc.id === 'classes') {
         janelaAtiva = 'habilidades';
@@ -461,6 +467,117 @@ export function montarAplicacao(
       }
       tocarSomUiAbrir();
       render();
+    };
+
+    const abrirNpcCidade = (npc: NpcCidade) => {
+      const marca = marcadorNpcCidade(
+        npc.id,
+        save.personagem,
+        save.missoesConcluidas,
+        save.diarioAbates,
+        save.chefesDerrotados
+      );
+      if (npc.id.startsWith('mentor-') || marca === '?' || marca === '!') {
+        const mentor = MISSOES_MENTOR_CLASSE.find((m) => m.npcId === npc.id);
+        if (mentor) {
+          const etapa = mentor.etapas.find(
+            (e) => !save.missoesConcluidas.includes(e.id)
+          );
+          if (etapa) {
+            const pronta = etapa.verificar(save.personagem, save.diarioAbates);
+            renderizarDialogoNpc(
+              container,
+              npc,
+              etapa.falas,
+              pronta
+                ? [
+                    {
+                      texto: `Entregar: ${etapa.titulo}`,
+                      aoClicar: () => {
+                        save.missoesConcluidas.push(etapa.id);
+                        save.personagem.coroas += 300;
+                        adicionarToast(`Missão concluída: ${etapa.titulo} (+300 Coroas)`, 'habilidades');
+                        render();
+                      },
+                    },
+                    { texto: 'Depois', aoClicar: () => {} },
+                  ]
+                : [
+                    {
+                      texto: 'Ir para o mapa da missão',
+                      aoClicar: () => {
+                        selecionarMapa(save.personagem, save.estadoCaca, etapa.mapaAlvoId);
+                        save.estadoCaca.emCidade = false;
+                        save.estadoCaca.cacando = true;
+                        save.configBot.ligado = true;
+                        renderizadorMapa.limparParaNovoMapa();
+                        render();
+                      },
+                    },
+                    { texto: 'Entendido', aoClicar: () => {} },
+                  ]
+            );
+            return;
+          }
+          renderizarDialogoNpc(container, npc, [npc.fala, 'Você já concluiu todas as etapas de treino comigo!'], [
+            { texto: 'Fechar', aoClicar: () => {} },
+          ]);
+          return;
+        }
+
+        const capIdx = DIALOGOS_HISTORIA.findIndex((d, i) => {
+          if (save.missoesConcluidas.includes(d.missaoId)) return false;
+          const prevOk =
+            i === 0 || save.missoesConcluidas.includes(DIALOGOS_HISTORIA[i - 1].missaoId);
+          return prevOk && (d.npcInicioId === npc.id || d.npcEntregaId === npc.id);
+        });
+        if (capIdx >= 0) {
+          const dlg = DIALOGOS_HISTORIA[capIdx];
+          const defM = CATALOGO_MISSOES.find((m) => m.id === dlg.missaoId);
+          const pronta = defM?.verificarConcluida(
+            save.personagem,
+            save.diarioAbates,
+            save.chefesDerrotados
+          );
+          const botoes = [];
+          if (pronta && defM) {
+            botoes.push({
+              texto: `Concluir: ${defM.titulo}`,
+              aoClicar: () => {
+                const resM = resgatarRecompensaMissao(
+                  save.personagem,
+                  save.diarioAbates,
+                  save.missoesConcluidas,
+                  defM.id,
+                  save.chefesDerrotados
+                );
+                adicionarToast(resM.mensagem, 'mais');
+                render();
+              },
+            });
+          } else {
+            botoes.push({
+              texto: 'Ir para o mapa',
+              aoClicar: () => {
+                selecionarMapa(save.personagem, save.estadoCaca, dlg.mapaAlvoId);
+                save.estadoCaca.emCidade = false;
+                save.estadoCaca.cacando = true;
+                save.configBot.ligado = true;
+                renderizadorMapa.limparParaNovoMapa();
+                render();
+              },
+            });
+          }
+          botoes.push({
+            texto: `Abrir ${npc.titulo}`,
+            aoClicar: () => abrirServicoNormalNpc(npc),
+          });
+          botoes.push({ texto: 'Fechar', aoClicar: () => {} });
+          renderizarDialogoNpc(container, npc, dlg.falas, botoes);
+          return;
+        }
+      }
+      abrirServicoNormalNpc(npc);
     };
 
     if (save.estadoCaca.emCidade) {
@@ -1526,6 +1643,77 @@ export function montarAplicacao(
 
     topRight.append(trRow, minimap, miniPills, statusBot);
     viewport.appendChild(topRight);
+
+    // Rastreador de missões (até 3) à direita
+    const tracker = document.createElement('section');
+    tracker.id = 'hud-quest-tracker';
+    tracker.className = 'hud-box';
+    tracker.style.cssText =
+      'position:absolute;top:172px;right:10px;width:210px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;z-index:18;font-size:11px';
+    const itensTracker: Array<{ titulo: string; texto: string; mapaId: string }> = [];
+    for (let i = 0; i < DIALOGOS_HISTORIA.length && itensTracker.length < 2; i += 1) {
+      const dlg = DIALOGOS_HISTORIA[i];
+      if (save.missoesConcluidas.includes(dlg.missaoId)) continue;
+      const prevOk = i === 0 || save.missoesConcluidas.includes(DIALOGOS_HISTORIA[i - 1].missaoId);
+      if (!prevOk) continue;
+      const def = CATALOGO_MISSOES.find((m) => m.id === dlg.missaoId);
+      if (def) {
+        itensTracker.push({
+          titulo: def.titulo,
+          texto: def.objetivoTexto,
+          mapaId: dlg.mapaAlvoId,
+        });
+      }
+      break;
+    }
+    const familiaClasse = personagem.classe.includes('espadachim') || personagem.classe === 'paladino' || personagem.classe === 'berserker'
+      ? 'espadachim'
+      : personagem.classe.includes('arcan') || personagem.classe === 'elementalista' || personagem.classe === 'sabio'
+        ? 'arcanista'
+        : personagem.classe.includes('batedor') || personagem.classe === 'cacador' || personagem.classe === 'menestrel'
+          ? 'batedor'
+          : personagem.classe.includes('trapac') || personagem.classe === 'sombra' || personagem.classe === 'saqueador'
+            ? 'trapaceiro'
+            : personagem.classe.includes('cler') || personagem.classe === 'sacerdote' || personagem.classe === 'monge'
+              ? 'clerigo'
+              : personagem.classe.includes('mercad') || personagem.classe === 'ferreiro' || personagem.classe === 'alquimista'
+                ? 'mercador'
+                : null;
+    if (familiaClasse) {
+      const mentor = MISSOES_MENTOR_CLASSE.find((m) => m.familia === familiaClasse);
+      const etapa = mentor?.etapas.find((e) => !save.missoesConcluidas.includes(e.id));
+      if (etapa) {
+        itensTracker.push({
+          titulo: etapa.titulo,
+          texto: etapa.objetivoTexto,
+          mapaId: etapa.mapaAlvoId,
+        });
+      }
+    }
+    if (itensTracker.length > 0) {
+      tracker.innerHTML = `<strong style="color:#ffd75e">Missões</strong>`;
+      for (const it of itensTracker.slice(0, 3)) {
+        const rowT = document.createElement('div');
+        rowT.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px';
+        rowT.innerHTML = `<div style="min-width:0"><div style="font-weight:700;color:#f4efe6">${it.titulo}</div><div style="color:#9aa6c8">${it.texto}</div></div>`;
+        const btnIr = document.createElement('button');
+        btnIr.type = 'button';
+        btnIr.className = 'btn';
+        btnIr.style.cssText = 'font-size:10px;padding:2px 6px;flex-shrink:0';
+        btnIr.textContent = 'Ir →';
+        btnIr.addEventListener('click', () => {
+          selecionarMapa(personagem, estadoCaca, it.mapaId);
+          estadoCaca.emCidade = false;
+          estadoCaca.cacando = true;
+          configBot.ligado = true;
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+        });
+        rowT.appendChild(btnIr);
+        tracker.appendChild(rowT);
+      }
+      viewport.appendChild(tracker);
+    }
 
     // 4) Canto inferior esquerdo: log de combate pequeno e semitransparente
     const bottomLeft = document.createElement('div');
@@ -3101,6 +3289,20 @@ export function montarAplicacao(
               mostrarOutrosJogadores: configJogador.graficos.mostrarOutrosJogadores,
               esconderChapeu: configJogador.graficos.esconderChapeu,
               outrosJogadores: Array.from(outrosJogadoresMapa.values()),
+              marcadoresNpc: save.estadoCaca.emCidade
+                ? Object.fromEntries(
+                    NPCS_CIDADE.map((n) => [
+                      n.id,
+                      marcadorNpcCidade(
+                        n.id,
+                        save.personagem,
+                        save.missoesConcluidas,
+                        save.diarioAbates,
+                        save.chefesDerrotados
+                      ),
+                    ])
+                  )
+                : undefined,
             }
           );
         } catch (err) {

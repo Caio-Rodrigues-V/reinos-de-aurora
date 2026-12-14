@@ -5,7 +5,13 @@ export type NpcCidadeId =
   | 'torre'
   | 'masmorras'
   | 'classes'
-  | 'armazem';
+  | 'armazem'
+  | 'mentor-espadachim'
+  | 'mentor-arcanista'
+  | 'mentor-batedor'
+  | 'mentor-trapaceiro'
+  | 'mentor-clerigo'
+  | 'mentor-mercador';
 
 export interface NpcCidade {
   id: NpcCidadeId;
@@ -90,6 +96,66 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 260,
     sheet: `${BASE_CHAR}/Samurai/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Samurai/Faceset.png`,
+  },
+  {
+    id: 'mentor-espadachim',
+    nome: 'Comandante Valerius',
+    titulo: 'Mentor Espadachim',
+    fala: 'A lâmina firme protege os inocentes e abre caminho na linha de frente.',
+    x: 332,
+    y: 290,
+    sheet: `${BASE_CHAR}/RedGladiator/SpriteSheet.png`,
+    faceset: `${BASE_CHAR}/RedGladiator/Faceset.png`,
+  },
+  {
+    id: 'mentor-arcanista',
+    nome: 'Arquimaga Lyra',
+    titulo: 'Mentora Arcanista',
+    fala: 'Os elementos respondem a quem estuda com paciência e foco.',
+    x: 332,
+    y: 350,
+    sheet: `${BASE_CHAR}/SorcererBlack/SpriteSheet.png`,
+    faceset: `${BASE_CHAR}/SorcererBlack/Faceset.png`,
+  },
+  {
+    id: 'mentor-batedor',
+    nome: 'Patrulheiro Kaelen',
+    titulo: 'Mentor Batedor',
+    fala: 'Cada flecha conta quando você lê o vento antes do disparo.',
+    x: 688,
+    y: 290,
+    sheet: `${BASE_CHAR}/NinjaLeaf/SpriteSheet.png`,
+    faceset: `${BASE_CHAR}/NinjaLeaf/Faceset.png`,
+  },
+  {
+    id: 'mentor-trapaceiro',
+    nome: 'Sombra Vesper',
+    titulo: 'Mentor Trapaceiro',
+    fala: 'Velocidade e precisão encerram o combate antes do inimigo reagir.',
+    x: 688,
+    y: 350,
+    sheet: `${BASE_CHAR}/NinjaMasked/SpriteSheet.png`,
+    faceset: `${BASE_CHAR}/NinjaMasked/Faceset.png`,
+  },
+  {
+    id: 'mentor-clerigo',
+    nome: 'Sacerdote Alden',
+    titulo: 'Mentor Clérigo',
+    fala: 'A luz da Aurora sustenta o grupo até nas noites mais longas.',
+    x: 456,
+    y: 382,
+    sheet: `${BASE_CHAR}/Monk2/SpriteSheet.png`,
+    faceset: `${BASE_CHAR}/Monk2/Faceset.png`,
+  },
+  {
+    id: 'mentor-mercador',
+    nome: 'Conselheiro Aurelius',
+    titulo: 'Mentor Mercador',
+    fala: 'Quem domina as rotas e a forja nunca fica sem recursos.',
+    x: 568,
+    y: 382,
+    sheet: `${BASE_CHAR}/Noble/SpriteSheet.png`,
+    faceset: `${BASE_CHAR}/Noble/Faceset.png`,
   },
 ];
 
