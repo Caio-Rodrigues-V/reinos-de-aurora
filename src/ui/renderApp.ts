@@ -1511,6 +1511,24 @@ export function montarAplicacao(
         ? prevWinBody.scrollTop
         : 0;
 
+    if (
+      !telaInicial &&
+      !resumoDormir &&
+      !minutosForaSemDormir &&
+      janelaAtiva !== null &&
+      janelaAtiva === ultimaJanelaRenderizada &&
+      prevWinBody
+    ) {
+      prevWinBody.innerHTML = '';
+      renderizarConteudoJanela(prevWinBody);
+      if (scrollPreservado > 0) {
+        prevWinBody.scrollTop = scrollPreservado;
+      }
+      atualizarHud();
+      renderizarToasts();
+      return;
+    }
+
     const stats = calcularEstatisticas(personagem);
     const classe = DEFINICOES_CLASSES[personagem.classe];
     const arteClasse = obterArteClasse(
@@ -2703,7 +2721,10 @@ export function montarAplicacao(
     // 7) Janela de jogo com moldura 9-slice, arrastável e botão fechar
     if (janelaAtiva !== null) {
       const win = document.createElement('section');
-      win.className = 'game-window';
+      win.className =
+        janelaAtiva !== ultimaJanelaRenderizada
+          ? 'game-window janela-abrindo'
+          : 'game-window';
       if (janelaPos) {
         win.style.left = `${janelaPos.x}px`;
         win.style.top = `${janelaPos.y}px`;

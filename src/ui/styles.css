@@ -1206,6 +1206,9 @@ body {
   max-height: calc(100vh - 150px);
   display: flex;
   flex-direction: column;
+}
+
+.game-window.janela-abrindo {
   animation: windowPopIn 0.12s ease-out;
 }
 
