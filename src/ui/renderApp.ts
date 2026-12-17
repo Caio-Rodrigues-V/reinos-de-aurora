@@ -769,6 +769,9 @@ export function montarAplicacao(
 
   function alternarJanela(alvo: JanelaAtiva): void {
     janelaAtiva = janelaAtiva === alvo ? null : alvo;
+    if (janelaAtiva === 'habilidades' || alvo === 'habilidades') {
+      estadoSkillsUi.niveisAoAbrir = undefined;
+    }
     if (janelaAtiva) {
       tocarSomUiAbrir();
     } else {
@@ -992,7 +995,8 @@ export function montarAplicacao(
           render();
         },
         save.isVip,
-        cacarAqui
+        cacarAqui,
+        (acao) => despacharAcaoServidor(acao)
       );
     } else if (janelaAtiva === 'codice') {
       renderizarCodiceClasses(

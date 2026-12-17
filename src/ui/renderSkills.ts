@@ -1,3 +1,4 @@
+import type { AcaoJogo } from '../game/actions';
 import type { ConfiguracaoBot } from '../game/bot';
 import { obterArteClasse } from '../game/data/arte';
 import {
@@ -15,7 +16,6 @@ import {
   chanceRealDropJogador,
   melhoresFontesItem,
 } from '../game/drops';
-import { calcularEstatisticas } from '../game/formulas';
 import { contarItemPorId } from '../game/inventory';
 import {
   bonusXpAlmasPercent,
@@ -27,7 +27,6 @@ import {
   aplicarRascunhoHabilidades,
   concluirProvaClasse,
   criarRascunhoHabilidades,
-  decrementarRascunhoHabilidade,
   incrementarRascunhoHabilidade,
   iniciarProvaClasse,
   obterOpcoesEvolucaoClasse,
@@ -40,6 +39,7 @@ import { criarHtmlIconeSkill } from './art/skillIcons';
 
 export interface EstadoSkillsUi {
   rascunho: RascunhoHabilidades | null;
+  niveisAoAbrir?: Record<string, number>;
   confirmarRenascer: boolean;
   abaClasseId?: ClasseId;
   skillSelecionadaId?: string;
@@ -132,32 +132,15 @@ export function renderizarHabilidades(
   aoAtualizar: () => void,
   aoAbrirCodice?: (compararIds?: [ClasseId, ClasseId]) => void,
   isVip = false,
-  aoCacarAqui?: (mapaId: string, monstroId: string) => void
+  aoCacarAqui?: (mapaId: string, monstroId: string) => void,
+  aoExecutarAcao?: (acao: AcaoJogo) => void
 ): void {
   container.innerHTML = '';
 
-  if (!ui.rascunho) {
-    ui.rascunho = criarRascunhoHabilidades(personagem);
-  } else {
-    let gastosNoRascunho = 0;
-    for (const [id, nv] of Object.entries(ui.rascunho.niveis)) {
-      const real = personagem.habilidadesAprendidas[id] ?? 0;
-      if (nv < real) {
-        ui.rascunho.niveis[id] = real;
-      } else {
-        gastosNoRascunho += nv - real;
-      }
-    }
-    for (const [id, real] of Object.entries(personagem.habilidadesAprendidas)) {
-      if ((ui.rascunho.niveis[id] ?? 0) < real) {
-        ui.rascunho.niveis[id] = real;
-      }
-    }
-    ui.rascunho.pontosRestantes = Math.max(
-      0,
-      personagem.pontosHabilidadeLivres - gastosNoRascunho
-    );
+  if (!ui.niveisAoAbrir) {
+    ui.niveisAoAbrir = { ...personagem.habilidadesAprendidas };
   }
+  ui.rascunho = criarRascunhoHabilidades(personagem);
   const rascunho = ui.rascunho;
   const classeAtual = CATALOGO_CLASSES[personagem.classe];
   const abas = obterAbasCaminhoJogador(personagem);
@@ -435,13 +418,33 @@ export function renderizarHabilidades(
       btns.className = 'slot-buttons';
       btns.style.marginTop = '10px';
 
+      const nivelAoAbrir = ui.niveisAoAbrir[skSel.id] ?? 0;
+      const temDependenteUpado = SKILLS.some(
+        (outra) =>
+          (personagem.habilidadesAprendidas[outra.id] ?? 0) > 0 &&
+          (outra.requisitos ?? []).some(
+            (r) => r.id === skSel.id && nivelReal - 1 < r.nivel
+          )
+      );
+
       const btnMenos = document.createElement('button');
       btnMenos.type = 'button';
       btnMenos.className = 'btn';
       btnMenos.textContent = '- Remover';
-      btnMenos.disabled = nivelRasc <= nivelReal;
+      btnMenos.disabled = nivelReal <= nivelAoAbrir || temDependenteUpado;
       btnMenos.addEventListener('click', () => {
-        decrementarRascunhoHabilidade(personagem, rascunho, skSel.id);
+        const minPermitido = ui.niveisAoAbrir?.[skSel.id] ?? 0;
+        const atual = rascunho.niveis[skSel.id] ?? 0;
+        if (atual <= minPermitido) return;
+        rascunho.niveis[skSel.id] = atual - 1;
+        rascunho.pontosRestantes += 1;
+        aplicarRascunhoHabilidades(personagem, rascunho);
+        ui.rascunho = criarRascunhoHabilidades(personagem);
+        aoExecutarAcao?.({
+          tipo: 'aplicar_habilidades',
+          niveis: { ...personagem.habilidadesAprendidas },
+          pontosRestantes: personagem.pontosHabilidadeLivres,
+        });
         aoAtualizar();
       });
 
@@ -449,12 +452,34 @@ export function renderizarHabilidades(
       btnMais.type = 'button';
       btnMais.className = 'btn btn-plus';
       btnMais.textContent = '+ Upar';
+      btnMais.title = 'Clique: +1 · Shift+clique: +10';
       btnMais.disabled =
         !reqCheck.atendidos ||
         rascunho.pontosRestantes <= 0 ||
         nivelRasc >= skSel.nivelMax;
-      btnMais.addEventListener('click', () => {
-        incrementarRascunhoHabilidade(personagem, rascunho, skSel.id);
+      btnMais.addEventListener('click', (ev) => {
+        const qtd = ev.shiftKey ? 10 : 1;
+        let aplicados = 0;
+        for (let i = 0; i < qtd; i += 1) {
+          if (incrementarRascunhoHabilidade(personagem, rascunho, skSel.id)) {
+            aplicados += 1;
+          } else {
+            break;
+          }
+        }
+        if (aplicados <= 0) return;
+        const res = aplicarRascunhoHabilidades(personagem, rascunho);
+        ui.rascunho = criarRascunhoHabilidades(personagem);
+        ui.mensagem =
+          aplicados > 1
+            ? `${skSel.nome} +${aplicados}!`
+            : res.mensagem;
+        ui.erro = !res.sucesso;
+        aoExecutarAcao?.({
+          tipo: 'aplicar_habilidades',
+          niveis: { ...personagem.habilidadesAprendidas },
+          pontosRestantes: personagem.pontosHabilidadeLivres,
+        });
         aoAtualizar();
       });
 
@@ -473,47 +498,12 @@ export function renderizarHabilidades(
   layout.appendChild(detailPanel);
   treePanel.appendChild(layout);
 
-  // Prévia do rascunho nas estatísticas
-  const statsAtuais = calcularEstatisticas(personagem);
-  const personagemRascunho: Personagem = {
-    ...personagem,
-    habilidadesAprendidas: { ...rascunho.niveis },
-  };
-  const statsPrev = calcularEstatisticas(personagemRascunho);
-
-  const previewBox = document.createElement('div');
-  previewBox.className = 'tooltip-box';
-  previewBox.style.marginTop = '10px';
-  previewBox.innerHTML = `
-    <div class="tooltip-title">Prévia do rascunho (antes de aplicar)</div>
-    <div class="tooltip-deltas">
-      <span class="delta-chip">ATQ: ${statsAtuais.ataqueFisico} → ${statsPrev.ataqueFisico}</span>
-      <span class="delta-chip">ATQM: ${statsAtuais.ataqueMagico} → ${statsPrev.ataqueMagico}</span>
-      <span class="delta-chip">DEF: ${statsAtuais.defesaFisica} → ${statsPrev.defesaFisica}</span>
-      <span class="delta-chip">Esquiva: ${statsAtuais.esquiva} → ${statsPrev.esquiva}</span>
-      <span class="delta-chip">Crítico: ${statsAtuais.critico}% → ${statsPrev.critico}%</span>
-      <span class="delta-chip">HP Máx: ${statsAtuais.hpMaximo} → ${statsPrev.hpMaximo}</span>
-    </div>
-  `;
-  treePanel.appendChild(previewBox);
-
   const rascActions = document.createElement('div');
   rascActions.className = 'actions-row';
 
-  const btnDescartar = document.createElement('button');
-  btnDescartar.type = 'button';
-  btnDescartar.className = 'btn';
-  btnDescartar.textContent = 'Descartar rascunho';
-  btnDescartar.addEventListener('click', () => {
-    ui.rascunho = criarRascunhoHabilidades(personagem);
-    ui.mensagem = 'Rascunho restaurado.';
-    ui.erro = false;
-    aoAtualizar();
-  });
-
   const btnSugerido = document.createElement('button');
   btnSugerido.type = 'button';
-  btnSugerido.className = 'btn';
+  btnSugerido.className = 'btn btn-tab active';
   btnSugerido.textContent = 'Distribuir sugerido';
   btnSugerido.disabled = rascunho.pontosRestantes <= 0;
   btnSugerido.addEventListener('click', () => {
@@ -525,36 +515,34 @@ export function renderizarHabilidades(
       ...todas.map((h) => h.id).filter((id) => !ordemSug.includes(id)),
     ];
     let guard = 0;
+    let distribuidos = 0;
     while (rascunho.pontosRestantes > 0 && guard < 100) {
       let progrediu = false;
       for (const hId of fila) {
         if (rascunho.pontosRestantes <= 0) break;
         if (incrementarRascunhoHabilidade(personagem, rascunho, hId)) {
           progrediu = true;
+          distribuidos += 1;
         }
       }
       if (!progrediu) break;
       guard += 1;
     }
-    ui.mensagem =
-      'Pontos distribuídos no rascunho conforme a classe. Clique em Aplicar!';
+    if (distribuidos > 0) {
+      aplicarRascunhoHabilidades(personagem, rascunho);
+      ui.rascunho = criarRascunhoHabilidades(personagem);
+      aoExecutarAcao?.({
+        tipo: 'aplicar_habilidades',
+        niveis: { ...personagem.habilidadesAprendidas },
+        pontosRestantes: personagem.pontosHabilidadeLivres,
+      });
+    }
+    ui.mensagem = `${distribuidos} pontos distribuídos`;
     ui.erro = false;
     aoAtualizar();
   });
 
-  const btnAplicar = document.createElement('button');
-  btnAplicar.type = 'button';
-  btnAplicar.className = 'btn btn-tab active';
-  btnAplicar.textContent = 'Aplicar habilidades';
-  btnAplicar.addEventListener('click', () => {
-    const res = aplicarRascunhoHabilidades(personagem, rascunho);
-    ui.rascunho = criarRascunhoHabilidades(personagem);
-    ui.mensagem = res.mensagem;
-    ui.erro = !res.sucesso;
-    aoAtualizar();
-  });
-
-  rascActions.append(btnDescartar, btnSugerido, btnAplicar);
+  rascActions.append(btnSugerido);
   treePanel.appendChild(rascActions);
   container.appendChild(treePanel);
 
