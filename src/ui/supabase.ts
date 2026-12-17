@@ -1199,8 +1199,11 @@ export interface JogadorNoMapaRemoto {
 
 export function conectarCanalMapaRealtime(
   mapaId: string,
+  meuId: string,
   aoReceber: (payload: JogadorNoMapaRemoto) => void,
-  aoReceberFala?: (nick: string, texto: string) => void
+  aoReceberFala?: (nick: string, texto: string) => void,
+  aoRemover?: (userId: string) => void,
+  payloadInicial?: () => JogadorNoMapaRemoto
 ): {
   enviarPosicao: (payload: JogadorNoMapaRemoto) => void;
   enviarFala: (nick: string, texto: string) => void;
@@ -1210,24 +1213,62 @@ export function conectarCanalMapaRealtime(
   if (!sb) {
     return { enviarPosicao: () => {}, enviarFala: () => {}, sair: () => {} };
   }
+  let inscrito = false;
+  let ultimoTrackMs = 0;
   const channel = sb.channel(`mapa:${mapaId}`, {
-    config: { broadcast: { self: false } },
+    config: {
+      broadcast: { self: false },
+      presence: { key: meuId },
+    },
   });
+
   channel
+    .on('presence', { event: 'sync' }, () => {
+      const state = channel.presenceState<JogadorNoMapaRemoto>();
+      for (const [key, arr] of Object.entries(state)) {
+        if (key === meuId) continue;
+        const p = arr[0];
+        if (p && p.userId !== meuId) {
+          aoReceber(p);
+        }
+      }
+    })
+    .on('presence', { event: 'leave' }, ({ key }) => {
+      if (key && key !== meuId) {
+        aoRemover?.(key);
+      }
+    })
     .on('broadcast', { event: 'pos' }, ({ payload }) => {
-      if (payload) aoReceber(payload as JogadorNoMapaRemoto);
+      const p = payload as JogadorNoMapaRemoto | undefined;
+      if (p && p.userId !== meuId) aoReceber(p);
     })
     .on('broadcast', { event: 'chat' }, ({ payload }) => {
       const p = payload as { nick?: string; texto?: string } | undefined;
       if (p?.nick && p?.texto) aoReceberFala?.(p.nick, p.texto);
     })
-    .subscribe();
+    .subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        inscrito = true;
+        if (payloadInicial) {
+          const p = payloadInicial();
+          ultimoTrackMs = Date.now();
+          await channel.track(p);
+        }
+      }
+    });
 
   return {
     enviarPosicao: (payload) => {
+      if (!inscrito) return;
       void channel.send({ type: 'broadcast', event: 'pos', payload });
+      const agora = Date.now();
+      if (agora - ultimoTrackMs >= 5000) {
+        ultimoTrackMs = agora;
+        void channel.track(payload);
+      }
     },
     enviarFala: (nick, texto) => {
+      if (!inscrito) return;
       void channel.send({
         type: 'broadcast',
         event: 'chat',
@@ -1235,6 +1276,7 @@ export function conectarCanalMapaRealtime(
       });
     },
     sair: () => {
+      inscrito = false;
       void sb.removeChannel(channel);
     },
   };

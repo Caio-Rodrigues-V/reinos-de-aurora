@@ -243,6 +243,7 @@ import {
   assinarChatRealtime,
   buscarPerfilPorNickNuvem,
   conectarCanalMapaRealtime,
+  supabaseConfigurado,
   criarPersonagemNuvem,
   enviarAcaoServidor,
   enviarMensagemChatNuvem,
@@ -381,21 +382,59 @@ export function montarAplicacao(
   }
   const outrosJogadoresMapa = new Map<string, JogadorNoMapaRemoto>();
   const estadoProfissoesUi = criarEstadoProfissoesUi();
+  const idSessaoRealtime = `anon-${Math.random().toString(36).slice(2, 10)}`;
+  const obterIdRealtime = () => estadoNuvemUi.usuario?.id ?? idSessaoRealtime;
   let canalMapaChave: string | null = null;
   let canalMapaConn: ReturnType<typeof conectarCanalMapaRealtime> | null = null;
 
+  function montarPayloadMapaAtual(): JogadorNoMapaRemoto {
+    const statsP = calcularEstatisticas(save.personagem, save.diarioAbates);
+    return {
+      userId: obterIdRealtime(),
+      nick: save.personagem.nome,
+      classe: save.personagem.classe,
+      visual: save.personagem.visualAprendizId,
+      paletaCabelo: save.personagem.paletaCabelo,
+      paletaRoupa: save.personagem.paletaRoupa,
+      visualEquipado: obterVisualEquipamentoPersonagem(
+        save.personagem.equipamentos,
+        Boolean(configJogador.graficos.esconderChapeu)
+      ),
+      cosmeticosEquipados: save.personagem.cosmeticosEquipados,
+      x: save.estadoCaca.jogadorX,
+      y: save.estadoCaca.jogadorY,
+      direcao: 0,
+      anim: save.estadoCaca.jogadorAndando ? 'andar' : 'parado',
+      nivel: save.personagem.nivelBase,
+      titulo: save.personagem.titulo ?? null,
+      hp: save.personagem.hp,
+      hpMax: statsP.hpMaximo,
+      sp: save.personagem.sp,
+      spMax: statsP.spMaximo,
+      guilda: save.personagem.titulo ?? null,
+      alvoMonstroId: save.estadoCaca.alvoMonstroUid
+        ? String(save.estadoCaca.alvoMonstroUid)
+        : null,
+      atualizadoEmMs: performance.now(),
+    };
+  }
+
   function garantirCanalMapa(): void {
-    if (!estadoNuvemUi.usuario) return;
+    if (!supabaseConfigurado() || !configJogador.privacidade.aparecerOnline) return;
+    const meuId = obterIdRealtime();
     const chave = save.estadoCaca.emCidade
       ? '__cidade__'
       : save.estadoCaca.mapaAtualId;
-    if (canalMapaChave === chave) return;
+    const chaveCompleta = `${chave}:${meuId}`;
+    if (canalMapaChave === chaveCompleta) return;
     canalMapaConn?.sair();
     outrosJogadoresMapa.clear();
-    canalMapaChave = chave;
+    canalMapaChave = chaveCompleta;
     canalMapaConn = conectarCanalMapaRealtime(
       chave,
+      meuId,
       (rem) => {
+        if (rem.userId === meuId) return;
         outrosJogadoresMapa.set(rem.userId, {
           ...rem,
           atualizadoEmMs: performance.now(),
@@ -411,7 +450,11 @@ export function montarAplicacao(
             });
           }
         }
-      }
+      },
+      (userId) => {
+        outrosJogadoresMapa.delete(userId);
+      },
+      montarPayloadMapaAtual
     );
   }
 
@@ -3610,38 +3653,11 @@ export function montarAplicacao(
   }, 10000);
 
   window.setInterval(() => {
-    if (!estadoNuvemUi.usuario || !configJogador.privacidade.aparecerOnline) return;
+    if (!supabaseConfigurado() || !configJogador.privacidade.aparecerOnline) return;
     garantirCanalMapa();
-    const statsP = calcularEstatisticas(save.personagem, save.diarioAbates);
-    canalMapaConn?.enviarPosicao({
-      userId: estadoNuvemUi.usuario.id,
-      nick: save.personagem.nome,
-      classe: save.personagem.classe,
-      visual: save.personagem.visualAprendizId,
-      paletaCabelo: save.personagem.paletaCabelo,
-      paletaRoupa: save.personagem.paletaRoupa,
-      visualEquipado: obterVisualEquipamentoPersonagem(
-        save.personagem.equipamentos,
-        Boolean(configJogador.graficos.esconderChapeu)
-      ),
-      cosmeticosEquipados: save.personagem.cosmeticosEquipados,
-      x: save.estadoCaca.jogadorX,
-      y: save.estadoCaca.jogadorY,
-      direcao: 0,
-      anim: save.estadoCaca.jogadorAndando ? 'andar' : 'parado',
-      nivel: save.personagem.nivelBase,
-      titulo: save.personagem.titulo ?? null,
-      hp: save.personagem.hp,
-      hpMax: statsP.hpMaximo,
-      sp: save.personagem.sp,
-      spMax: statsP.spMaximo,
-      guilda: save.personagem.titulo ?? null,
-      alvoMonstroId: save.estadoCaca.alvoMonstroUid
-        ? String(save.estadoCaca.alvoMonstroUid)
-        : null,
-      atualizadoEmMs: performance.now(),
-    });
+    canalMapaConn?.enviarPosicao(montarPayloadMapaAtual());
   }, 500);
+  garantirCanalMapa();
 
   window.setInterval(() => {
     if (estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId) {
