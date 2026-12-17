@@ -94,11 +94,17 @@ export interface PersonagemNuvem {
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
+const realtimeWsUrl =
+  (import.meta.env.VITE_REALTIME_WS_URL as string | undefined)?.trim() ?? '';
 
 let cliente: SupabaseClient | null = null;
 
 export function supabaseConfigurado(): boolean {
   return Boolean(supabaseUrl && supabaseAnonKey);
+}
+
+export function realtimeConfigurado(): boolean {
+  return Boolean(realtimeWsUrl) || supabaseConfigurado();
 }
 
 export function obterSupabase(): SupabaseClient | null {
@@ -1209,6 +1215,82 @@ export function conectarCanalMapaRealtime(
   enviarFala: (nick: string, texto: string) => void;
   sair: () => void;
 } {
+  if (realtimeWsUrl) {
+    let ws: WebSocket | null = null;
+    let fechado = false;
+    let timerReconeccao: number | null = null;
+
+    const conectar = () => {
+      if (fechado) return;
+      try {
+        ws = new WebSocket(realtimeWsUrl);
+      } catch {
+        timerReconeccao = window.setTimeout(conectar, 3000);
+        return;
+      }
+
+      ws.addEventListener('open', () => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const inicial = payloadInicial
+          ? payloadInicial()
+          : ({ userId: meuId } as JogadorNoMapaRemoto);
+        ws.send(JSON.stringify({ tipo: 'entrar', mapaId, player: inicial }));
+      });
+
+      ws.addEventListener('message', (ev) => {
+        let msg: Record<string, unknown> | null = null;
+        try {
+          msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        if (!msg) return;
+        if (msg.tipo === 'estado_sala' && Array.isArray(msg.jogadores)) {
+          for (const j of msg.jogadores as JogadorNoMapaRemoto[]) {
+            if (j && j.userId !== meuId) aoReceber(j);
+          }
+        } else if (msg.tipo === 'pos' && msg.player) {
+          const p = msg.player as JogadorNoMapaRemoto;
+          if (p.userId !== meuId) aoReceber(p);
+        } else if (msg.tipo === 'chat' && msg.nick && msg.texto) {
+          aoReceberFala?.(String(msg.nick), String(msg.texto));
+        } else if (msg.tipo === 'saiu' && msg.userId) {
+          aoRemover?.(String(msg.userId));
+        }
+      });
+
+      ws.addEventListener('close', () => {
+        if (!fechado) {
+          timerReconeccao = window.setTimeout(conectar, 3000);
+        }
+      });
+    };
+
+    conectar();
+
+    return {
+      enviarPosicao: (payload) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ tipo: 'pos', player: payload }));
+        }
+      },
+      enviarFala: (nick, texto) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ tipo: 'chat', nick, texto }));
+        }
+      },
+      sair: () => {
+        fechado = true;
+        if (timerReconeccao !== null) {
+          window.clearTimeout(timerReconeccao);
+          timerReconeccao = null;
+        }
+        ws?.close();
+        ws = null;
+      },
+    };
+  }
+
   const sb = obterSupabase();
   if (!sb) {
     return { enviarPosicao: () => {}, enviarFala: () => {}, sair: () => {} };

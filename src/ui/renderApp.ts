@@ -243,7 +243,7 @@ import {
   assinarChatRealtime,
   buscarPerfilPorNickNuvem,
   conectarCanalMapaRealtime,
-  supabaseConfigurado,
+  realtimeConfigurado,
   criarPersonagemNuvem,
   enviarAcaoServidor,
   enviarMensagemChatNuvem,
@@ -420,7 +420,7 @@ export function montarAplicacao(
   }
 
   function garantirCanalMapa(): void {
-    if (!supabaseConfigurado() || !configJogador.privacidade.aparecerOnline) return;
+    if (!realtimeConfigurado() || !configJogador.privacidade.aparecerOnline) return;
     const meuId = obterIdRealtime();
     const chave = save.estadoCaca.emCidade
       ? '__cidade__'
@@ -3653,7 +3653,7 @@ export function montarAplicacao(
   }, 10000);
 
   window.setInterval(() => {
-    if (!supabaseConfigurado() || !configJogador.privacidade.aparecerOnline) return;
+    if (!realtimeConfigurado() || !configJogador.privacidade.aparecerOnline) return;
     garantirCanalMapa();
     canalMapaConn?.enviarPosicao(montarPayloadMapaAtual());
   }, 500);
