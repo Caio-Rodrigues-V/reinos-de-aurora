@@ -6,6 +6,7 @@ import {
   processarTickCombate,
   selecionarMapa,
 } from './combat';
+import { CATALOGO_CLASSES } from './data/classes';
 import { buscarDefinicaoItem, type SlotEquipamento } from './data/items';
 import { buscarMapaPorId } from './data/maps';
 import { buscarReceitaCraft } from './data/receitas';
@@ -56,6 +57,7 @@ export type AcaoJogo =
   | { tipo: 'trocar_mapa'; mapaId: string }
   | { tipo: 'alternar_caca'; ligar?: boolean }
   | { tipo: 'distribuir_atributo'; atributo: AtributoId }
+  | { tipo: 'distribuir_sugerido_atributos' }
   | { tipo: 'resetar_atributos' }
   | { tipo: 'equipar'; uid: number }
   | { tipo: 'desequipar'; slot: SlotEquipamento }
@@ -262,6 +264,39 @@ export function executarAcaoServidor(
     case 'distribuir_atributo': {
       const res = aumentarAtributo(save.personagem, acao.atributo);
       return { ...res, save };
+    }
+
+    case 'distribuir_sugerido_atributos': {
+      const p = save.personagem;
+      const classeRef =
+        (p.classe === 'aprendiz' || p.classe === 'aprendiz-celeste') &&
+        p.caminhoClassePretendido
+          ? p.caminhoClassePretendido
+          : p.classe;
+      const attrs = CATALOGO_CLASSES[classeRef]?.atributosClasse ?? [
+        'forca',
+        'vitalidade',
+      ];
+      let idx = 0;
+      let gastos = 0;
+      while (idx < 200) {
+        const a = attrs[idx % attrs.length];
+        const res = aumentarAtributo(p, a);
+        if (!res.sucesso) {
+          const outro = attrs[(idx + 1) % attrs.length];
+          if (!aumentarAtributo(p, outro).sucesso) break;
+        }
+        gastos += 1;
+        idx += 1;
+      }
+      return {
+        sucesso: gastos > 0,
+        mensagem:
+          gastos > 0
+            ? `Distribuição sugerida aplicada (${gastos} incremento(s)).`
+            : 'Pontos insuficientes para o próximo incremento sugerido.',
+        save,
+      };
     }
 
     case 'resetar_atributos': {

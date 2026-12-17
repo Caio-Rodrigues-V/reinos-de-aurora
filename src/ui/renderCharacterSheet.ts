@@ -1,3 +1,4 @@
+import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
 import {
   aumentarAtributo,
   aplicarSlotDistribuicao,
@@ -43,15 +44,32 @@ const ROTULOS_ESTATISTICAS: Array<{
   { chave: 'spMaximo', nome: 'SP Máximo' },
 ];
 
+interface FichaDomRefs {
+  atualizar: (p: Personagem) => void;
+}
+
 export function renderizarConteudoFicha(
   container: HTMLElement,
   personagem: Personagem,
   estado: EstadoFichaUi,
   aoAtualizar: () => void,
-  isVip = false
+  isVip = false,
+  aoExecutarAcao?: (acao: AcaoJogo) => Pick<RespostaAcaoServidor, 'sucesso' | 'mensagem'>
 ): void {
-  const stats = calcularEstatisticas(personagem);
+  const existente = container.querySelector('[data-ficha-root="1"]') as
+    | (HTMLElement & { __fichaRefs?: FichaDomRefs })
+    | null;
+  if (existente?.__fichaRefs) {
+    existente.__fichaRefs.atualizar(personagem);
+    return;
+  }
+
+  let personagemAtual = personagem;
+  const stats = calcularEstatisticas(personagemAtual);
   container.innerHTML = '';
+
+  const root = document.createElement('div');
+  root.setAttribute('data-ficha-root', '1');
 
   // Retrato animado do personagem + equipamentos no topo
   const heroCard = document.createElement('div');
@@ -66,8 +84,8 @@ export function renderizarConteudoFicha(
     ctxHero.scale(3, 3);
     desenharAtorNinja(ctxHero, {
       tipo: 'classe',
-      id: personagem.classe,
-      visualAprendizId: personagem.visualAprendizId,
+      id: personagemAtual.classe,
+      visualAprendizId: personagemAtual.visualAprendizId,
       x: 10.5,
       y: 16,
       direcao: 0,
@@ -77,8 +95,8 @@ export function renderizarConteudoFicha(
   }
   const heroInfo = document.createElement('div');
   heroInfo.className = 'sheet-hero-info';
-  const clDef = CATALOGO_CLASSES[personagem.classe];
-  const eqItems = Object.values(personagem.equipamentos ?? {})
+  const clDef = CATALOGO_CLASSES[personagemAtual.classe];
+  const eqItems = Object.values(personagemAtual.equipamentos ?? {})
     .filter((eq): eq is NonNullable<typeof eq> => Boolean(eq))
     .slice(0, 8);
   const eqHtml =
@@ -90,15 +108,24 @@ export function renderizarConteudoFicha(
           })
           .join('')
       : '<span style="font-size:11px;color:#9ca3b8">Sem equipamentos equipados</span>';
-  heroInfo.innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <strong style="font-size:15px;color:#ffd75e">${personagem.nome}</strong>
-      <span class="points-pill">${clDef?.nome ?? personagem.classe} · Nv.${personagem.nivelBase} (Cl.${personagem.nivelClasse})</span>
-    </div>
-    <div class="tooltip-deltas" style="margin-top:4px">${eqHtml}</div>
-  `;
+
+  const heroTitleRow = document.createElement('div');
+  heroTitleRow.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+  const heroNameEl = document.createElement('strong');
+  heroNameEl.style.cssText = 'font-size:15px;color:#ffd75e';
+  heroNameEl.textContent = personagemAtual.nome;
+  const heroLevelPill = document.createElement('span');
+  heroLevelPill.className = 'points-pill';
+  heroLevelPill.textContent = `${clDef?.nome ?? personagemAtual.classe} · Nv.${personagemAtual.nivelBase} (Cl.${personagemAtual.nivelClasse})`;
+  heroTitleRow.append(heroNameEl, heroLevelPill);
+
+  const heroEqWrap = document.createElement('div');
+  heroEqWrap.className = 'tooltip-deltas';
+  heroEqWrap.style.marginTop = '4px';
+  heroEqWrap.innerHTML = eqHtml;
+  heroInfo.append(heroTitleRow, heroEqWrap);
   heroCard.append(canvasHero, heroInfo);
-  container.appendChild(heroCard);
+  root.appendChild(heroCard);
 
   const grid = document.createElement('div');
   grid.className = 'sheet-grid';
@@ -109,18 +136,31 @@ export function renderizarConteudoFicha(
 
   const attrHeader = document.createElement('div');
   attrHeader.className = 'panel-header';
-  attrHeader.innerHTML = `
-    <h2>Atributos</h2>
-    <span class="points-pill">Pontos livres: ${personagem.pontosAtributoLivres}</span>
-  `;
+  const h2Attr = document.createElement('h2');
+  h2Attr.textContent = 'Atributos';
+  const pontosLivresPill = document.createElement('span');
+  pontosLivresPill.className = 'points-pill';
+  pontosLivresPill.textContent = `Pontos livres: ${personagemAtual.pontosAtributoLivres}`;
+  attrHeader.append(h2Attr, pontosLivresPill);
   attrPanel.appendChild(attrHeader);
 
   const attrList = document.createElement('div');
   attrList.className = 'attr-list';
 
+  const attrRefs = new Map<
+    AtributoId,
+    {
+      valNumEl: HTMLSpanElement;
+      classBonusEl: HTMLSpanElement;
+      costEl: HTMLSpanElement;
+      btnPlus: HTMLButtonElement;
+      barFill: HTMLDivElement;
+    }
+  >();
+
   for (const def of DEFINICOES_ATRIBUTOS) {
-    const valor = personagem.atributos[def.id];
-    const simItem = simularIncrementoAtributo(personagem, def.id);
+    const valor = personagemAtual.atributos[def.id];
+    const simItem = simularIncrementoAtributo(personagemAtual, def.id);
 
     const row = document.createElement('div');
     row.className = 'attr-row';
@@ -156,11 +196,13 @@ export function renderizarConteudoFicha(
 
     const valEl = document.createElement('span');
     valEl.className = 'attr-value';
-    const bClasse = bonusAtributoClasse(personagem)[def.id];
-    valEl.innerHTML =
-      bClasse > 0
-        ? `${valor} <span style="color:#8fdc5a;font-size:0.78rem">+${bClasse} (classe)</span>`
-        : String(valor);
+    const bClasse = bonusAtributoClasse(personagemAtual)[def.id];
+    const valNumEl = document.createElement('span');
+    valNumEl.textContent = String(valor);
+    const classBonusEl = document.createElement('span');
+    classBonusEl.style.cssText = 'color:#8fdc5a;font-size:0.78rem;margin-left:4px';
+    classBonusEl.textContent = bClasse > 0 ? `+${bClasse} (classe)` : '';
+    valEl.append(valNumEl, classBonusEl);
 
     const costEl = document.createElement('span');
     costEl.className = 'attr-cost';
@@ -174,10 +216,13 @@ export function renderizarConteudoFicha(
     btnPlus.disabled = !simItem.podeAumentar;
     btnPlus.setAttribute('aria-label', `Aumentar ${def.nome}`);
     btnPlus.addEventListener('click', () => {
-      const res = aumentarAtributo(personagem, def.id);
+      const res = aoExecutarAcao
+        ? aoExecutarAcao({ tipo: 'distribuir_atributo', atributo: def.id })
+        : aumentarAtributo(personagemAtual, def.id);
       estado.atributoFocado = def.id;
       estado.mensagem = res.mensagem;
       estado.erro = !res.sucesso;
+      atualizarValoresEmLugar(personagemAtual);
       aoAtualizar();
     });
 
@@ -187,9 +232,13 @@ export function renderizarConteudoFicha(
     barWrap.className = 'bar-track';
     barWrap.style.cssText = 'grid-column:1 / -1;height:5px;margin-top:3px';
     const pctAttr = Math.min(100, Math.round(((valor + bClasse) / VALOR_MAXIMO_ATRIBUTO) * 100));
-    barWrap.innerHTML = `<div class="bar-fill bar-xp" style="width:${pctAttr}%"></div>`;
+    const barFill = document.createElement('div');
+    barFill.className = 'bar-fill bar-xp';
+    barFill.style.width = `${pctAttr}%`;
+    barWrap.appendChild(barFill);
     row.appendChild(barWrap);
 
+    attrRefs.set(def.id, { valNumEl, classBonusEl, costEl, btnPlus, barFill });
     attrList.appendChild(row);
   }
 
@@ -204,7 +253,7 @@ export function renderizarConteudoFicha(
     const def =
       DEFINICOES_ATRIBUTOS.find((a) => a.id === estado.atributoFocado) ??
       DEFINICOES_ATRIBUTOS[0];
-    const s = simularIncrementoAtributo(personagem, def.id);
+    const s = simularIncrementoAtributo(personagemAtual, def.id);
 
     const deltasHtml = ROTULOS_ESTATISTICAS.filter(
       (item) => s.deltas[item.chave] !== 0
@@ -235,8 +284,8 @@ export function renderizarConteudoFicha(
   actionsRow.className = 'actions-row';
 
   const ehAprendiz =
-    personagem.classe === 'aprendiz' ||
-    personagem.classe === 'aprendiz-celeste';
+    personagemAtual.classe === 'aprendiz' ||
+    personagemAtual.classe === 'aprendiz-celeste';
 
   const btnReset = document.createElement('button');
   btnReset.type = 'button';
@@ -246,52 +295,65 @@ export function renderizarConteudoFicha(
     : 'Reset pago (Aprendiz é grátis)';
   btnReset.disabled = !ehAprendiz;
   btnReset.addEventListener('click', () => {
-    const res = resetarAtributos(personagem);
+    const res = aoExecutarAcao
+      ? aoExecutarAcao({ tipo: 'resetar_atributos' })
+      : resetarAtributos(personagemAtual);
     estado.mensagem = res.mensagem;
     estado.erro = !res.sucesso;
+    atualizarValoresEmLugar(personagemAtual);
     aoAtualizar();
   });
 
   const btnSugerido = document.createElement('button');
   btnSugerido.type = 'button';
   btnSugerido.className =
-    personagem.pontosAtributoLivres > 0
+    personagemAtual.pontosAtributoLivres > 0
       ? 'btn btn-tab active btn-highlight-pulse'
       : 'btn btn-tab active';
   btnSugerido.textContent =
-    personagem.pontosAtributoLivres > 0
-      ? `Distribuir sugerido (${personagem.pontosAtributoLivres})`
+    personagemAtual.pontosAtributoLivres > 0
+      ? `Distribuir sugerido (${personagemAtual.pontosAtributoLivres})`
       : 'Distribuir sugerido';
-  btnSugerido.disabled = personagem.pontosAtributoLivres <= 0;
+  btnSugerido.disabled = personagemAtual.pontosAtributoLivres <= 0;
   btnSugerido.addEventListener('click', () => {
-    const classeRef =
-      (personagem.classe === 'aprendiz' ||
-        personagem.classe === 'aprendiz-celeste') &&
-      personagem.caminhoClassePretendido
-        ? personagem.caminhoClassePretendido
-        : personagem.classe;
-    const attrs =
-      CATALOGO_CLASSES[classeRef]?.atributosClasse ?? [
-        'forca',
-        'vitalidade',
-      ];
-    let idx = 0;
-    let gastos = 0;
-    while (idx < 200) {
-      const a = attrs[idx % attrs.length];
-      const res = aumentarAtributo(personagem, a);
-      if (!res.sucesso) {
-        const outro = attrs[(idx + 1) % attrs.length];
-        if (!aumentarAtributo(personagem, outro).sucesso) break;
+    let res: { sucesso: boolean; mensagem: string };
+    if (aoExecutarAcao) {
+      res = aoExecutarAcao({ tipo: 'distribuir_sugerido_atributos' });
+    } else {
+      const classeRef =
+        (personagemAtual.classe === 'aprendiz' ||
+          personagemAtual.classe === 'aprendiz-celeste') &&
+        personagemAtual.caminhoClassePretendido
+          ? personagemAtual.caminhoClassePretendido
+          : personagemAtual.classe;
+      const attrs =
+        CATALOGO_CLASSES[classeRef]?.atributosClasse ?? [
+          'forca',
+          'vitalidade',
+        ];
+      let idx = 0;
+      let gastos = 0;
+      while (idx < 200) {
+        const a = attrs[idx % attrs.length];
+        const rInc = aumentarAtributo(personagemAtual, a);
+        if (!rInc.sucesso) {
+          const outro = attrs[(idx + 1) % attrs.length];
+          if (!aumentarAtributo(personagemAtual, outro).sucesso) break;
+        }
+        gastos += 1;
+        idx += 1;
       }
-      gastos += 1;
-      idx += 1;
+      res = {
+        sucesso: gastos > 0,
+        mensagem:
+          gastos > 0
+            ? `Distribuição sugerida aplicada (${gastos} incremento(s)).`
+            : 'Pontos insuficientes para o próximo incremento sugerido.',
+      };
     }
-    estado.mensagem =
-      gastos > 0
-        ? `Distribuição sugerida aplicada (${gastos} incremento(s)).`
-        : 'Pontos insuficientes para o próximo incremento sugerido.';
-    estado.erro = gastos === 0;
+    estado.mensagem = res.mensagem;
+    estado.erro = !res.sucesso;
+    atualizarValoresEmLugar(personagemAtual);
     aoAtualizar();
   });
 
@@ -313,16 +375,76 @@ export function renderizarConteudoFicha(
 
   const statsGrid = document.createElement('div');
   statsGrid.className = 'stats-grid';
+  const statsRefs = new Map<keyof EstatisticasDerivadas, HTMLElement>();
   for (const item of ROTULOS_ESTATISTICAS) {
     const div = document.createElement('div');
     div.className = 'stat-item';
-    div.innerHTML = `<span>${item.nome}</span><strong>${stats[item.chave]}${
-      item.sufixo ?? ''
-    }</strong>`;
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = item.nome;
+    const valStrong = document.createElement('strong');
+    valStrong.textContent = `${stats[item.chave]}${item.sufixo ?? ''}`;
+    statsRefs.set(item.chave, valStrong);
+    div.append(labelSpan, valStrong);
     statsGrid.appendChild(div);
   }
   statsPanel.appendChild(statsGrid);
   rightCol.appendChild(statsPanel);
+
+  function atualizarValoresEmLugar(p: Personagem): void {
+    personagemAtual = p;
+    const cl = CATALOGO_CLASSES[p.classe];
+    heroLevelPill.textContent = `${cl?.nome ?? p.classe} · Nv.${p.nivelBase} (Cl.${p.nivelClasse})`;
+    pontosLivresPill.textContent = `Pontos livres: ${p.pontosAtributoLivres}`;
+
+    const bClasseAll = bonusAtributoClasse(p);
+    for (const def of DEFINICOES_ATRIBUTOS) {
+      const ref = attrRefs.get(def.id);
+      if (!ref) continue;
+      const valor = p.atributos[def.id];
+      const bClasse = bClasseAll[def.id];
+      const sim = simularIncrementoAtributo(p, def.id);
+      ref.valNumEl.textContent = String(valor);
+      ref.classBonusEl.textContent = bClasse > 0 ? `+${bClasse} (classe)` : '';
+      ref.costEl.textContent =
+        valor >= VALOR_MAXIMO_ATRIBUTO ? 'Máx (99)' : `Custo: ${sim.custo}`;
+      ref.btnPlus.disabled = !sim.podeAumentar;
+      const pctAttr = Math.min(
+        100,
+        Math.round(((valor + bClasse) / VALOR_MAXIMO_ATRIBUTO) * 100)
+      );
+      ref.barFill.style.width = `${pctAttr}%`;
+    }
+
+    const novosStats = calcularEstatisticas(p);
+    for (const item of ROTULOS_ESTATISTICAS) {
+      const el = statsRefs.get(item.chave);
+      if (el) {
+        el.textContent = `${novosStats[item.chave]}${item.sufixo ?? ''}`;
+      }
+    }
+
+    const ehApr = p.classe === 'aprendiz' || p.classe === 'aprendiz-celeste';
+    btnReset.disabled = !ehApr;
+    btnReset.textContent = ehApr
+      ? 'Resetar atributos (Grátis)'
+      : 'Reset pago (Aprendiz é grátis)';
+    btnSugerido.disabled = p.pontosAtributoLivres <= 0;
+    btnSugerido.className =
+      p.pontosAtributoLivres > 0
+        ? 'btn btn-tab active btn-highlight-pulse'
+        : 'btn btn-tab active';
+    btnSugerido.textContent =
+      p.pontosAtributoLivres > 0
+        ? `Distribuir sugerido (${p.pontosAtributoLivres})`
+        : 'Distribuir sugerido';
+    feedback.className = estado.erro ? 'feedback error' : 'feedback';
+    feedback.textContent = estado.mensagem;
+    renderTooltipOnly();
+  }
+
+  (root as HTMLElement & { __fichaRefs?: FichaDomRefs }).__fichaRefs = {
+    atualizar: atualizarValoresEmLugar,
+  };
 
   const slotsPanel = document.createElement('section');
   slotsPanel.className = 'panel';
@@ -392,5 +514,6 @@ export function renderizarConteudoFicha(
   rightCol.appendChild(slotsPanel);
   grid.appendChild(rightCol);
 
-  container.appendChild(grid);
+  root.appendChild(grid);
+  container.appendChild(root);
 }

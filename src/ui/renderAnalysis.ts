@@ -1,3 +1,4 @@
+import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
 import {
   calcularTaxaUltimos10Min,
   calcularTaxasSessao,
@@ -31,7 +32,8 @@ export function renderizarAnalise(
   aoAtualizar: () => void,
   aoSalvarAgora: () => void,
   aoApagarSave: () => void,
-  aoMostrarResumoDormir: (resumo: ResumoModoDormir) => void
+  aoMostrarResumoDormir: (resumo: ResumoModoDormir) => void,
+  aoExecutarAcao?: (acao: AcaoJogo) => RespostaAcaoServidor
 ): void {
   container.innerHTML = '';
   const agoraMs = Date.now();
@@ -116,7 +118,10 @@ export function renderizarAnalise(
     btnAcordar.className = 'btn btn-tab active';
     btnAcordar.textContent = `Acordar de ${save.modoDormir.mapaNome}`;
     btnAcordar.addEventListener('click', () => {
-      const resumo = finalizarModoDormirSeAtivo(save, Date.now());
+      const resp = aoExecutarAcao ? aoExecutarAcao({ tipo: 'acordar' }) : null;
+      const resumo = resp
+        ? resp.resumoDormir ?? null
+        : finalizarModoDormirSeAtivo(save, Date.now());
       aoSalvarAgora();
       if (resumo) {
         aoMostrarResumoDormir(resumo);
@@ -131,7 +136,9 @@ export function renderizarAnalise(
     btnDormir.textContent = 'Acionar Dormir neste mapa';
     btnDormir.disabled = save.estadoCaca.emCidade || !save.estadoCaca.cacando;
     btnDormir.addEventListener('click', () => {
-      const res = acionarModoDormir(save, Date.now());
+      const res = aoExecutarAcao
+        ? aoExecutarAcao({ tipo: 'dormir' })
+        : acionarModoDormir(save, Date.now());
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
       if (res.sucesso) {

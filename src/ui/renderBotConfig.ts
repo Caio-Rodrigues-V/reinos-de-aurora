@@ -1,3 +1,4 @@
+import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
 import {
   carregarPerfilBot,
   clonarDadosBot,
@@ -82,7 +83,8 @@ export function renderizarConfiguracaoBot(
   config: ConfiguracaoBot,
   ui: EstadoBotUi,
   aoAtualizar: () => void,
-  aoFecharParaCaca: () => void
+  aoFecharParaCaca: () => void,
+  aoExecutarAcao?: (acao: AcaoJogo) => RespostaAcaoServidor
 ): void {
   container.innerHTML = '';
 
@@ -776,6 +778,9 @@ export function renderizarConfiguracaoBot(
   btnSalvar.textContent = 'Salvar';
   btnSalvar.addEventListener('click', () => {
     aplicarRascunho(config, ui.rascunho);
+    if (aoExecutarAcao) {
+      aoExecutarAcao({ tipo: 'atualizar_bot', dados: clonarDadosBot(config) });
+    }
     ui.mensagem = 'Configuração do bot salva.';
     ui.erro = false;
     aoAtualizar();
@@ -787,7 +792,12 @@ export function renderizarConfiguracaoBot(
   btnSalvarIniciar.textContent = 'Salvar e iniciar';
   btnSalvarIniciar.addEventListener('click', () => {
     aplicarRascunho(config, ui.rascunho);
-    const res = definirBotLigado(personagem, estadoCaca, config, true);
+    if (aoExecutarAcao) {
+      aoExecutarAcao({ tipo: 'atualizar_bot', dados: clonarDadosBot(config) });
+    }
+    const res = aoExecutarAcao
+      ? aoExecutarAcao({ tipo: 'alternar_caca', ligar: true })
+      : definirBotLigado(personagem, estadoCaca, config, true);
     ui.mensagem = res.mensagem;
     ui.erro = !res.sucesso;
     if (res.sucesso) {

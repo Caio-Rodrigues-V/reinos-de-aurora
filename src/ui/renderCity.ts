@@ -1,3 +1,4 @@
+import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
 import type { NpcCidade } from '../game/data/cidade';
 import type { EstadoCaca } from '../game/combat';
 import { ITENS_LOJA_SELOS, comprarComSelos } from '../game/contracts';
@@ -82,7 +83,8 @@ export function renderizarCidade(
   diarioAbates?: Record<string, number>,
   npcAtivo?: NpcCidade | null,
   aoEntrarTorre?: () => void,
-  aoAnunciarRefino?: (nomeItem: string, nivelRefino: number) => void
+  aoAnunciarRefino?: (nomeItem: string, nivelRefino: number) => void,
+  aoExecutarAcao?: (acao: AcaoJogo) => RespostaAcaoServidor
 ): void {
   container.innerHTML = '';
 
@@ -124,12 +126,18 @@ export function renderizarCidade(
   btnSellAll.className = 'btn';
   btnSellAll.textContent = 'Vender todos os materiais (exceto minérios)';
   btnSellAll.addEventListener('click', () => {
-    const res = venderTodosMateriais(personagem);
-    ui.mensagem =
-      res.quantidade > 0
-        ? `Vendeu ${res.quantidade} materiais por ${res.coroas} Coroas.`
-        : 'Nenhum material comum para vender.';
-    ui.erro = false;
+    if (aoExecutarAcao) {
+      const res = aoExecutarAcao({ tipo: 'vender_materiais' });
+      ui.mensagem = res.mensagem;
+      ui.erro = !res.sucesso;
+    } else {
+      const res = venderTodosMateriais(personagem);
+      ui.mensagem =
+        res.quantidade > 0
+          ? `Vendeu ${res.quantidade} materiais por ${res.coroas} Coroas.`
+          : 'Nenhum material comum para vender.';
+      ui.erro = false;
+    }
     aoAtualizar();
   });
   sellAllRow.appendChild(btnSellAll);
@@ -164,7 +172,9 @@ export function renderizarCidade(
     btnComprar1.textContent = 'Comprar 1';
     btnComprar1.disabled = personagem.coroas < def.valorCompra;
     btnComprar1.addEventListener('click', () => {
-      const res = comprarItemLoja(personagem, itemId, 1);
+      const res = aoExecutarAcao
+        ? aoExecutarAcao({ tipo: 'comprar', itemId, quantidade: 1 })
+        : comprarItemLoja(personagem, itemId, 1);
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
       if (res.sucesso) tocarSomUiComprar();
@@ -180,7 +190,9 @@ export function renderizarCidade(
       btnComprar5.textContent = 'x5';
       btnComprar5.disabled = personagem.coroas < def.valorCompra * 5;
       btnComprar5.addEventListener('click', () => {
-        const res = comprarItemLoja(personagem, itemId, 5);
+        const res = aoExecutarAcao
+          ? aoExecutarAcao({ tipo: 'comprar', itemId, quantidade: 5 })
+          : comprarItemLoja(personagem, itemId, 5);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         if (res.sucesso) tocarSomUiComprar();
@@ -493,8 +505,14 @@ export function renderizarCidade(
         personagem.coroas < req.custoCoroas ||
         contarItemPorId(personagem, req.minerioId) < 1;
       btnRefinar.addEventListener('click', () => {
-        const res = refinarItem(personagem, itemAlvo.uid, estadoCaca.seed);
-        estadoCaca.seed = res.proximaSeed;
+        let res: { sucesso: boolean; mensagem: string };
+        if (aoExecutarAcao) {
+          res = aoExecutarAcao({ tipo: 'refinar', uid: itemAlvo.uid });
+        } else {
+          const rRef = refinarItem(personagem, itemAlvo.uid, estadoCaca.seed);
+          estadoCaca.seed = rRef.proximaSeed;
+          res = rRef;
+        }
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         ui.ultimoRefinoFx = {

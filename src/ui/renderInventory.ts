@@ -1,3 +1,4 @@
+import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
 import { encaixarCartaNoEquipamento } from '../game/cards';
 import { iconeItem } from '../game/data/itemIcones';
 import {
@@ -99,7 +100,8 @@ export function renderizarMochila(
   armazem: ItemNaMochila[] = [],
   isVip = false,
   aoCacarAqui?: (mapaId: string, monstroId: string) => void,
-  aoLerProjeto?: (uid: number) => { sucesso: boolean; mensagem: string }
+  aoLerProjeto?: (uid: number) => { sucesso: boolean; mensagem: string },
+  aoExecutarAcao?: (acao: AcaoJogo) => RespostaAcaoServidor
 ): void {
   container.innerHTML = '';
   fecharMenuContexto();
@@ -146,7 +148,9 @@ export function renderizarMochila(
         });
       } else {
         addAcao('Usar', () => {
-          const res = usarConsumivel(personagem, item.uid);
+          const res = aoExecutarAcao
+            ? aoExecutarAcao({ tipo: 'usar_consumivel', uid: item.uid })
+            : usarConsumivel(personagem, item.uid);
           ui.mensagem = res.mensagem;
           ui.erro = !res.sucesso;
           aoAtualizar();
@@ -155,7 +159,9 @@ export function renderizarMochila(
     }
     if (item.categoria === 'equipamento') {
       addAcao('Equipar', () => {
-        const res = equiparItem(personagem, item.uid);
+        const res = aoExecutarAcao
+          ? aoExecutarAcao({ tipo: 'equipar', uid: item.uid })
+          : equiparItem(personagem, item.uid);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();
@@ -209,7 +215,9 @@ export function renderizarMochila(
     addAcao(
       'Vender 1',
       () => {
-        const res = venderItemMochila(personagem, item.uid, 1);
+        const res = aoExecutarAcao
+          ? aoExecutarAcao({ tipo: 'vender', uid: item.uid, quantidade: 1 })
+          : venderItemMochila(personagem, item.uid, 1);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();
@@ -301,7 +309,9 @@ export function renderizarMochila(
       const raw = ev.dataTransfer?.getData('text/plain') ?? '';
       if (raw.startsWith('bag:')) {
         const uid = Number(raw.slice(4));
-        const res = equiparItem(personagem, uid);
+        const res = aoExecutarAcao
+          ? aoExecutarAcao({ tipo: 'equipar', uid })
+          : equiparItem(personagem, uid);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();
@@ -344,7 +354,9 @@ export function renderizarMochila(
       `;
       vincularTooltipItem(slotEl, eq.itemId, personagem, isVip, aoCacarAqui, eq);
       slotEl.addEventListener('click', () => {
-        const res = desequiparSlot(personagem, pos.slot);
+        const res = aoExecutarAcao
+          ? aoExecutarAcao({ tipo: 'desequipar', slot: pos.slot })
+          : desequiparSlot(personagem, pos.slot);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         aoAtualizar();
@@ -377,7 +389,9 @@ export function renderizarMochila(
     const raw = ev.dataTransfer?.getData('text/plain') ?? '';
     if (raw.startsWith('eq:')) {
       const slot = raw.slice(3) as SlotEquipamento;
-      const res = desequiparSlot(personagem, slot);
+      const res = aoExecutarAcao
+        ? aoExecutarAcao({ tipo: 'desequipar', slot })
+        : desequiparSlot(personagem, slot);
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
       aoAtualizar();
@@ -465,7 +479,9 @@ export function renderizarMochila(
         def.slotEquipamento === 'acessorio' ? 'acessorio1' : def.slotEquipamento;
       const atual = personagem.equipamentos[slotAlvo];
       if (!atual || pontuar(item) > pontuar(atual)) {
-        const res = equiparItem(personagem, item.uid);
+        const res = aoExecutarAcao
+          ? aoExecutarAcao({ tipo: 'equipar', uid: item.uid })
+          : equiparItem(personagem, item.uid);
         if (res.sucesso) equipou += 1;
       }
     }

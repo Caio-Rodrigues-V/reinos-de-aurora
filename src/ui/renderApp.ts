@@ -1,4 +1,5 @@
 import type { AcaoJogo } from '../game/actions';
+import { criarFilaAcoesController } from '../game/actionQueue';
 import {
   DURACAO_TICK_MS,
   MAPA_ALTURA,
@@ -91,7 +92,6 @@ import {
   buscarMascotePorId,
   buscarMascotePorMonstroId,
 } from '../game/pets';
-import { usarConsumivel } from '../game/inventory';
 import { CATALOGO_MISSOES, resgatarRecompensaMissao } from '../game/missions';
 import { proximoHorarioChefeMundo } from '../game/worldBoss';
 import { obterEventoMundoAtual } from '../game/data/rates';
@@ -749,22 +749,82 @@ export function montarAplicacao(
     moverJogadorParaCelula(save.estadoCaca, celX, celY);
   });
 
-  function despacharAcaoServidor(acao: AcaoJogo): void {
-    if (!estadoNuvemUi.usuario || !estadoNuvemUi.personagemAtivoId) return;
-    void enviarAcaoServidor(estadoNuvemUi.personagemAtivoId, acao).then(
-      (resp) => {
-        if (!resp) return;
-        save = resp.save;
-        if (resp.resumoDormir) {
-          resumoDormir = resp.resumoDormir;
-        }
-        estadoNuvemUi.ultimoSyncTexto = `Servidor: ${new Date().toLocaleTimeString(
-          'pt-BR'
-        )}`;
-        salvarJogoLocal(save);
-        render();
+  let ponteiroSobreJanela = false;
+  let janelaSuja = false;
+
+  const filaAcoesCtrl = criarFilaAcoesController({
+    obterSave: () => save,
+    definirSave: (novoSave) => {
+      save = novoSave;
+      salvarJogoLocal(save);
+    },
+    estaLogado: () =>
+      Boolean(estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId),
+    enviarServidor: (acao) =>
+      enviarAcaoServidor(estadoNuvemUi.personagemAtivoId!, acao),
+    aoErroServidor: (msg) => {
+      adicionarToast(msg, 'mais');
+    },
+    aoSyncTexto: () => {
+      estadoNuvemUi.ultimoSyncTexto = `Servidor: ${new Date().toLocaleTimeString(
+        'pt-BR'
+      )}`;
+    },
+    aoAtualizarUi: () => {
+      atualizarHud();
+      if (janelaAtiva !== null) {
+        atualizarJanelaAtiva();
       }
-    );
+    },
+  });
+
+  function executarAcaoJogo(acao: AcaoJogo) {
+    return filaAcoesCtrl.executarAcaoJogo(acao);
+  }
+
+  function atualizarJanelaAtiva(): void {
+    if (janelaAtiva === null) return;
+    const win = container.querySelector('.game-window') as HTMLElement | null;
+    const winBody = win?.querySelector('.game-window-body') as HTMLElement | null;
+    if (!win || !winBody) return;
+
+    const ativo = document.activeElement;
+    const focoEmInputNaJanela =
+      ativo !== null &&
+      win.contains(ativo) &&
+      (ativo instanceof HTMLInputElement ||
+        ativo instanceof HTMLSelectElement ||
+        ativo instanceof HTMLTextAreaElement);
+
+    if (ponteiroSobreJanela || focoEmInputNaJanela) {
+      janelaSuja = true;
+      return;
+    }
+
+    janelaSuja = false;
+
+    // Preservar scroll de todos os elementos roláveis dentro da janela
+    const todos = [winBody, ...Array.from(winBody.querySelectorAll('*'))] as HTMLElement[];
+    const scrolls = todos.map((el) => ({
+      top: el.scrollTop,
+      left: el.scrollLeft,
+    }));
+    const idFocado =
+      ativo instanceof HTMLElement && win.contains(ativo) ? ativo.id : '';
+
+    renderizarConteudoJanela(winBody);
+
+    const todosDepois = [
+      winBody,
+      ...Array.from(winBody.querySelectorAll('*')),
+    ] as HTMLElement[];
+    for (let i = 0; i < Math.min(scrolls.length, todosDepois.length); i += 1) {
+      if (scrolls[i].top > 0) todosDepois[i].scrollTop = scrolls[i].top;
+      if (scrolls[i].left > 0) todosDepois[i].scrollLeft = scrolls[i].left;
+    }
+    if (idFocado) {
+      document.getElementById(idFocado)?.focus();
+    }
   }
 
   function alternarJanela(alvo: JanelaAtiva): void {
@@ -808,7 +868,9 @@ export function montarAplicacao(
           it.itemId === 'pocao-hp-media' ||
           it.itemId === 'pocao-hp-grande'
       );
-      const res = itHp ? usarConsumivel(personagem, itHp.uid) : null;
+      const res = itHp
+        ? executarAcaoJogo({ tipo: 'usar_consumivel', uid: itHp.uid })
+        : null;
       if (!res?.sucesso && estadoCaca.pocoesHp > 0) {
         const stats = calcularEstatisticas(personagem);
         estadoCaca.pocoesHp -= 1;
@@ -818,7 +880,9 @@ export function montarAplicacao(
       return;
     }
     const itSp = personagem.mochila.find((it) => it.itemId === 'pocao-sp-menor');
-    const res = itSp ? usarConsumivel(personagem, itSp.uid) : null;
+    const res = itSp
+      ? executarAcaoJogo({ tipo: 'usar_consumivel', uid: itSp.uid })
+      : null;
     if (!res?.sucesso && estadoCaca.pocoesSp > 0) {
       const stats = calcularEstatisticas(personagem);
       estadoCaca.pocoesSp -= 1;
@@ -979,7 +1043,8 @@ export function montarAplicacao(
         (uid) => {
           if (!save.receitasConhecidas) save.receitasConhecidas = [];
           return aprenderProjeto(personagem, save.receitasConhecidas, uid);
-        }
+        },
+        executarAcaoJogo
       );
     } else if (janelaAtiva === 'habilidades') {
       renderizarHabilidades(
@@ -996,7 +1061,9 @@ export function montarAplicacao(
         },
         save.isVip,
         cacarAqui,
-        (acao) => despacharAcaoServidor(acao)
+        (acao) => {
+          executarAcaoJogo(acao);
+        }
       );
     } else if (janelaAtiva === 'codice') {
       renderizarCodiceClasses(
@@ -1007,7 +1074,7 @@ export function montarAplicacao(
         (mapaId) => {
           selecionarMapa(personagem, estadoCaca, mapaId);
           renderizadorMapa.limparParaNovoMapa();
-          despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId });
+          executarAcaoJogo({ tipo: 'trocar_mapa', mapaId });
           janelaAtiva = null;
           render();
         }
@@ -1018,7 +1085,8 @@ export function montarAplicacao(
         personagem,
         estadoFicha,
         render,
-        save.isVip
+        save.isVip,
+        executarAcaoJogo
       );
     } else if (janelaAtiva === 'cartas') {
       renderizarCartas(body, personagem, estadoCartasUi, render, save.isVip);
@@ -1033,7 +1101,8 @@ export function montarAplicacao(
         () => {
           janelaAtiva = null;
           render();
-        }
+        },
+        executarAcaoJogo
       );
     } else if (janelaAtiva === 'cidade') {
       if (!save.torre) save.torre = criarEstadoTorrePadrao();
@@ -1061,7 +1130,8 @@ export function montarAplicacao(
           if (estadoNuvemUi.usuario) {
             void enviarMensagemChatNuvem('global', 'Anúncio', msg);
           }
-        }
+        },
+        executarAcaoJogo
       );
     } else if (janelaAtiva === 'missoes_dia') {
       if (!save.missoesDoDia) {
@@ -1175,7 +1245,7 @@ export function montarAplicacao(
             return;
           }
           renderizadorMapa.limparParaNovoMapa();
-          despacharAcaoServidor({ tipo: 'trocar_mapa', mapaId: mapa.id });
+          executarAcaoJogo({ tipo: 'trocar_mapa', mapaId: mapa.id });
           janelaAtiva = null;
           render();
         });
@@ -1409,7 +1479,8 @@ export function montarAplicacao(
           },
           (resumo) => {
             resumoDormir = resumo;
-          }
+          },
+          executarAcaoJogo
         );
       } else if (subAbaMais === 'enciclopedia') {
         renderizarEnciclopedia(
@@ -2053,10 +2124,9 @@ export function montarAplicacao(
     btnHunt.disabled = estadoCaca.ticksRecuperacaoRestantes > 0;
     btnHunt.textContent = estadoCaca.cacando ? 'Parar Bot' : 'Caçar';
     btnHunt.addEventListener('click', () => {
-      alternarCaca(personagem, estadoCaca, configBot, save.analise, Date.now());
-      despacharAcaoServidor({
+      executarAcaoJogo({
         tipo: 'alternar_caca',
-        ligar: estadoCaca.cacando,
+        ligar: !estadoCaca.cacando,
       });
       render();
     });
@@ -2772,6 +2842,16 @@ export function montarAplicacao(
         janelaAtiva !== ultimaJanelaRenderizada
           ? 'game-window janela-abrindo'
           : 'game-window';
+      win.addEventListener('pointerenter', () => {
+        ponteiroSobreJanela = true;
+      });
+      win.addEventListener('pointerleave', () => {
+        ponteiroSobreJanela = false;
+        if (janelaSuja) {
+          janelaSuja = false;
+          atualizarJanelaAtiva();
+        }
+      });
       if (janelaPos) {
         win.style.left = `${janelaPos.x}px`;
         win.style.top = `${janelaPos.y}px`;
@@ -3592,7 +3672,12 @@ export function montarAplicacao(
     const { houveTick, mudancaEstrutural } = avancarLogica(agoraPerfMs);
     if (!document.hidden) {
       if (mudancaEstrutural) {
-        render();
+        if (janelaAtiva !== null) {
+          atualizarHud();
+          atualizarJanelaAtiva();
+        } else {
+          render();
+        }
         ultimoHudMs = agoraPerfMs;
       } else if (houveTick && agoraPerfMs - ultimoHudMs >= 200) {
         atualizarHud();
@@ -3664,7 +3749,11 @@ export function montarAplicacao(
   garantirCanalMapa();
 
   window.setInterval(() => {
-    if (estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId) {
+    if (
+      estadoNuvemUi.usuario &&
+      estadoNuvemUi.personagemAtivoId &&
+      !filaAcoesCtrl.temAcoesPendentes()
+    ) {
       const charId = estadoNuvemUi.personagemAtivoId;
       const resumoSync = {
         mapaId: save.estadoCaca.mapaAtualId,
@@ -3677,18 +3766,21 @@ export function montarAplicacao(
         nivelClasse: save.personagem.nivelClasse,
       };
       void sincronizarPersonagemNuvem(charId, save, resumoSync).then((res) => {
+        if (filaAcoesCtrl.temAcoesPendentes()) return;
         if (res.sucesso && res.saveServidor) {
           save = res.saveServidor;
           estadoNuvemUi.ultimoSyncTexto = `Servidor: ${new Date().toLocaleTimeString(
             'pt-BR'
           )}`;
           salvarJogoLocal(save);
-          render();
+          atualizarHud();
+          atualizarJanelaAtiva();
         } else if (!res.sucesso && res.saveServidor) {
           save = res.saveServidor;
           adicionarToast(`Sync recusado: ${res.mensagem}`, 'mais');
           salvarJogoLocal(save);
-          render();
+          atualizarHud();
+          atualizarJanelaAtiva();
         }
       });
     }

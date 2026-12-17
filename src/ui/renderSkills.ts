@@ -630,7 +630,9 @@ export function renderizarHabilidades(
       btnConcluir.className = 'btn btn-tab active';
       btnConcluir.textContent = 'Concluir Prova';
       btnConcluir.addEventListener('click', () => {
-        const res = concluirProvaClasse(personagem);
+        const res = aoExecutarAcao
+          ? (aoExecutarAcao({ tipo: 'concluir_prova' }) as unknown as { sucesso: boolean; mensagem: string })
+          : concluirProvaClasse(personagem);
         ui.rascunho = criarRascunhoHabilidades(personagem);
         ui.abaClasseId = personagem.classe;
         ui.mensagem = res.mensagem;
@@ -694,7 +696,9 @@ export function renderizarHabilidades(
         btnIniciar.textContent = 'Escolher';
         btnIniciar.disabled = !checagem.pode;
         btnIniciar.addEventListener('click', () => {
-          const res = iniciarProvaClasse(personagem, cId);
+          const res = aoExecutarAcao
+            ? (aoExecutarAcao({ tipo: 'iniciar_prova', classeAlvoId: cId }) as unknown as { sucesso: boolean; mensagem: string })
+            : iniciarProvaClasse(personagem, cId);
           ui.mensagem = res.mensagem;
           ui.erro = !res.sucesso;
           aoAtualizar();
@@ -756,7 +760,9 @@ export function renderizarHabilidades(
     btnConf.className = 'btn btn-tab active';
     btnConf.textContent = 'Confirmar Renascimento';
     btnConf.addEventListener('click', () => {
-      const res = executarRenascer(personagem);
+      const res = aoExecutarAcao
+        ? (aoExecutarAcao({ tipo: 'renascer' }) as unknown as { sucesso: boolean; mensagem: string })
+        : executarRenascer(personagem);
       ui.confirmarRenascer = false;
       ui.rascunho = criarRascunhoHabilidades(personagem);
       ui.abaClasseId = personagem.classe;
