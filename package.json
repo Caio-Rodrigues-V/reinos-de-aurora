@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "start": "node server/index.mjs",
     "test": "vitest run --exclude src/game/__tests__/balance.test.ts",
     "balance": "vitest run src/game/__tests__/balance.test.ts"
   },
@@ -17,6 +18,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "ws": "^8.18.0"
   }
 }

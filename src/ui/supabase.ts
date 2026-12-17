@@ -94,8 +94,21 @@ export interface PersonagemNuvem {
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
-const realtimeWsUrl =
-  (import.meta.env.VITE_REALTIME_WS_URL as string | undefined)?.trim() ?? '';
+const realtimeWsUrl = (() => {
+  const envUrl =
+    (import.meta.env.VITE_REALTIME_WS_URL as string | undefined)?.trim() ?? '';
+  if (envUrl) return envUrl;
+  if (typeof window !== 'undefined' && window.location.host) {
+    const isLocal =
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
+    if (!isLocal || !supabaseUrl) {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${window.location.host}/ws`;
+    }
+  }
+  return '';
+})();
 
 let cliente: SupabaseClient | null = null;
 

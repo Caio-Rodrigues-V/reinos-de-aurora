@@ -1,7 +1,31 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 
 const PORT = Number(process.env.PORT || 8080);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(__dirname, '..', 'dist');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+};
 
 // mapaId -> Map<userId, { ws, player }>
 const salas = new Map();
@@ -46,9 +70,35 @@ function sairDaSala(ws) {
   ws._auroraMeta = null;
 }
 
+function servirArquivoEstatico(reqPath, res) {
+  if (!fs.existsSync(DIST_DIR)) {
+    res.writeHead(404);
+    res.end('dist/ nao encontrado');
+    return;
+  }
+  const limpo = decodeURIComponent(reqPath.split('?')[0]);
+  const relativo = limpo === '/' ? 'index.html' : limpo.replace(/^\/+/, '');
+  let alvo = path.resolve(DIST_DIR, relativo);
+  if (!alvo.startsWith(DIST_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+  if (!fs.existsSync(alvo) || fs.statSync(alvo).isDirectory()) {
+    alvo = path.join(DIST_DIR, 'index.html');
+  }
+  const ext = path.extname(alvo).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream',
+  });
+  fs.createReadStream(alvo).pipe(res);
+}
+
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  if (req.url === '/health' || req.url === '/') {
+  const urlPath = (req.url ?? '/').split('?')[0];
+
+  if (urlPath === '/health') {
     let totalOnline = 0;
     for (const sala of salas.values()) totalOnline += sala.size;
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -62,8 +112,8 @@ const server = http.createServer((req, res) => {
     );
     return;
   }
-  res.writeHead(404);
-  res.end('Not found');
+
+  servirArquivoEstatico(req.url ?? '/', res);
 });
 
 const wss = new WebSocketServer({ server });
@@ -142,5 +192,5 @@ const pingInterval = setInterval(() => {
 wss.on('close', () => clearInterval(pingInterval));
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Reinos de Aurora Realtime WS ouvindo na porta ${PORT}`);
+  console.log(`Reinos de Aurora (HTTP + WS) ouvindo na porta ${PORT}`);
 });
