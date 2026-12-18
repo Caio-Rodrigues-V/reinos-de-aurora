@@ -1985,9 +1985,7 @@ export function montarAplicacao(
 
     const btnSom = document.createElement('button');
     btnSom.type = 'button';
-    btnSom.className = 'btn';
-    btnSom.style.padding = '3px 8px';
-    btnSom.style.fontSize = '0.75rem';
+    btnSom.className = 'btn-icone btn-sm-text';
     btnSom.textContent = estaMudo() ? 'Mudo' : 'Som';
     btnSom.addEventListener('click', () => {
       definirMudo(!estaMudo());
@@ -1996,9 +1994,7 @@ export function montarAplicacao(
     const btnConfig = document.createElement('button');
     btnConfig.id = 'btn-hud-config';
     btnConfig.type = 'button';
-    btnConfig.className = 'btn';
-    btnConfig.style.padding = '3px 7px';
-    btnConfig.style.fontSize = '0.8rem';
+    btnConfig.className = 'btn-icone';
     btnConfig.title = 'Configurações (Esc)';
     btnConfig.textContent = '⚙';
     btnConfig.addEventListener('click', () => alternarJanela('configuracoes'));
@@ -2127,8 +2123,8 @@ export function montarAplicacao(
         rowT.innerHTML = `<div style="min-width:0"><div style="font-weight:700;color:#f4efe6">${it.titulo}</div><div style="color:#9aa6c8">${it.texto}</div></div>`;
         const btnIr = document.createElement('button');
         btnIr.type = 'button';
-        btnIr.className = 'btn';
-        btnIr.style.cssText = 'font-size:10px;padding:2px 6px;flex-shrink:0';
+        btnIr.className = 'btn-icone btn-sm-text';
+        btnIr.style.flexShrink = '0';
         btnIr.textContent = 'Ir →';
         btnIr.addEventListener('click', () => {
           selecionarMapa(personagem, estadoCaca, it.mapaId);
@@ -3102,8 +3098,8 @@ export function montarAplicacao(
 
       const btnClose = document.createElement('button');
       btnClose.type = 'button';
-      btnClose.className = 'btn';
-      btnClose.style.padding = '2px 8px';
+      btnClose.className =
+        window.innerWidth <= 768 ? 'btn-icone btn-sm-text' : 'btn-icone btn-close';
       btnClose.textContent = window.innerWidth <= 768 ? '← Voltar' : 'X';
       btnClose.addEventListener('click', () => {
         janelaAtiva = null;

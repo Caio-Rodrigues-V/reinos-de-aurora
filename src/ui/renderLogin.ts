@@ -319,7 +319,7 @@ export function renderizarTelaLogin(
       });
       const btnVerSenha = document.createElement('button');
       btnVerSenha.type = 'button';
-      btnVerSenha.className = 'btn btn-plus';
+      btnVerSenha.className = 'btn-icone';
       btnVerSenha.setAttribute('aria-label', 'Mostrar senha');
       btnVerSenha.textContent = '👁';
       btnVerSenha.addEventListener('click', () => {
@@ -376,8 +376,7 @@ export function renderizarTelaLogin(
       const btnEsqueci = document.createElement('button');
       btnEsqueci.type = 'button';
       btnEsqueci.id = 'btn-esqueci-senha';
-      btnEsqueci.className = 'btn';
-      btnEsqueci.style.fontSize = '12px';
+      btnEsqueci.className = 'btn-link';
       btnEsqueci.textContent = 'Esqueci minha senha';
       btnEsqueci.addEventListener('click', () => {
         ui.modoEsqueciSenha = true;
