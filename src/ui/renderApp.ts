@@ -2360,7 +2360,7 @@ export function montarAplicacao(
       const avisoVisitante = document.createElement('div');
       avisoVisitante.id = 'banner-visitante';
       avisoVisitante.style.cssText =
-        'position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;background:rgba(13,11,18,0.88);border:1px solid rgba(255,215,94,0.35);font-size:12px;color:#ffd75e;white-space:nowrap;';
+        'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;background:rgba(16,22,38,0.92);border:1px solid var(--border);font-size:12px;color:var(--gold);white-space:nowrap;max-width:calc(100vw - 16px);';
       avisoVisitante.innerHTML = `<span>Seu progresso fica só neste navegador</span>`;
       const btnSalvarConta = document.createElement('button');
       btnSalvarConta.type = 'button';
