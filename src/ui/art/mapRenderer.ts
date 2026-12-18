@@ -9,7 +9,7 @@ import {
   montarFiltroPaleta,
   type TipoFxNinja,
 } from '../../game/data/arte';
-import { NPCS_CIDADE } from '../../game/data/cidade';
+import { NPCS_CIDADE, PREDIOS_CIDADE } from '../../game/data/cidade';
 import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeItem } from '../../game/data/itemIcones';
 import { obterVisualEquipamentoPersonagem } from '../../game/data/items';
@@ -803,8 +803,43 @@ export class RenderizadorMapa60fps {
       });
     }
 
-    // 3) Monstros vivos (ou NPCs quando em cidade)
+    // 3) Monstros vivos (ou Prédios + NPCs quando em cidade)
     if (estado.emCidade) {
+      for (const predio of PREDIOS_CIDADE) {
+        const px = Math.round(predio.x - camRenderX);
+        const py = Math.round(predio.y - camRenderY);
+        entidades.push({
+          y: predio.y,
+          desenhar: () => {
+            const imgPredio = obterImagemUrl(predio.imagem);
+            if (!imgPredio) return;
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.globalAlpha = 0.35;
+            ctx.fillStyle = '#080e1d';
+            ctx.beginPath();
+            ctx.ellipse(
+              px,
+              py + 1,
+              Math.round(predio.w * 0.42),
+              Math.round(predio.w * 0.12),
+              0,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.drawImage(
+              imgPredio,
+              Math.round(px - predio.w / 2),
+              Math.round(py - predio.h),
+              predio.w,
+              predio.h
+            );
+            ctx.restore();
+          },
+        });
+      }
       for (const npc of NPCS_CIDADE) {
         const nx = Math.round(npc.x - camRenderX);
         const ny = Math.round(npc.y - camRenderY);

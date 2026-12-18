@@ -159,6 +159,28 @@ export const NPCS_CIDADE: NpcCidade[] = [
   },
 ];
 
+export interface PredioCidade {
+  id: string;
+  nome: string;
+  imagem: string;
+  /** Centro horizontal (x) e base inferior (y) no mundo 1024x640 */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  colisaoH: number;
+}
+
+export const PREDIOS_CIDADE: PredioCidade[] = [
+  { id: 'loja', nome: 'Loja', imagem: '/assets/cidade/predio-loja.png', x: 400, y: 248, w: 68, h: 64, colisaoH: 34 },
+  { id: 'torre', nome: 'Torre Infinita', imagem: '/assets/cidade/predio-torre.png', x: 512, y: 246, w: 64, h: 72, colisaoH: 36 },
+  { id: 'ferreiro', nome: 'Ferreiro', imagem: '/assets/cidade/predio-ferreiro.png', x: 620, y: 248, w: 68, h: 64, colisaoH: 34 },
+  { id: 'mestre-caca', nome: 'Mestre de Caça', imagem: '/assets/cidade/predio-mestre-caca.png', x: 400, y: 372, w: 68, h: 64, colisaoH: 34 },
+  { id: 'mestre-classes', nome: 'Mestre de Classes', imagem: '/assets/cidade/predio-mestre-classes.png', x: 512, y: 372, w: 68, h: 64, colisaoH: 34 },
+  { id: 'guarda-volumes', nome: 'Guarda-Volumes', imagem: '/assets/cidade/predio-guarda-volumes.png', x: 620, y: 372, w: 64, h: 60, colisaoH: 32 },
+  { id: 'fonte-central', nome: 'Fonte Central', imagem: '/assets/cidade/fonte-central.png', x: 512, y: 318, w: 46, h: 42, colisaoH: 26 },
+];
+
 export interface ObstaculoCidade {
   nome: string;
   x: number;
@@ -167,15 +189,13 @@ export interface ObstaculoCidade {
   h: number;
 }
 
-export const OBSTACULOS_CIDADE: ObstaculoCidade[] = [
-  { nome: 'Loja', x: 368, y: 204, w: 64, h: 48 },
-  { nome: 'Torre Infinita', x: 488, y: 188, w: 48, h: 64 },
-  { nome: 'Ferreiro', x: 596, y: 204, w: 48, h: 48 },
-  { nome: 'Mestre de Caça', x: 368, y: 326, w: 64, h: 48 },
-  { nome: 'Mestre de Classes', x: 480, y: 326, w: 64, h: 48 },
-  { nome: 'Guarda-Volumes', x: 596, y: 326, w: 48, h: 48 },
-  { nome: 'Fonte Central', x: 494, y: 282, w: 36, h: 36 },
-];
+export const OBSTACULOS_CIDADE: ObstaculoCidade[] = PREDIOS_CIDADE.map((p) => ({
+  nome: p.nome,
+  x: Math.round(p.x - p.w / 2),
+  y: Math.round(p.y - p.colisaoH),
+  w: p.w,
+  h: p.colisaoH,
+}));
 
 export function celulaBloqueadaNaCidade(celX: number, celY: number): boolean {
   const px = celX * 16 + 8;
