@@ -1430,6 +1430,10 @@ select:focus {
     flex: 1;
   }
 
+  .hud-menu-desktop-only {
+    display: none;
+  }
+
   .game-window {
     inset: 0 !important;
     top: 0 !important;

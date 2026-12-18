@@ -334,7 +334,6 @@ export function montarAplicacao(
 
   let janelaAtiva: JanelaAtiva | null = null;
   let npcPendenteCidade: NpcCidade | null = null;
-  let menuMobileAberto = false;
   let subAbaMais: SubAbaMais = 'analise';
   let configJogador: ConfiguracoesJogador = carregarConfiguracoesLocais();
   const estadoConfigUi = criarEstadoConfigUi();
@@ -1786,6 +1785,9 @@ export function montarAplicacao(
     const charRow = document.createElement('div');
     charRow.className = 'hud-char-row';
 
+    const portraitWrap = document.createElement('div');
+    portraitWrap.className = 'hud-portrait-wrap';
+
     const portrait = document.createElement('img');
     portrait.src = arteClasse.faceset;
     portrait.alt = classe.nome;
@@ -1796,6 +1798,12 @@ export function montarAplicacao(
       perfilAlvoSave = null;
       alternarJanela('perfil');
     });
+
+    const portraitFrame = document.createElement('img');
+    portraitFrame.src = `${import.meta.env.BASE_URL}assets/ui/ui_moldura_retrato.png`;
+    portraitFrame.alt = '';
+    portraitFrame.className = 'hud-portrait-frame';
+    portraitWrap.append(portrait, portraitFrame);
 
     const charMeta = document.createElement('div');
     charMeta.className = 'hud-char-meta';
@@ -1829,30 +1837,51 @@ export function montarAplicacao(
         charMeta.appendChild(petRow);
       }
     }
-    charRow.append(portrait, charMeta);
+    charRow.append(portraitWrap, charMeta);
 
     const bars = document.createElement('div');
     bars.className = 'hud-bars';
+    const baseUiUrl = `${import.meta.env.BASE_URL}assets/ui/`;
     bars.innerHTML = `
       <div class="hud-bar-row">
-        <span>HP</span>
-        <div class="bar-track"><div id="hud-hp-bar" class="bar-fill bar-hp" style="width:${hpPct}%"></div></div>
-        <strong id="hud-hp-text">${personagem.hp}/${stats.hpMaximo}</strong>
+        <div class="bar-track">
+          <div id="hud-hp-bar" class="bar-fill bar-hp" style="width:${hpPct}%"></div>
+        </div>
+        <img class="hud-bar-frame" src="${baseUiUrl}ui_moldura_barra_hp.png" alt="" />
+        <div class="hud-bar-overlay-text">
+          <span>HP</span>
+          <strong id="hud-hp-text" class="hud-bar-values">${personagem.hp}/${stats.hpMaximo}</strong>
+        </div>
       </div>
       <div class="hud-bar-row">
-        <span>SP</span>
-        <div class="bar-track"><div id="hud-sp-bar" class="bar-fill bar-sp" style="width:${spPct}%"></div></div>
-        <strong id="hud-sp-text">${personagem.sp}/${stats.spMaximo}</strong>
+        <div class="bar-track">
+          <div id="hud-sp-bar" class="bar-fill bar-sp" style="width:${spPct}%"></div>
+        </div>
+        <img class="hud-bar-frame" src="${baseUiUrl}ui_moldura_barra_sp.png" alt="" />
+        <div class="hud-bar-overlay-text">
+          <span>SP</span>
+          <strong id="hud-sp-text" class="hud-bar-values">${personagem.sp}/${stats.spMaximo}</strong>
+        </div>
       </div>
       <div class="hud-bar-row">
-        <span>XP</span>
-        <div class="bar-track"><div id="hud-xp-base-bar" class="bar-fill bar-xp" style="width:${xpBasePct}%"></div></div>
-        <strong id="hud-xp-base-text">${xpBasePct}%</strong>
+        <div class="bar-track">
+          <div id="hud-xp-base-bar" class="bar-fill bar-xp" style="width:${xpBasePct}%"></div>
+        </div>
+        <img class="hud-bar-frame" src="${baseUiUrl}ui_moldura_barra_xp.png" alt="" />
+        <div class="hud-bar-overlay-text">
+          <span>XP</span>
+          <strong id="hud-xp-base-text" class="hud-bar-values">${xpBasePct}%</strong>
+        </div>
       </div>
       <div class="hud-bar-row">
-        <span>Cl.</span>
-        <div class="bar-track"><div id="hud-xp-classe-bar" class="bar-fill bar-job" style="width:${xpClassePct}%"></div></div>
-        <strong id="hud-xp-classe-text">${xpClassePct}%</strong>
+        <div class="bar-track">
+          <div id="hud-xp-classe-bar" class="bar-fill bar-job" style="width:${xpClassePct}%"></div>
+        </div>
+        <img class="hud-bar-frame" src="${baseUiUrl}ui_moldura_barra_xp.png" alt="" />
+        <div class="hud-bar-overlay-text">
+          <span>Cl.</span>
+          <strong id="hud-xp-classe-text" class="hud-bar-values">${xpClassePct}%</strong>
+        </div>
       </div>
     `;
     const zoneBuff = document.createElement('div');
@@ -1861,6 +1890,20 @@ export function montarAplicacao(
       'display:none;align-items:center;gap:5px;margin-top:4px;padding:3px 7px;border-radius:4px;font-size:11px;font-weight:700;border:1px solid rgba(255,215,94,0.45);background:rgba(13,11,18,0.78);color:#ffd75e';
     topLeft.append(charRow, bars, zoneBuff);
     viewport.appendChild(topLeft);
+
+    // Nome do mapa no topo centro (01_hud_ficha.jpg)
+    const topCenter = document.createElement('div');
+    topCenter.className = 'hud-top-center';
+    const mapBanner = document.createElement('div');
+    mapBanner.className = 'hud-map-banner';
+    const mapaAtualNome = estadoCaca.emCidade
+      ? 'Cidade de Aurora'
+      : estadoCaca.emTorre
+        ? 'Torre Estelar'
+        : buscarMapaPorId(estadoCaca.mapaAtualId).nome;
+    mapBanner.innerHTML = `<span class="hud-map-title">${mapaAtualNome}</span>`;
+    topCenter.appendChild(mapBanner);
+    viewport.appendChild(topCenter);
 
     const currenciesHud = document.createElement('section');
     currenciesHud.id = 'hud-currencies';
@@ -2239,104 +2282,75 @@ export function montarAplicacao(
       render();
     });
 
-    bottomCenter.append(slotsWrap, btnHunt, btnIrCidade);
+    const huntActionsRow = document.createElement('div');
+    huntActionsRow.className = 'hunt-actions';
+    huntActionsRow.append(btnHunt, btnIrCidade);
+
+    bottomCenter.append(huntActionsRow, slotsWrap);
     viewport.appendChild(bottomCenter);
 
-    // 6) Embaixo, à direita: barra compacta em 2 grupos (Personagem | Mundo)
-    const bottomRight = document.createElement('nav');
-    bottomRight.className = `hud-box hud-bottom-right hud-bottom-right-grouped${
-      menuMobileAberto ? '' : ' mobile-collapsed'
-    }`;
-    const btnMobileMenu = document.createElement('button');
-    btnMobileMenu.id = 'btn-mobile-menu-toggle';
-    btnMobileMenu.type = 'button';
-    btnMobileMenu.className = 'btn hud-mobile-menu-toggle';
-    btnMobileMenu.setAttribute('aria-label', 'Abrir menu');
-    btnMobileMenu.textContent = menuMobileAberto ? '✕' : '☰';
-    btnMobileMenu.addEventListener('click', () => {
-      menuMobileAberto = !menuMobileAberto;
-      render();
-    });
-    bottomRight.appendChild(btnMobileMenu);
-    const grupoPersonagem: Array<{
+    // 6) Navegação inferior (Véu Arcano: mask-image nos ícones de public/assets/ui/)
+    const bottomNav = document.createElement('nav');
+    bottomNav.className = 'hud-bottom-nav';
+    const uiBase = `${import.meta.env.BASE_URL}assets/ui/`;
+    const itensNav: Array<{
       id: JanelaAtiva;
       label: string;
       atalho?: string;
-      icon: string;
+      iconMask: string;
+      dataIcone?: string;
+      mobileVisivel?: boolean;
     }> = [
-      { id: 'mochila', label: 'Mochila', atalho: 'I', icon: ICONES_HUD_NINJA.mochila },
-      { id: 'habilidades', label: 'Skills', atalho: 'K', icon: ICONES_HUD_NINJA.habilidades },
-      { id: 'ficha', label: 'Ficha', atalho: 'P', icon: ICONES_HUD_NINJA.ficha },
-      { id: 'cartas', label: 'Cartas', icon: ICONES_HUD_NINJA.cartas },
-      { id: 'codice', label: 'Wiki', atalho: 'C', icon: ICONES_HUD_NINJA.mais },
-    ];
-    const grupoMundo: Array<{
-      id: JanelaAtiva;
-      label: string;
-      atalho?: string;
-      icon: string;
-    }> = [
-      { id: 'mapas', label: 'Mapas', atalho: 'M', icon: ICONES_HUD_NINJA.mapas },
-      { id: 'bot', label: 'Bot', atalho: 'B', icon: ICONES_HUD_NINJA.bot },
-      { id: 'cidade', label: 'Cidade', icon: ICONES_HUD_NINJA.cidade },
-      { id: 'mercado', label: 'Mercado', icon: ICONES_HUD_NINJA.mercado },
-      { id: 'social', label: 'Social', icon: ICONES_HUD_NINJA.social },
-      { id: 'mais', label: 'Mais', icon: ICONES_HUD_NINJA.mais },
+      { id: 'ficha', label: 'Ficha', atalho: 'P', iconMask: `${uiBase}icone_menu_ficha.png`, mobileVisivel: true },
+      { id: 'habilidades', label: 'Skills', atalho: 'K', iconMask: `${uiBase}icone_menu_skills.png`, mobileVisivel: true },
+      { id: 'mochila', label: 'Mochila', atalho: 'I', iconMask: `${uiBase}icone_menu_mochila.png`, mobileVisivel: true },
+      { id: 'cartas', label: 'Cartas', iconMask: `${uiBase}icone_menu_cartas.png` },
+      { id: 'mapas', label: 'Mapas', atalho: 'M', iconMask: `${uiBase}icone_menu_mapas.png`, mobileVisivel: true },
+      { id: 'mercado', label: 'Mercado', iconMask: `${uiBase}icone_menu_mercado.png` },
+      { id: 'social', label: 'Social', iconMask: `${uiBase}icone_menu_social.png` },
+      { id: 'bot', label: 'Bot', atalho: 'B', iconMask: `${uiBase}icone_menu_configuracoes.png`, dataIcone: 'icone_hunt' },
+      { id: 'cidade', label: 'Cidade', iconMask: `${uiBase}icone_menu_mapas.png`, dataIcone: 'icone_cidade' },
+      { id: 'mais', label: 'Mais', iconMask: `${uiBase}icone_menu_mais.png`, mobileVisivel: true },
     ];
     const badges = calcularBadgesHud();
-    const criarGrupoMenu = (
-      tituloGrupo: string,
-      itens: typeof grupoPersonagem
-    ) => {
-      const grp = document.createElement('div');
-      grp.className = 'hud-menu-group';
-      grp.setAttribute('aria-label', tituloGrupo);
-      for (const item of itens) {
-        const b = document.createElement('button');
-        b.id = `hud-btn-${item.id}`;
-        b.type = 'button';
-        b.className =
-          janelaAtiva === item.id ? 'hud-menu-btn active' : 'hud-menu-btn';
-        b.title = item.atalho
-          ? `${item.label} (${item.atalho})`
-          : item.label;
-        const qtdBadge = badges[item.id] ?? 0;
-        b.innerHTML = `<img src="${item.icon}" alt="${item.label}" width="32" height="32" style="image-rendering:pixelated"/><span>${item.label}</span>${
-          qtdBadge > 0
-            ? `<span id="hud-badge-${item.id}" class="hud-badge">${qtdBadge}</span>`
-            : `<span id="hud-badge-${item.id}" class="hud-badge" style="display:none">0</span>`
-        }`;
-        b.addEventListener('click', () => {
-          npcAtivoCidade = null;
-          if (item.id === 'cidade') {
-            estadoCaca.emCidade = true;
-            estadoCaca.emTorre = false;
-            estadoCaca.cacando = false;
-            configBot.ligado = false;
-            estadoCaca.alvoMonstroUid = null;
-            estadoCaca.jogadorX = 512;
-            estadoCaca.jogadorY = 330;
-            estadoCaca.jogadorAnteriorX = 512;
-            estadoCaca.jogadorAnteriorY = 330;
-            estadoCaca.acaoAtualBot = 'Na praça da Cidade de Aurora';
-            janelaAtiva = null;
-            menuMobileAberto = false;
-            renderizadorMapa.limparParaNovoMapa();
-            render();
-            return;
-          }
-          menuMobileAberto = false;
-          alternarJanela(item.id);
-        });
-        grp.appendChild(b);
-      }
-      return grp;
-    };
-    bottomRight.append(
-      criarGrupoMenu('Personagem', grupoPersonagem),
-      criarGrupoMenu('Mundo', grupoMundo)
-    );
-    viewport.appendChild(bottomRight);
+    for (const item of itensNav) {
+      const b = document.createElement('button');
+      b.id = `hud-btn-${item.id}`;
+      b.type = 'button';
+      b.className = `${janelaAtiva === item.id ? 'hud-menu-btn active' : 'hud-menu-btn'}${
+        item.mobileVisivel ? ' hud-menu-mobile-item' : ' hud-menu-desktop-only'
+      }`;
+      b.title = item.atalho ? `${item.label} (${item.atalho})` : item.label;
+      if (item.dataIcone) b.setAttribute('data-icone', item.dataIcone);
+      const qtdBadge = badges[item.id] ?? 0;
+      b.innerHTML = `<span class="hud-menu-icon" style="--menu-icon-url:url('${item.iconMask}')"></span><span>${item.label}</span>${
+        qtdBadge > 0
+          ? `<span id="hud-badge-${item.id}" class="hud-menu-badge">${qtdBadge}</span>`
+          : `<span id="hud-badge-${item.id}" class="hud-menu-badge" style="display:none">0</span>`
+      }`;
+      b.addEventListener('click', () => {
+        npcAtivoCidade = null;
+        if (item.id === 'cidade') {
+          estadoCaca.emCidade = true;
+          estadoCaca.emTorre = false;
+          estadoCaca.cacando = false;
+          configBot.ligado = false;
+          estadoCaca.alvoMonstroUid = null;
+          estadoCaca.jogadorX = 512;
+          estadoCaca.jogadorY = 330;
+          estadoCaca.jogadorAnteriorX = 512;
+          estadoCaca.jogadorAnteriorY = 330;
+          estadoCaca.acaoAtualBot = 'Na praça da Cidade de Aurora';
+          janelaAtiva = null;
+          renderizadorMapa.limparParaNovoMapa();
+          render();
+          return;
+        }
+        alternarJanela(item.id);
+      });
+      bottomNav.appendChild(b);
+    }
+    viewport.appendChild(bottomNav);
 
     // Aviso fixo para visitante durante o jogo
     if (

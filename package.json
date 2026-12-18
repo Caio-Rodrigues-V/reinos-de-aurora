@@ -9,7 +9,7 @@
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/index.mjs",
     "preview": "vite preview",
     "start": "node dist-server/index.mjs",
-    "test": "vitest run --exclude src/game/__tests__/balance.test.ts --exclude e2e/**",
+    "test": "vitest run --no-file-parallelism --exclude src/game/__tests__/balance.test.ts --exclude e2e/**",
     "test:e2e": "playwright test",
     "balance": "vitest run src/game/__tests__/balance.test.ts"
   },
