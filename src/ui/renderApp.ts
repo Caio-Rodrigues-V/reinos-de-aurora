@@ -2419,7 +2419,7 @@ export function montarAplicacao(
 
     // 5) Embaixo, no centro: barra de atalhos 1..9 + poções + botão Ligar/Desligar Bot
     const bottomCenter = document.createElement('section');
-    bottomCenter.className = 'hud-box hud-bottom-center';
+    bottomCenter.className = 'hud-bottom-center';
 
     const slotsWrap = document.createElement('div');
     slotsWrap.className = 'hud-hotbar-slots';
@@ -2508,7 +2508,7 @@ export function montarAplicacao(
       : 'btn btn-hunt';
     btnHunt.style.padding = '8px 12px';
     btnHunt.disabled = estadoCaca.ticksRecuperacaoRestantes > 0;
-    btnHunt.textContent = estadoCaca.cacando ? 'Parar Bot' : 'Caçar';
+    btnHunt.textContent = estadoCaca.cacando ? 'Parar' : 'Caçar';
     btnHunt.addEventListener('click', () => {
       executarAcaoJogo({
         tipo: 'alternar_caca',
@@ -2546,7 +2546,11 @@ export function montarAplicacao(
 
     const huntActionsRow = document.createElement('div');
     huntActionsRow.className = 'hunt-actions';
-    huntActionsRow.append(btnHunt, btnIrCidade);
+    if (estadoCaca.emCidade) {
+      huntActionsRow.appendChild(btnIrCidade);
+    } else {
+      huntActionsRow.appendChild(btnHunt);
+    }
 
     bottomCenter.append(huntActionsRow, slotsWrap);
     viewport.appendChild(bottomCenter);
