@@ -22,6 +22,46 @@ body {
   height: 100%;
 }
 
+.auth-fullscreen-stage {
+  position: relative;
+  width: 100vw;
+  min-height: 100dvh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(167, 139, 250, 0.18), transparent 45%),
+    radial-gradient(circle at 80% 30%, rgba(54, 221, 233, 0.16), transparent 42%),
+    radial-gradient(circle at 50% 85%, rgba(67, 52, 111, 0.35), transparent 55%),
+    linear-gradient(180deg, #070c1a 0%, #0d152b 55%, #080e1d 100%);
+}
+
+.auth-logo {
+  font-family: var(--font-title);
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 700;
+  line-height: 1.12;
+  color: var(--text);
+  text-shadow: 0 2px 18px rgba(54, 221, 233, 0.35);
+  letter-spacing: 0.03em;
+  text-align: center;
+  margin: 0;
+}
+
+.auth-fullscreen-stage .game-window {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+  max-height: calc(100dvh - 120px) !important;
+  width: min(560px, 100%);
+}
+
 .game-viewport {
   position: relative;
   width: 100vw;
