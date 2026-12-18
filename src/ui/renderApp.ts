@@ -2169,6 +2169,9 @@ export function montarAplicacao(
     topCenter.appendChild(mapBanner);
     viewport.appendChild(topCenter);
 
+    const topRightCol = document.createElement('div');
+    topRightCol.className = 'hud-right-column';
+
     const currenciesHud = document.createElement('section');
     currenciesHud.id = 'hud-currencies';
     currenciesHud.className = 'hud-box hud-currencies';
@@ -2184,7 +2187,7 @@ export function montarAplicacao(
         <span class="hud-currency-mini" title="Almas Estelares">✦ <strong id="hud-almas-val">${personagem.almasEstelares ?? 0}</strong></span>
       </div>
     `;
-    viewport.appendChild(currenciesHud);
+    topRightCol.appendChild(currenciesHud);
 
     if (grupoAtivo && grupoAtivo.membros.length > 0) {
       const partyWrap = document.createElement('div');
@@ -2330,14 +2333,12 @@ export function montarAplicacao(
     }
 
     topRight.append(trRow, minimap, miniPills, statusBot);
-    viewport.appendChild(topRight);
+    topRightCol.appendChild(topRight);
 
-    // Rastreador de missões (até 3) à direita
+    // Rastreador de missões (até 3) abaixo do minimapa com margem de 8 px
     const tracker = document.createElement('section');
     tracker.id = 'hud-quest-tracker';
-    tracker.className = 'hud-box';
-    tracker.style.cssText =
-      'position:absolute;top:218px;right:10px;width:210px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;z-index:18;font-size:11px';
+    tracker.className = 'hud-box hud-quest-tracker';
     const itensTracker: Array<{ titulo: string; texto: string; mapaId: string }> = [];
     for (let i = 0; i < DIALOGOS_HISTORIA.length && itensTracker.length < 2; i += 1) {
       const dlg = DIALOGOS_HISTORIA[i];
@@ -2400,8 +2401,9 @@ export function montarAplicacao(
         rowT.appendChild(btnIr);
         tracker.appendChild(rowT);
       }
-      viewport.appendChild(tracker);
+      topRightCol.appendChild(tracker);
     }
+    viewport.appendChild(topRightCol);
 
     // 4) Canto inferior esquerdo: log de combate pequeno e semitransparente
     const bottomLeft = document.createElement('div');

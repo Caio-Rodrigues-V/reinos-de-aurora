@@ -903,7 +903,7 @@ select:focus {
   letter-spacing: 0.02em;
 }
 
-.hud-top-right {
+.hud-right-column {
   position: absolute;
   top: var(--hud-margin);
   right: var(--hud-margin);
@@ -914,6 +914,25 @@ select:focus {
   gap: var(--space-2);
 }
 
+.hud-top-right {
+  position: static;
+  width: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.hud-quest-tracker {
+  position: static;
+  width: 210px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--size-sm);
+}
+
 .hud-top-right-row {
   display: flex;
   align-items: center;
@@ -921,12 +940,10 @@ select:focus {
 }
 
 .hud-currencies {
-  position: absolute;
-  top: var(--hud-margin);
-  right: 204px;
-  z-index: var(--z-hud);
+  position: static;
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   background: var(--panel-deep);
