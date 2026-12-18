@@ -107,12 +107,12 @@ export function renderizarConteudoFicha(
             return `<span class="delta-chip" style="padding:2px 5px;display:inline-flex;align-items:center;gap:4px"><img src="${iconeItem(eq.itemId)}" width="16" height="16" style="image-rendering:pixelated" alt="" />${defI?.nome ?? eq.itemId}${eq.nivelRefino > 0 ? ` +${eq.nivelRefino}` : ''}</span>`;
           })
           .join('')
-      : '<span style="font-size:11px;color:#9ca3b8">Sem equipamentos equipados</span>';
+      : '<span style="font-size:12px;color:var(--text-muted)">Sem equipamentos equipados</span>';
 
   const heroTitleRow = document.createElement('div');
   heroTitleRow.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap';
   const heroNameEl = document.createElement('strong');
-  heroNameEl.style.cssText = 'font-size:15px;color:#ffd75e';
+  heroNameEl.style.cssText = 'font-family:var(--font-title);font-size:16px;color:var(--gold)';
   heroNameEl.textContent = personagemAtual.nome;
   const heroLevelPill = document.createElement('span');
   heroLevelPill.className = 'points-pill';
@@ -176,6 +176,7 @@ export function renderizarConteudoFicha(
 
     const tag = document.createElement('span');
     tag.className = 'attr-tag';
+    tag.setAttribute('data-icone', `icone_${def.sigla.toLowerCase()}`);
     tag.textContent = def.sigla;
 
     const nomeEl = document.createElement('span');

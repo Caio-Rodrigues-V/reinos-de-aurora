@@ -204,6 +204,9 @@ describe('3A & 3B: Auth no WebSocket, persistência após reconexão e carga', (
       });
     }
 
+    // Warmup JIT antes da medição do orçamento de 50 ms
+    processarTickSessao(sessoes[0], Date.now());
+
     const t0 = performance.now();
     const agora = Date.now();
     for (const s of sessoes) {
