@@ -22,9 +22,11 @@ export interface NpcCidade {
   y: number;
   sheet: string;
   faceset: string;
+  sprite?: string;
 }
 
 const BASE_CHAR = '/assets/ninja/Actor/Character';
+const BASE_NPC = '/assets/npcs';
 
 export const NPCS_CIDADE: NpcCidade[] = [
   {
@@ -36,6 +38,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 260,
     sheet: `${BASE_CHAR}/EggBoy/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/EggBoy/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-mercador-bruno.png`,
   },
   {
     id: 'ferreiro',
@@ -46,6 +49,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 260,
     sheet: `${BASE_CHAR}/Knight/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Knight/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-ferreiro-kael.png`,
   },
   {
     id: 'selos',
@@ -56,6 +60,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 382,
     sheet: `${BASE_CHAR}/Hunter/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Hunter/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-mestre-de-caca.png`,
   },
   {
     id: 'torre',
@@ -66,6 +71,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 260,
     sheet: `${BASE_CHAR}/KnightGold/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/KnightGold/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-guardia-da-torre.png`,
   },
   {
     id: 'classes',
@@ -76,6 +82,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 382,
     sheet: `${BASE_CHAR}/FighterWhite/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/FighterWhite/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-mestre-de-classes.png`,
   },
   {
     id: 'armazem',
@@ -86,6 +93,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 382,
     sheet: `${BASE_CHAR}/Inspector/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Inspector/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-guarda-volumes.png`,
   },
   {
     id: 'masmorras',
@@ -96,6 +104,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 260,
     sheet: `${BASE_CHAR}/Samurai/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Samurai/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-guardiao-das-masmorras.png`,
   },
   {
     id: 'mentor-espadachim',
@@ -106,6 +115,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 290,
     sheet: `${BASE_CHAR}/RedGladiator/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/RedGladiator/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-comandante-valerius.png`,
   },
   {
     id: 'mentor-arcanista',
@@ -116,6 +126,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 350,
     sheet: `${BASE_CHAR}/SorcererBlack/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/SorcererBlack/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-arquimaga-lyra.png`,
   },
   {
     id: 'mentor-batedor',
@@ -126,6 +137,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 290,
     sheet: `${BASE_CHAR}/NinjaLeaf/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/NinjaLeaf/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-patrulheiro-kaelen.png`,
   },
   {
     id: 'mentor-trapaceiro',
@@ -136,6 +148,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 350,
     sheet: `${BASE_CHAR}/NinjaMasked/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/NinjaMasked/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-sombra-vesper.png`,
   },
   {
     id: 'mentor-clerigo',
@@ -146,6 +159,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 382,
     sheet: `${BASE_CHAR}/Monk2/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Monk2/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-sacerdote-alden.png`,
   },
   {
     id: 'mentor-mercador',
@@ -156,6 +170,7 @@ export const NPCS_CIDADE: NpcCidade[] = [
     y: 382,
     sheet: `${BASE_CHAR}/Noble/SpriteSheet.png`,
     faceset: `${BASE_CHAR}/Noble/Faceset.png`,
+    sprite: `${BASE_NPC}/npc-conselheiro-aurelius.png`,
   },
 ];
 

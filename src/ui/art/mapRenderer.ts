@@ -846,16 +846,31 @@ export class RenderizadorMapa60fps {
         entidades.push({
           y: npc.y,
           desenhar: () => {
-            const imgNpc = obterImagemUrl(npc.sheet);
-            if (imgNpc) {
+            const imgNovo = npc.sprite ? obterImagemUrl(npc.sprite) : null;
+            if (imgNovo) {
+              const resp = 1.02 + 0.02 * Math.sin(((agoraMs / 1000 + npc.x * 0.1) * Math.PI * 2) / 1.6);
               ctx.save();
-              ctx.fillStyle = 'rgba(13, 11, 18, 0.42)';
+              ctx.fillStyle = 'rgba(8, 14, 29, 0.42)';
               ctx.beginPath();
-              ctx.ellipse(nx, ny + 5, 6, 2.5, 0, 0, Math.PI * 2);
+              ctx.ellipse(nx, ny + 5, 6.5, 2.5, 0, 0, Math.PI * 2);
               ctx.fill();
               ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(imgNpc, 0, 0, 16, 16, nx - 8, ny - 10, 16, 16);
+              ctx.translate(nx, ny + 6);
+              ctx.scale(1, resp);
+              ctx.drawImage(imgNovo, -9, -18, 18, 18);
               ctx.restore();
+            } else {
+              const imgNpc = obterImagemUrl(npc.sheet);
+              if (imgNpc) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(13, 11, 18, 0.42)';
+                ctx.beginPath();
+                ctx.ellipse(nx, ny + 5, 6, 2.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(imgNpc, 0, 0, 16, 16, nx - 8, ny - 10, 16, 16);
+                ctx.restore();
+              }
             }
             ctx.save();
             ctx.translate(nx, ny - 13);
