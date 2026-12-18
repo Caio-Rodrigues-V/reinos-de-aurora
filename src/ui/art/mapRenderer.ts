@@ -37,7 +37,9 @@ import {
   type Direcao4,
 } from './ninjaArt';
 
-export const ZOOM_MAPA_NINJA = 4.375; // 16px no mundo = 70px na tela (referencia-alvo)
+export function calcularZoomMundo(canvasW: number, canvasH: number): number {
+  return Math.max(canvasH / MAPA_ALTURA, canvasW / MAPA_LARGURA);
+}
 
 interface GolpeAnimacao {
   inicioMs: number;
@@ -98,6 +100,7 @@ interface EntidadeOrdenavel {
 export class RenderizadorMapa60fps {
   private camX = 0;
   private camY = 0;
+  private zoomAtual = 1.5;
   private cameraInicializada = false;
   private ultimoDesenhoMs = 0;
   private ultimoEventoId = 0;
@@ -354,6 +357,10 @@ export class RenderizadorMapa60fps {
     );
   }
 
+  obterZoomAtual(): number {
+    return this.zoomAtual;
+  }
+
   obterCamera(): { camX: number; camY: number } {
     return { camX: this.camX, camY: this.camY };
   }
@@ -397,8 +404,10 @@ export class RenderizadorMapa60fps {
       estado.jogadorAnteriorY +
       (estado.jogadorY - estado.jogadorAnteriorY) * tInterp;
 
-    const viewMundoW = canvas.width / ZOOM_MAPA_NINJA;
-    const viewMundoH = canvas.height / ZOOM_MAPA_NINJA;
+    const zoomMundo = calcularZoomMundo(canvas.width, canvas.height);
+    this.zoomAtual = zoomMundo;
+    const viewMundoW = canvas.width / zoomMundo;
+    const viewMundoH = canvas.height / zoomMundo;
 
     const alvoCamX = Math.max(
       0,
@@ -438,7 +447,7 @@ export class RenderizadorMapa60fps {
     ctx.save();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
-    ctx.scale(ZOOM_MAPA_NINJA, ZOOM_MAPA_NINJA);
+    ctx.scale(this.zoomAtual, this.zoomAtual);
 
     const mapaAtual = buscarMapaPorId(estado.mapaAtualId);
     const cenarioId = estado.emCidade ? 'cidade-aurora' : mapaAtual.id;
@@ -636,7 +645,7 @@ export class RenderizadorMapa60fps {
         }
         ctx.save();
         ctx.translate(zx + 4, zy + 10);
-        ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+        ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
         ctx.font = '700 11px "Nunito", sans-serif';
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#0d0b12';
@@ -702,7 +711,7 @@ export class RenderizadorMapa60fps {
           ctx.restore();
           ctx.save();
           ctx.translate(sx, sy - 6);
-          ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+          ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
           ctx.font = '700 11px "Nunito", sans-serif';
           ctx.textAlign = 'center';
           ctx.lineJoin = 'round';
@@ -876,7 +885,7 @@ export class RenderizadorMapa60fps {
             }
             ctx.save();
             ctx.translate(nx, ny - 13);
-            ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+            ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
             ctx.font = '700 11px "Nunito", sans-serif';
             ctx.textAlign = 'center';
             ctx.lineJoin = 'round';
@@ -1056,7 +1065,7 @@ export class RenderizadorMapa60fps {
           if (mostrarNomes) {
             ctx.save();
             ctx.translate(sx, sy + 11);
-            ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+            ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
             ctx.font = '700 11px "Nunito", sans-serif';
             ctx.textAlign = 'center';
             ctx.lineJoin = 'round';
@@ -1113,7 +1122,7 @@ export class RenderizadorMapa60fps {
             if (agoraMs < this.petCoracaoAteMs) {
               ctx.save();
               ctx.translate(petX, petY - 12 - ((this.petCoracaoAteMs - agoraMs) < 1200 ? 0 : 1));
-              ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+              ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
               ctx.font = '700 13px "Nunito", sans-serif';
               ctx.textAlign = 'center';
               ctx.fillStyle = '#ff6b8b';
@@ -1126,7 +1135,7 @@ export class RenderizadorMapa60fps {
                 const emote = emotes[Math.floor(agoraMs / 9500) % emotes.length];
                 ctx.save();
                 ctx.translate(petX, petY - 11);
-                ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+                ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
                 ctx.fillStyle = 'rgba(20, 17, 30, 0.88)';
                 ctx.strokeStyle = '#ffd75e';
                 ctx.lineWidth = 1.5;
@@ -1226,7 +1235,7 @@ export class RenderizadorMapa60fps {
           : personagem.nome;
         ctx.save();
         ctx.translate(jx, jy - 13);
-        ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+        ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
         ctx.font = '700 12px "Nunito", sans-serif';
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
@@ -1332,7 +1341,7 @@ export class RenderizadorMapa60fps {
             if (mostrarNomes) {
               ctx.save();
               ctx.translate(rx, ry - 13);
-              ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+              ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
               ctx.font = '700 11px "Nunito", sans-serif';
               ctx.textAlign = 'center';
               ctx.lineJoin = 'round';
@@ -1353,7 +1362,7 @@ export class RenderizadorMapa60fps {
             if (rem.fala && rem.falaAteMs && agoraMs < rem.falaAteMs) {
               ctx.save();
               ctx.translate(rx, ry - 22);
-              ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+              ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
               ctx.font = '600 10px "Nunito", sans-serif';
               const wBal = Math.min(140, Math.max(36, ctx.measureText(rem.fala).width + 12));
               ctx.fillStyle = 'rgba(13, 11, 18, 0.9)';
@@ -1545,7 +1554,7 @@ export class RenderizadorMapa60fps {
       const startRow = Math.max(0, Math.floor(camRenderY / 16));
       const endRow = Math.min(39, Math.ceil((camRenderY + viewMundoH) / 16));
       ctx.save();
-      ctx.lineWidth = 1 / ZOOM_MAPA_NINJA;
+      ctx.lineWidth = 1 / this.zoomAtual;
       for (let r = startRow; r <= endRow; r += 1) {
         for (let c = startCol; c <= endCol; c += 1) {
           const sx = c * 16 - camRenderX;
@@ -1574,7 +1583,7 @@ export class RenderizadorMapa60fps {
     const totalW = badges.length * gap;
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(1 / ZOOM_MAPA_NINJA, 1 / ZOOM_MAPA_NINJA);
+    ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
     ctx.font = '700 9px "Nunito", sans-serif';
     ctx.textAlign = 'center';
     for (let i = 0; i < badges.length; i += 1) {
