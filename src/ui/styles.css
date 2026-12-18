@@ -478,7 +478,13 @@ select:focus {
   gap: var(--space-2);
 }
 
-.attr-row,
+.attr-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .slot-row {
   display: flex;
   align-items: center;
