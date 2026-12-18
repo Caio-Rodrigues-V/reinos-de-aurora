@@ -1,3 +1,4 @@
+import { obterUrlSpriteMonstro } from './art/monstros';
 import type { AcaoJogo } from '../game/actions';
 import { criarFilaAcoesController } from '../game/actionQueue';
 import {
@@ -2760,8 +2761,10 @@ export function montarAplicacao(
     });
     targetPanel.innerHTML = `
       <img id="hud-target-img" src="${
+        alvoAtual ? obterUrlSpriteMonstro(alvoAtual.definicao.id) : ''
+      }" onerror="this.onerror=null;this.src='${
         alvoAtual ? obterArteMonstro(alvoAtual.definicao.id).faceset : ''
-      }" alt="" width="32" height="32" style="image-rendering:pixelated;border-radius:4px;border:1px solid #6b6f8a" />
+      }'" alt="" width="32" height="32" style="image-rendering:pixelated;object-fit:contain;border-radius:4px;border:1px solid var(--border)" />
       <div style="flex:1;min-width:160px">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
           <strong id="hud-target-nome">${alvoAtual?.definicao.nome ?? ''}</strong>
@@ -3500,7 +3503,18 @@ export function montarAplicacao(
       if (alvoAtual) {
         targetPanel.style.display = 'flex';
         const imgEl = document.getElementById('hud-target-img') as HTMLImageElement | null;
-        if (imgEl) imgEl.src = obterArteMonstro(alvoAtual.definicao.id).faceset;
+        if (imgEl) {
+          const fallbackSrc = obterArteMonstro(alvoAtual.definicao.id).faceset;
+          const novoSrc = obterUrlSpriteMonstro(alvoAtual.definicao.id);
+          if (imgEl.getAttribute('data-mob-id') !== alvoAtual.definicao.id) {
+            imgEl.setAttribute('data-mob-id', alvoAtual.definicao.id);
+            imgEl.onerror = () => {
+              imgEl.onerror = null;
+              imgEl.src = fallbackSrc;
+            };
+            imgEl.src = novoSrc;
+          }
+        }
         const nomeEl = document.getElementById('hud-target-nome');
         if (nomeEl) nomeEl.textContent = alvoAtual.definicao.nome;
         const lvlEl = document.getElementById('hud-target-lvl');

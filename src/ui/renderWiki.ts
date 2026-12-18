@@ -2,6 +2,7 @@ import {
   obterArteClasse,
   obterArteMonstro,
 } from '../game/data/arte';
+import { obterUrlSpriteMonstro } from './art/monstros';
 import { CATALOGO_CLASSES } from '../game/data/classes';
 import { iconeItem } from '../game/data/itemIcones';
 import {
@@ -282,7 +283,7 @@ export function renderizarDetalheWiki(
     head.style.cssText =
       'display:flex;align-items:center;gap:10px;margin-bottom:10px';
     head.innerHTML = `
-      <img src="${arte.faceset}" width="44" height="44" style="image-rendering:pixelated;border-radius:4px" alt="" />
+      <img src="${obterUrlSpriteMonstro(mob.id)}" onerror="this.onerror=null;this.src='${arte.faceset}'" width="48" height="48" style="image-rendering:pixelated;object-fit:contain;border-radius:4px" alt="" />
       <div>
         <h3 style="margin:0">${mob.nome}${ehChefe ? ' (Chefe)' : ''}</h3>
         <div style="font-size:12px;color:#9aa6c8">Nv.${mob.nivel} · ${ROTULO_ELEMENTO[elem.elemento]} · HP ${mob.hpMaximo.toLocaleString('pt-BR')} · ATQ ${mob.ataque} · DEF ${mob.defesa}</div>

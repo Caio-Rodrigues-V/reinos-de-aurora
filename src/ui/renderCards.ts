@@ -3,6 +3,7 @@ import {
   encaixarCartaNoEquipamento,
 } from '../game/cards';
 import { obterArteMonstro } from '../game/data/arte';
+import { obterUrlSpriteMonstro } from './art/monstros';
 import { CATALOGO_CARTAS, type DefinicaoCarta } from '../game/data/cards';
 import {
   COMBOS_DE_CARTAS,
@@ -167,7 +168,7 @@ export function renderizarCartas(
         <div class="rpg-card-art" style="background:${
           mapa.filtroCor ?? 'rgba(17,22,42,0.9)'
         }">
-          <img src="${arteM.faceset}" alt="${
+          <img src="${obterUrlSpriteMonstro(carta.monstroId)}" onerror="this.onerror=null;this.src='${arteM.faceset}'" alt="${
             encontrada ? carta.monstroNome : 'Desconhecida'
           }" width="52" height="52" class="${
             encontrada ? '' : 'rpg-card-silhouette'

@@ -21,6 +21,7 @@ import { obterCorMonstro, obterVisualClasse } from '../sprites';
 import { PoolNumerosDano } from './damagePool';
 import { COR_RARIDADE_ICONE } from './icons';
 import { desenharBrilhoRefino } from './refineGlow';
+import { desenharMonstro } from './monstros';
 import {
   calcularDirecao4,
   desenharAtorNinja,
@@ -766,7 +767,7 @@ export class RenderizadorMapa60fps {
       entidades.push({
         y: dm.y,
         desenhar: () => {
-          desenharAtorNinja(ctx, {
+          desenharMonstro(ctx, {
             tipo: 'monstro',
             id: dm.id,
             x: sx,
@@ -774,7 +775,7 @@ export class RenderizadorMapa60fps {
             direcao: dm.direcao,
             anim: 'morrer',
             tempoSeg: dec / 1000,
-            alpha: 1 - dec / 350,
+            alpha: 1 - dec / 400,
           });
         },
       });
@@ -886,7 +887,7 @@ export class RenderizadorMapa60fps {
             ctx.restore();
           }
 
-          const ok = desenharAtorNinja(ctx, {
+          const ok = desenharMonstro(ctx, {
             tipo: 'monstro',
             id: m.definicao.id,
             x: sx,
@@ -896,7 +897,10 @@ export class RenderizadorMapa60fps {
             tempoSeg: (agoraMs + m.uid * 170) / 1000,
             flashBranco: flash,
             alpha: fadeIn,
-            escala: m.isChefe ? 1.5 : 1,
+            escala: 1,
+            isElite: m.isElite,
+            isChefe: m.isChefe,
+            elemento: m.definicao.elemento,
           });
           if (!ok) {
             ctx.fillStyle = flash
@@ -1021,7 +1025,7 @@ export class RenderizadorMapa60fps {
           if (defPet) {
             const petX = jx + (dirJog === 2 ? 14 : -14);
             const petY = jy + 3;
-            desenharAtorNinja(ctx, {
+            desenharMonstro(ctx, {
               tipo: 'monstro',
               id: defPet.monstroId,
               x: petX,
@@ -1029,7 +1033,7 @@ export class RenderizadorMapa60fps {
               direcao: dirJog,
               anim: estado.jogadorAndando ? 'andar' : 'parado',
               tempoSeg: agoraMs / 1000 + 0.5,
-              escala: estPet?.evoluido ? 0.9 : 0.65,
+              escala: estPet?.evoluido ? 0.72 : 0.55,
               paletaFiltro: estPet?.evoluido ? 'hue-rotate(30deg) saturate(1.3)' : undefined,
             });
             if (agoraMs < this.petCoracaoAteMs) {
