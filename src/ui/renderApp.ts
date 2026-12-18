@@ -335,6 +335,7 @@ export function montarAplicacao(
 
   let janelaAtiva: JanelaAtiva | null = null;
   let npcPendenteCidade: NpcCidade | null = null;
+  let missoesMobileAberto = false;
   let subAbaMais: SubAbaMais = 'analise';
   let configJogador: ConfiguracoesJogador = carregarConfiguracoesLocais();
   const estadoConfigUi = criarEstadoConfigUi();
@@ -2380,7 +2381,21 @@ export function montarAplicacao(
       }
     }
     if (itensTracker.length > 0) {
-      tracker.innerHTML = `<strong style="color:#ffd75e">Missões</strong>`;
+      const btnMissoesMob = document.createElement('button');
+      btnMissoesMob.id = 'btn-mobile-missoes';
+      btnMissoesMob.type = 'button';
+      btnMissoesMob.className = 'btn-icone btn-sm-text hud-mobile-quests-toggle';
+      btnMissoesMob.textContent = missoesMobileAberto ? '✕ Missões' : '📜 Missões';
+      btnMissoesMob.addEventListener('click', () => {
+        missoesMobileAberto = !missoesMobileAberto;
+        render();
+      });
+      topRightCol.appendChild(btnMissoesMob);
+
+      if (missoesMobileAberto) {
+        tracker.classList.add('mobile-open');
+      }
+      tracker.innerHTML = `<strong style="color:var(--gold)">Missões</strong>`;
       for (const it of itensTracker.slice(0, 3)) {
         const rowT = document.createElement('div');
         rowT.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px';

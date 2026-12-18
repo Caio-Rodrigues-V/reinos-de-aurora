@@ -1291,7 +1291,8 @@ select:focus {
   justify-content: center;
 }
 
-.hud-mobile-menu-toggle {
+.hud-mobile-menu-toggle,
+.hud-mobile-quests-toggle {
   display: none;
 }
 
@@ -1557,40 +1558,58 @@ select:focus {
   }
 
   .hud-currencies {
-    top: 152px;
-    left: var(--space-2);
-    right: auto;
     padding: 2px var(--space-2);
+    font-size: var(--size-xs);
   }
 
   .hud-top-center {
-    top: 184px;
+    top: 162px;
     left: var(--space-2);
+    right: var(--space-2);
     transform: none;
+    width: calc(100vw - var(--space-4));
   }
 
   .hud-map-banner {
-    min-height: 30px;
-    padding: 2px var(--space-4);
+    width: 100%;
+    justify-content: center;
+    min-height: 32px;
+    padding: 2px var(--space-3);
+  }
+
+  .hud-right-column {
+    top: var(--space-2);
+    right: var(--space-2);
+    width: 138px;
   }
 
   .hud-top-right {
-    top: var(--space-2);
-    right: var(--space-2);
-    width: 136px;
+    width: 100%;
     padding: var(--space-1);
   }
 
-  .hud-top-right .btn {
-    min-width: 44px;
-    min-height: 34px;
-    padding: 2px 6px;
-    font-size: var(--size-sm);
+  .hud-mobile-quests-toggle {
+    display: inline-flex;
+  }
+
+  .hud-quest-tracker {
+    display: none;
+    width: 220px;
+  }
+
+  .hud-quest-tracker.mobile-open {
+    display: flex;
   }
 
   .hud-minimap {
     width: 120px;
-    height: 74px;
+    height: 70px;
+  }
+
+  .hud-slot-btn {
+    flex: 0 0 54px;
+    width: 54px;
+    height: 54px;
   }
 
   #banner-visitante {
