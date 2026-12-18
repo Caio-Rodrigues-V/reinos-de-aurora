@@ -17,6 +17,7 @@ import {
 import { buscarDefinicaoItem, type RaridadeItem } from './data/items';
 import { somarBonusRunasEquipamentos } from './runes';
 import { celulaBloqueadaNaCidade } from './data/cidade';
+import { celulaBloqueadaNoMapa } from './data/colisoes';
 import {
   buscarMasmorraPorId,
   type EstadoMasmorras,
@@ -511,6 +512,12 @@ export function moverJogadorParaCelula(
       }
     }
   }
+  const bloqueador = estado.emCidade
+    ? (cx: number, cy: number) =>
+        celulaBloqueadaNaCidade(cx, cy) ||
+        celulaBloqueadaNoMapa('cidade-aurora', cx, cy)
+    : (cx: number, cy: number) => celulaBloqueadaNoMapa(estado.mapaAtualId, cx, cy);
+
   estado.caminhoJogador = encontrarCaminhoAStar(
     atualX,
     atualY,
@@ -519,7 +526,7 @@ export function moverJogadorParaCelula(
     GRID_COLS,
     GRID_ROWS,
     1500,
-    estado.emCidade ? celulaBloqueadaNaCidade : undefined
+    bloqueador
   );
   estado.sentado = false;
   estado.acaoAtualBot = estado.emCidade
@@ -568,7 +575,13 @@ function avancarPassoAStarJogador(
       destCelX,
       destCelY,
       GRID_COLS,
-      GRID_ROWS
+      GRID_ROWS,
+      400,
+      estado.emCidade
+        ? (cx, cy) =>
+            celulaBloqueadaNaCidade(cx, cy) ||
+            celulaBloqueadaNoMapa('cidade-aurora', cx, cy)
+        : (cx, cy) => celulaBloqueadaNoMapa(estado.mapaAtualId, cx, cy)
     );
   }
 }
@@ -751,7 +764,8 @@ function atualizarMonstrosVivos(estado: EstadoCaca): void {
           jogCelY,
           GRID_COLS,
           GRID_ROWS,
-          120
+          120,
+          (cx, cy) => celulaBloqueadaNoMapa(estado.mapaAtualId, cx, cy)
         );
       }
     } else if (m.caminho.length === 0) {
@@ -776,7 +790,8 @@ function atualizarMonstrosVivos(estado: EstadoCaca): void {
           destY,
           GRID_COLS,
           GRID_ROWS,
-          60
+          60,
+          (cx, cy) => celulaBloqueadaNoMapa(estado.mapaAtualId, cx, cy)
         );
       }
     }

@@ -10,6 +10,7 @@ import {
   type TipoFxNinja,
 } from '../../game/data/arte';
 import { NPCS_CIDADE, PREDIOS_CIDADE } from '../../game/data/cidade';
+import { celulaBloqueadaNoMapa } from '../../game/data/colisoes';
 import { buscarMapaPorId } from '../../game/data/maps';
 import { iconeItem } from '../../game/data/itemIcones';
 import { obterVisualEquipamentoPersonagem } from '../../game/data/items';
@@ -372,6 +373,7 @@ export class RenderizadorMapa60fps {
       esconderChapeu?: boolean;
       outrosJogadores?: JogadorNoMapaRemoto[];
       marcadoresNpc?: Record<string, '!' | '?' | null>;
+      editorColisao?: boolean;
     }
   ): void {
     const ctx = canvas.getContext('2d');
@@ -1534,6 +1536,29 @@ export class RenderizadorMapa60fps {
         ctx.stroke();
         ctx.restore();
       }
+    }
+
+    if (opcoes?.editorColisao) {
+      const cId = estado.emCidade ? 'cidade-aurora' : mapaAtual.id;
+      const startCol = Math.max(0, Math.floor(camRenderX / 16));
+      const endCol = Math.min(63, Math.ceil((camRenderX + viewMundoW) / 16));
+      const startRow = Math.max(0, Math.floor(camRenderY / 16));
+      const endRow = Math.min(39, Math.ceil((camRenderY + viewMundoH) / 16));
+      ctx.save();
+      ctx.lineWidth = 1 / ZOOM_MAPA_NINJA;
+      for (let r = startRow; r <= endRow; r += 1) {
+        for (let c = startCol; c <= endCol; c += 1) {
+          const sx = c * 16 - camRenderX;
+          const sy = r * 16 - camRenderY;
+          if (celulaBloqueadaNoMapa(cId, c, r)) {
+            ctx.fillStyle = 'rgba(244, 109, 132, 0.45)';
+            ctx.fillRect(sx, sy, 16, 16);
+          }
+          ctx.strokeStyle = 'rgba(173, 184, 210, 0.25)';
+          ctx.strokeRect(sx, sy, 16, 16);
+        }
+      }
+      ctx.restore();
     }
 
     ctx.restore();

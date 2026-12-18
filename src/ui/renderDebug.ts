@@ -9,11 +9,16 @@ import type { ConfiguracaoBot } from '../game/bot';
 import { ganharXpBase, ganharXpClasse } from '../game/character';
 import type { EstadoCaca } from '../game/combat';
 import { MAPAS } from '../game/data/maps';
+import {
+  exportarColisaoMapaJson,
+  obterCelulasBloqueadasMapa,
+} from '../game/data/colisoes';
 import type { Personagem } from '../game/types';
 import { desenharMiniaturaMapaNinja } from './art/ninjaArt';
 
 export interface EstadoDebugUi {
   velocidade10x: boolean;
+  editorColisaoAtivo: boolean;
   ultimoResultado1h: ResultadoSimulacao1Hora | null;
   relatoriosJornada?: RelatorioJornada[] | null;
   mensagem: string;
@@ -22,6 +27,7 @@ export interface EstadoDebugUi {
 export function criarEstadoDebugUi(): EstadoDebugUi {
   return {
     velocidade10x: false,
+    editorColisaoAtivo: false,
     ultimoResultado1h: null,
     mensagem: 'Modo Debug ativo (?debug na URL).',
   };
@@ -137,6 +143,43 @@ export function renderizarPainelDebug(
   }
 
   // Tabela de tempo estimado
+  const colisaoRow = document.createElement('div');
+  colisaoRow.className = 'actions-row';
+  colisaoRow.style.marginTop = '8px';
+  const mapaColisaoId = estadoCaca.emCidade ? 'cidade-aurora' : estadoCaca.mapaAtualId;
+  const qtdBloq = obterCelulasBloqueadasMapa(mapaColisaoId).length;
+  colisaoRow.append(
+    criarBotao(
+      ui.editorColisaoAtivo
+        ? `Editar colisão: ON (${qtdBloq} blq)`
+        : `Editar colisão: OFF (${qtdBloq} blq)`,
+      ui.editorColisaoAtivo,
+      () => {
+        ui.editorColisaoAtivo = !ui.editorColisaoAtivo;
+        ui.mensagem = ui.editorColisaoAtivo
+          ? `Editor de colisão ativo em ${mapaColisaoId}. Clique ou arraste no mapa para marcar/desmarcar.`
+          : 'Editor de colisão desativado.';
+        aoAtualizar();
+      }
+    ),
+    criarBotao('Exportar JSON', false, () => {
+      const json = exportarColisaoMapaJson(mapaColisaoId);
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(json).catch(() => {});
+      }
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${mapaColisaoId}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      ui.mensagem = `Colisão de ${mapaColisaoId} exportada (${qtdBloq} células bloqueadas).`;
+      aoAtualizar();
+    })
+  );
+  panel.appendChild(colisaoRow);
+
   const tabela = gerarTabelaBalanceamento();
   const tableWrap = document.createElement('div');
   tableWrap.className = 'debug-table-wrap';

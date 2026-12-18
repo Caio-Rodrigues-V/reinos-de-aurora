@@ -1,3 +1,4 @@
+import { alternarCelulaBloqueadaMapa } from '../game/data/colisoes';
 import { carregarCenarioMapa } from './art/cenarios';
 import { obterUrlSpriteMonstro } from './art/monstros';
 import type { AcaoJogo } from '../game/actions';
@@ -599,7 +600,46 @@ export function montarAplicacao(
   window.addEventListener('resize', ajustarTamanhoCanvasMapa);
   iniciarArteNinja(() => render());
 
+  let pintandoColisao = false;
+  let valorPinturaColisao = true;
+  const aplicarPinturaColisao = (ev: PointerEvent) => {
+    if (!estadoDebugUi.editorColisaoAtivo) return;
+    const rect = canvasMapa.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const { camX, camY } = renderizadorMapa.obterCamera();
+    const mundoX = (ev.clientX - rect.left) / ZOOM_MAPA_NINJA + camX;
+    const mundoY = (ev.clientY - rect.top) / ZOOM_MAPA_NINJA + camY;
+    const celX = Math.max(0, Math.min(63, Math.floor(mundoX / 16)));
+    const celY = Math.max(0, Math.min(39, Math.floor(mundoY / 16)));
+    const cId = save.estadoCaca.emCidade
+      ? 'cidade-aurora'
+      : save.estadoCaca.mapaAtualId;
+    alternarCelulaBloqueadaMapa(cId, celX, celY, valorPinturaColisao);
+  };
+  canvasMapa.addEventListener('pointerdown', (ev) => {
+    if (!estadoDebugUi.editorColisaoAtivo || ev.button !== 0) return;
+    const rect = canvasMapa.getBoundingClientRect();
+    const { camX, camY } = renderizadorMapa.obterCamera();
+    const mundoX = (ev.clientX - rect.left) / ZOOM_MAPA_NINJA + camX;
+    const mundoY = (ev.clientY - rect.top) / ZOOM_MAPA_NINJA + camY;
+    const celX = Math.max(0, Math.min(63, Math.floor(mundoX / 16)));
+    const celY = Math.max(0, Math.min(39, Math.floor(mundoY / 16)));
+    const cId = save.estadoCaca.emCidade
+      ? 'cidade-aurora'
+      : save.estadoCaca.mapaAtualId;
+    valorPinturaColisao = alternarCelulaBloqueadaMapa(cId, celX, celY);
+    pintandoColisao = true;
+  });
+  canvasMapa.addEventListener('pointermove', (ev) => {
+    if (!pintandoColisao) return;
+    aplicarPinturaColisao(ev);
+  });
+  window.addEventListener('pointerup', () => {
+    pintandoColisao = false;
+  });
+
   canvasMapa.addEventListener('click', (ev) => {
+    if (estadoDebugUi.editorColisaoAtivo) return;
     const rect = canvasMapa.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const { camX, camY } = renderizadorMapa.obterCamera();
@@ -3979,6 +4019,7 @@ export function montarAplicacao(
               mostrarDano: configJogador.graficos.mostrarDano,
               mostrarOutrosJogadores: configJogador.graficos.mostrarOutrosJogadores,
               esconderChapeu: configJogador.graficos.esconderChapeu,
+              editorColisao: estadoDebugUi.editorColisaoAtivo,
               outrosJogadores: Array.from(outrosJogadoresMapa.values()),
               marcadoresNpc: save.estadoCaca.emCidade
                 ? Object.fromEntries(
