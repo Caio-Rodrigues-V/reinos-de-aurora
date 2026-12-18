@@ -63,8 +63,8 @@ export function desenharMonstro(
   const voador = ehMonstroVoador(op.id);
   const escExtra = op.escala ?? 1;
 
-  // Herói tem ~16 px no mundo (~70 px com zoom 4.375); comum ~1x herói, chefe ~2x
-  const alturaAlvo = (ehChefe ? 32 : 17) * escExtra;
+  // Escala no mundo (8C): comum 44 px, voador 40 px, chefe 96 px
+  const alturaAlvo = (ehChefe ? 96 : voador ? 40 : 44) * escExtra;
   const proporcao =
     img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
   const larguraAlvo = alturaAlvo * proporcao;

@@ -23,7 +23,16 @@ import { PoolNumerosDano } from './damagePool';
 import { COR_RARIDADE_ICONE } from './icons';
 import { desenharBrilhoRefino } from './refineGlow';
 import { carregarCenarioMapa } from './cenarios';
-import { desenharMonstro } from './monstros';
+import { desenharMonstro, ehMonstroVoador } from './monstros';
+
+export const ESCALA_ATOR = {
+  heroi: 48,
+  npc: 48,
+  jogador: 48,
+  monstroComum: 44,
+  monstroVoador: 40,
+  chefe: 96,
+} as const;
 import {
   calcularDirecao4,
   desenharAtorNinja,
@@ -259,7 +268,7 @@ export class RenderizadorMapa60fps {
 
     if (ev.tipo === 'nivel') {
       this.levelUpAteMs = agoraMs + 1400;
-      this.poolDano.spawn(ev.x, ev.y - 16, ev.texto, '#ffd75e', agoraMs, true);
+      this.poolDano.spawn(ev.x, ev.y - 46, ev.texto, '#ffd75e', agoraMs, true);
       this.efeitos.push({
         tipo: 'magic',
         x: ev.x,
@@ -271,7 +280,7 @@ export class RenderizadorMapa60fps {
     }
 
     if (ev.tipo === 'cura') {
-      this.poolDano.spawn(ev.x, ev.y - 12, ev.texto, '#8fdc5a', agoraMs, false);
+      this.poolDano.spawn(ev.x, ev.y - 38, ev.texto, '#8fdc5a', agoraMs, false);
       return;
     }
 
@@ -349,7 +358,7 @@ export class RenderizadorMapa60fps {
 
     this.poolDano.spawn(
       ev.x,
-      ev.y,
+      ev.y - 38,
       ev.texto,
       cor,
       agoraMs,
@@ -537,7 +546,7 @@ export class RenderizadorMapa60fps {
         const corDano = g.vantagemElem === 'resiste' ? '#9ca3b8' : g.cor;
         this.poolDano.spawn(
           g.alvoX,
-          g.alvoY - 12,
+          g.alvoY - 40,
           txtDano,
           corDano,
           agoraMs,
@@ -863,28 +872,33 @@ export class RenderizadorMapa60fps {
               ctx.save();
               ctx.fillStyle = 'rgba(8, 14, 29, 0.42)';
               ctx.beginPath();
-              ctx.ellipse(nx, ny + 5, 6.5, 2.5, 0, 0, Math.PI * 2);
+              ctx.ellipse(nx, ny + 12, 16, 6, 0, 0, Math.PI * 2);
               ctx.fill();
               ctx.imageSmoothingEnabled = false;
-              ctx.translate(nx, ny + 6);
+              ctx.translate(nx, ny + 12);
               ctx.scale(1, resp);
-              ctx.drawImage(imgNovo, -9, -18, 18, 18);
+              ctx.drawImage(
+                imgNovo,
+                -ESCALA_ATOR.npc / 2,
+                -ESCALA_ATOR.npc,
+                ESCALA_ATOR.npc,
+                ESCALA_ATOR.npc
+              );
               ctx.restore();
             } else {
-              const imgNpc = obterImagemUrl(npc.sheet);
-              if (imgNpc) {
-                ctx.save();
-                ctx.fillStyle = 'rgba(13, 11, 18, 0.42)';
-                ctx.beginPath();
-                ctx.ellipse(nx, ny + 5, 6, 2.5, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.imageSmoothingEnabled = false;
-                ctx.drawImage(imgNpc, 0, 0, 16, 16, nx - 8, ny - 10, 16, 16);
-                ctx.restore();
-              }
+              desenharAtorNinja(ctx, {
+                tipo: 'classe',
+                id: 'aprendiz',
+                x: nx,
+                y: ny,
+                direcao: 0,
+                anim: 'parado',
+                tempoSeg: agoraMs / 1000,
+                escala: ESCALA_ATOR.npc / 16,
+              });
             }
             ctx.save();
-            ctx.translate(nx, ny - 13);
+            ctx.translate(nx, ny - 38);
             ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
             ctx.font = '700 11px "Nunito", sans-serif';
             ctx.textAlign = 'center';
@@ -938,11 +952,17 @@ export class RenderizadorMapa60fps {
       entidades.push({
         y: myBase,
         desenhar: () => {
+          const altMob = m.isChefe
+            ? ESCALA_ATOR.chefe
+            : ehMonstroVoador(m.definicao.id)
+              ? ESCALA_ATOR.monstroVoador
+              : ESCALA_ATOR.monstroComum;
+
           if (m.uid === estado.alvoMonstroUid) {
             ctx.strokeStyle = '#5fd3f5';
-            ctx.lineWidth = 1;
+            ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.ellipse(sx, sy + 5, 8, 3, 0, 0, Math.PI * 2);
+            ctx.ellipse(sx, sy + 2, altMob * 0.42, altMob * 0.14, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
 
@@ -1023,23 +1043,24 @@ export class RenderizadorMapa60fps {
           }
 
           if (mostrarHp) {
-            const w = 18;
+            const w = m.isChefe ? 48 : 30;
             const pct = Math.max(0, m.hpAtual / m.hpMaximo);
+            const hpY = sy - altMob - 6;
             ctx.fillStyle = '#0d0b12';
-            ctx.fillRect(sx - w / 2 - 1, sy - 13, w + 2, 3);
+            ctx.fillRect(sx - w / 2 - 1, hpY, w + 2, 4);
             ctx.fillStyle = m.isDourado
               ? '#ffd75e'
               : m.isElite
                 ? '#ffd75e'
                 : '#e8505b';
-            ctx.fillRect(sx - w / 2, sy - 12.5, w * pct, 2);
+            ctx.fillRect(sx - w / 2, hpY + 0.5, w * pct, 3);
           }
 
           if (statuses.length > 0) {
             this.desenharBadgesStatus(
               ctx,
               sx,
-              sy - 17,
+              sy - altMob - 14,
               statuses.map((s) => ({
                 simbolo:
                   s.tipo === 'veneno'
@@ -1207,6 +1228,7 @@ export class RenderizadorMapa60fps {
           tempoSeg: agoraMs / 1000,
           flashBranco: flashJog,
           alpha: 1,
+          escala: ESCALA_ATOR.heroi / 16,
           visualEquipado: obterVisualEquipamentoPersonagem(
             personagem.equipamentos,
             Boolean(opcoes?.esconderChapeu)
@@ -1234,7 +1256,7 @@ export class RenderizadorMapa60fps {
           ? `${personagem.nome} (Sentado)`
           : personagem.nome;
         ctx.save();
-        ctx.translate(jx, jy - 13);
+        ctx.translate(jx, jy - 36);
         ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
         ctx.font = '700 12px "Nunito", sans-serif';
         ctx.textAlign = 'center';
@@ -1270,7 +1292,7 @@ export class RenderizadorMapa60fps {
           });
         }
         if (badgesJog.length > 0) {
-          this.desenharBadgesStatus(ctx, jx, jy - 18, badgesJog);
+          this.desenharBadgesStatus(ctx, jx, jy - 48, badgesJog);
         }
 
         if (agoraMs < this.skillAteMs && this.skillTexto) {
@@ -1280,16 +1302,16 @@ export class RenderizadorMapa60fps {
             : null;
           if (imgSk) {
             const wTxt = ctx.measureText(this.skillTexto).width;
-            ctx.drawImage(imgSk, jx - wTxt / 2 - 10, jy - 26, 8, 8);
+            ctx.drawImage(imgSk, jx - wTxt / 2 - 12, jy - 58, 10, 10);
           }
           ctx.fillStyle = '#0d0b12';
-          ctx.fillText(this.skillTexto, jx + 0.5, jy - 19.5);
+          ctx.fillText(this.skillTexto, jx + 0.5, jy - 50);
           ctx.fillStyle = '#ffd75e';
-          ctx.fillText(this.skillTexto, jx, jy - 20);
+          ctx.fillText(this.skillTexto, jx, jy - 50.5);
           ctx.fillStyle = '#0d0b12';
-          ctx.fillRect(jx - 10, jy - 17, 20, 2.5);
+          ctx.fillRect(jx - 16, jy - 46, 32, 3);
           ctx.fillStyle = '#5fd3f5';
-          ctx.fillRect(jx - 10, jy - 17, 20 * (1 - rest), 2);
+          ctx.fillRect(jx - 16, jy - 46, 32 * (1 - rest), 2.5);
         }
       },
     });
@@ -1336,11 +1358,12 @@ export class RenderizadorMapa60fps {
               anim: rem.anim ?? 'parado',
               tempoSeg: agoraMs / 1000,
               alpha: 0.94,
+              escala: ESCALA_ATOR.jogador / 16,
               visualEquipado: rem.visualEquipado,
             });
             if (mostrarNomes) {
               ctx.save();
-              ctx.translate(rx, ry - 13);
+              ctx.translate(rx, ry - 36);
               ctx.scale(1 / this.zoomAtual, 1 / this.zoomAtual);
               ctx.font = '700 11px "Nunito", sans-serif';
               ctx.textAlign = 'center';
