@@ -298,6 +298,7 @@ const ALCANCE_ATAQUE = 52;
 const ALCANCE_COLETA = 28;
 const ALCANCE_AGRO = 128; // ~8 células
 const DISTANCIA_MINIMA_MONSTROS = 42;
+const DISTANCIA_MINIMA_MONSTROS_SQ = DISTANCIA_MINIMA_MONSTROS * DISTANCIA_MINIMA_MONSTROS;
 const MAX_LINHAS_LOG = 30;
 
 function celulaParaPx(cel: number): number {
@@ -399,9 +400,13 @@ function posicaoLivreDeMonstros(
   y: number,
   ignorarUid?: number
 ): boolean {
-  for (const outro of estado.monstrosNoMapa) {
+  const lista = estado.monstrosNoMapa;
+  for (let i = 0; i < lista.length; i += 1) {
+    const outro = lista[i];
     if (!outro.vivo || outro.uid === ignorarUid) continue;
-    if (distancia(x, y, outro.x, outro.y) < DISTANCIA_MINIMA_MONSTROS) {
+    const dx = outro.x - x;
+    const dy = outro.y - y;
+    if (dx * dx + dy * dy < DISTANCIA_MINIMA_MONSTROS_SQ) {
       return false;
     }
   }
@@ -410,7 +415,7 @@ function posicaoLivreDeMonstros(
 
 function sortearPosicaoMapa(estado: EstadoCaca): { x: number; y: number } {
   let melhor = { x: celulaParaPx(Math.floor(GRID_COLS / 2)), y: celulaParaPx(Math.floor(GRID_ROWS / 2)) };
-  for (let tentativa = 0; tentativa < 24; tentativa += 1) {
+  for (let tentativa = 0; tentativa < 8; tentativa += 1) {
     const rx = rngInteiro(estado.seed, 3, GRID_COLS - 4);
     estado.seed = rx.proximaSeed;
     const ry = rngInteiro(estado.seed, 3, GRID_ROWS - 4);
@@ -807,7 +812,7 @@ function atualizarMonstrosVivos(estado: EstadoCaca): void {
         let destX = mCelX;
         let destY = mCelY;
         let achou = false;
-        for (let t = 0; t < 4; t += 1) {
+        for (let t = 0; t < 2; t += 1) {
           const dx = rngInteiro(estado.seed, -3, 3);
           estado.seed = dx.proximaSeed;
           const dy = rngInteiro(estado.seed, -3, 3);

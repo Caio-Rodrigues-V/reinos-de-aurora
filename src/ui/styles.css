@@ -344,7 +344,7 @@ select:focus {
   box-sizing: border-box;
   border: var(--frame-width) solid transparent;
   border-image: url("/assets/ui/ui_moldura_janela_9slice.png") 32 stretch;
-  background: linear-gradient(155deg, rgba(32, 41, 64, 0.98), rgba(20, 28, 48, 0.97) 35%, rgba(16, 22, 38, 0.98));
+  background: linear-gradient(155deg, var(--panel-raised), var(--panel) 35%, var(--panel-deep));
   background-clip: border-box;
   border-radius: 0;
   box-shadow: 0 12px 32px rgba(2, 5, 11, 0.72);
@@ -384,6 +384,7 @@ select:focus {
   font-size: var(--size-window);
   font-weight: 600;
   border-bottom: var(--border-width) solid var(--line);
+  background: var(--panel-deep);
   padding: var(--space-1) var(--space-2);
   cursor: move;
   user-select: none;
@@ -404,6 +405,7 @@ select:focus {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  background: var(--panel);
   padding: var(--space-2);
   scrollbar-width: thin;
   scrollbar-color: var(--border) var(--panel-deep);
@@ -649,7 +651,7 @@ select:focus {
    Tooltip e Toast
    ========================================================================== */
 .tooltip-box {
-  background: rgba(16, 22, 38, 0.98);
+  background: var(--panel-deep);
   border: var(--border-width) solid var(--border-light);
   border-radius: var(--radius-sm);
   padding: var(--space-3);
@@ -1056,7 +1058,7 @@ select:focus {
 }
 
 .combat-log {
-  background: rgba(16, 22, 38, 0.88);
+  background: rgba(16, 22, 38, 0.96);
   border: var(--border-width) solid var(--line);
   border-radius: var(--radius-sm);
   padding: var(--space-2);
@@ -1087,7 +1089,7 @@ select:focus {
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
-  background: rgba(16, 22, 38, 0.92);
+  background: rgba(16, 22, 38, 0.96);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
 }
