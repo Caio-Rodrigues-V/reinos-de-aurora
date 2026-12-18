@@ -213,8 +213,9 @@ export function renderizarTelaSeusPersonagens(
     cvs.width = 56;
     cvs.height = 56;
     cvs.style.imageRendering = 'pixelated';
-    cvs.style.background = 'rgba(13,11,18,0.6)';
-    cvs.style.borderRadius = '8px';
+    cvs.style.background = 'var(--panel-deep)';
+    cvs.style.border = '1px solid var(--border)';
+    cvs.style.borderRadius = 'var(--radius-sm)';
     desenharPreviewSprite(
       cvs,
       item.classe,
@@ -229,10 +230,10 @@ export function renderizarTelaSeusPersonagens(
     const meta = document.createElement('div');
     meta.style.flex = '1';
     meta.innerHTML = `
-      <strong style="color:#ffd75e;font-size:14px">${item.nome}</strong>
-      <div style="font-size:12px;color:#cbd5f0">${clNome} · Nv.${item.nivel}</div>
-      <div style="font-size:11px;color:#9ca3b8">${item.mapaNome}</div>
-      <div style="font-size:11px;color:#7f8ea8">Última vez online: ${item.ultimaVez}</div>
+      <strong style="font-family:var(--font-title);color:var(--gold);font-size:15px">${item.nome}</strong>
+      <div style="font-size:13px;color:var(--text)">${clNome} · Nv.${item.nivel}</div>
+      <div style="font-size:12px;color:var(--text-muted)">${item.mapaNome}</div>
+      <div style="font-size:11px;color:var(--text-muted)">Última vez online: ${item.ultimaVez}</div>
     `;
     top.append(cvs, meta);
     card.appendChild(top);
@@ -243,10 +244,10 @@ export function renderizarTelaSeusPersonagens(
       conf.style.flexDirection = 'column';
       conf.style.gap = '6px';
       conf.innerHTML = `
-        <div style="font-size:11px;color:#ff8f8f">Digite <strong>${item.nome}</strong> para excluir:</div>
+        <div style="font-size:12px;color:var(--danger)">Digite <strong>${item.nome}</strong> para excluir:</div>
         <input type="text" class="name-input" id="inp-del-${item.id}" value="${opcoes.textoConfirmacaoExclusao}" placeholder="${item.nome}" />
         <div class="slot-buttons">
-          <button type="button" class="btn" id="btn-del-ok-${item.id}" style="border-color:#e8505b;color:#ff8f8f"${
+          <button type="button" class="btn btn-danger" id="btn-del-ok-${item.id}"${
             opcoes.textoConfirmacaoExclusao === item.nome ? '' : ' disabled'
           }>Confirmar exclusão</button>
           <button type="button" class="btn" id="btn-del-cancel-${item.id}">Cancelar</button>
