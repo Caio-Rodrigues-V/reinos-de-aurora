@@ -2168,6 +2168,34 @@ export function montarAplicacao(
         : buscarMapaPorId(estadoCaca.mapaAtualId).nome;
     mapBanner.innerHTML = `<span class="hud-map-title">${mapaAtualNome}</span>`;
     topCenter.appendChild(mapBanner);
+    if (
+      janelaAtiva === null &&
+      (!estadoNuvemUi.usuario || estadoNuvemUi.usuario.is_anonymous)
+    ) {
+      const avisoVisitante = document.createElement('div');
+      avisoVisitante.id = 'banner-visitante';
+      avisoVisitante.style.cssText =
+        'pointer-events:auto;display:flex;align-items:center;gap:8px;padding:2px 10px;border-radius:999px;background:rgba(16,22,38,0.92);border:1px solid var(--border);font-size:11px;color:var(--gold);white-space:nowrap;max-width:calc(100vw - 16px);';
+      avisoVisitante.innerHTML = `<span>Seu progresso fica só neste navegador</span>`;
+      const btnSalvarConta = document.createElement('button');
+      btnSalvarConta.type = 'button';
+      btnSalvarConta.id = 'btn-banner-salvar-conta';
+      btnSalvarConta.className = 'btn-icone btn-sm-text';
+      btnSalvarConta.style.cssText = 'height:22px;min-height:22px;font-size:11px;border-color:var(--accent);color:var(--accent-highlight)';
+      btnSalvarConta.textContent = 'Salvar conta';
+      btnSalvarConta.addEventListener('click', () => {
+        if (estadoNuvemUi.usuario?.is_anonymous) {
+          subAbaMais = 'conta';
+          janelaAtiva = 'mais';
+          render();
+        } else {
+          telaInicial = 'login';
+          render();
+        }
+      });
+      avisoVisitante.appendChild(btnSalvarConta);
+      topCenter.appendChild(avisoVisitante);
+    }
     viewport.appendChild(topCenter);
 
     const topRightCol = document.createElement('div');
@@ -2632,37 +2660,6 @@ export function montarAplicacao(
       bottomNav.appendChild(b);
     }
     viewport.appendChild(bottomNav);
-
-    // Aviso fixo para visitante durante o jogo
-    if (
-      telaInicial === null &&
-      (!estadoNuvemUi.usuario || estadoNuvemUi.usuario.is_anonymous)
-    ) {
-      const avisoVisitante = document.createElement('div');
-      avisoVisitante.id = 'banner-visitante';
-      avisoVisitante.style.cssText =
-        'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;background:rgba(16,22,38,0.92);border:1px solid var(--border);font-size:12px;color:var(--gold);white-space:nowrap;max-width:calc(100vw - 16px);';
-      avisoVisitante.innerHTML = `<span>Seu progresso fica só neste navegador</span>`;
-      const btnSalvarConta = document.createElement('button');
-      btnSalvarConta.type = 'button';
-      btnSalvarConta.id = 'btn-banner-salvar-conta';
-      btnSalvarConta.className = 'btn btn-tab active';
-      btnSalvarConta.style.padding = '2px 8px';
-      btnSalvarConta.style.fontSize = '11px';
-      btnSalvarConta.textContent = 'Salvar minha conta';
-      btnSalvarConta.addEventListener('click', () => {
-        if (estadoNuvemUi.usuario?.is_anonymous) {
-          subAbaMais = 'conta';
-          janelaAtiva = 'mais';
-          render();
-        } else {
-          telaInicial = 'login';
-          render();
-        }
-      });
-      avisoVisitante.appendChild(btnSalvarConta);
-      viewport.appendChild(avisoVisitante);
-    }
 
     // Ordem estrita: criação -> escolha da trilha -> tutorial (nunca 2 modais juntos)
     avancarTutorialSeNecessario();
