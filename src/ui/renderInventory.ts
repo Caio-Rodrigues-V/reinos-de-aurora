@@ -50,6 +50,15 @@ const ICONE_VAZIO_SLOT: Record<SlotEquipamento, string> = {
   acessorio2: '/assets/ninja/Items/Equipment/Ring/RingJewelGold.png',
 };
 
+function bordaRaridadeUrl(raridade: string): string {
+  const base = `${import.meta.env.BASE_URL}assets/ui/`;
+  if (raridade === 'incomum') return `${base}ui_borda_incomum.png`;
+  if (raridade === 'raro') return `${base}ui_borda_raro.png`;
+  if (raridade === 'epico') return `${base}ui_borda_epico.png`;
+  if (raridade === 'lendario') return `${base}ui_borda_lendario.png`;
+  return `${base}ui_borda_comum.png`;
+}
+
 export interface EstadoMochilaUi {
   categoria: 'todos' | CategoriaItem;
   busca: string;
@@ -351,6 +360,7 @@ export function renderizarMochila(
         ${refHtml}
         <img src="${iconeItem(eq.itemId)}" alt="${eq.nome}" width="32" height="32" style="image-rendering:pixelated" />
         ${socketsHtml}
+        <img class="rarity-overlay" src="${bordaRaridadeUrl(eq.raridade)}" alt="" />
       `;
       vincularTooltipItem(slotEl, eq.itemId, personagem, isVip, aoCacarAqui, eq);
       slotEl.addEventListener('click', () => {
@@ -559,6 +569,7 @@ export function renderizarMochila(
         <img src="${iconeItem(item.itemId)}" alt="${item.nome}" width="32" height="32" style="image-rendering:pixelated;object-fit:contain" />
         ${socketsHtml}
         ${qtyHtml}
+        <img class="rarity-overlay" src="${bordaRaridadeUrl(item.raridade)}" alt="" />
       `;
 
       vincularTooltipItem(slot, item.itemId, personagem, isVip, aoCacarAqui, item);
