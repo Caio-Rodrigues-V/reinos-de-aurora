@@ -1,5 +1,10 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type { AcaoJogo, RespostaAcaoServidor } from '../game/actions';
+import type {
+  EventoVisualCombate,
+  LootNoChao,
+  MonstroNoMapa,
+} from '../game/combat';
 import {
   DIFERENCA_MAX_NIVEL_GRUPO,
   MAX_MEMBROS_GRUPO,
@@ -1223,6 +1228,25 @@ export async function obterAccessTokenAtual(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
+export interface SnapshotServidorCliente {
+  tipo: 'snapshot';
+  hp: number;
+  sp: number;
+  xpBase: number;
+  xpClasse: number;
+  coroas: number;
+  jogadorX: number;
+  jogadorY: number;
+  jogadorAndando: boolean;
+  emCidade: boolean;
+  cacando: boolean;
+  acaoAtualBot: string;
+  alvoMonstroUid: number | null;
+  monstrosNoMapa: MonstroNoMapa[];
+  lootsNoChao: LootNoChao[];
+  eventosVisuais: EventoVisualCombate[];
+}
+
 export function conectarCanalMapaRealtime(
   mapaId: string,
   meuId: string,
@@ -1230,15 +1254,28 @@ export function conectarCanalMapaRealtime(
   aoReceberFala?: (nick: string, texto: string) => void,
   aoRemover?: (userId: string) => void,
   payloadInicial?: () => JogadorNoMapaRemoto,
-  characterId?: string | null
+  characterId?: string | null,
+  opcoesAutoritativo?: {
+    aoReceberSaveCompleto?: (save: SaveJogo) => void;
+    aoReceberSnapshot?: (snap: SnapshotServidorCliente) => void;
+  }
 ): {
   enviarPosicao: (payload: JogadorNoMapaRemoto) => void;
   enviarFala: (nick: string, texto: string) => void;
+  enviarAcaoWs: (acao: AcaoJogo) => Promise<RespostaAcaoServidor | null>;
+  solicitarRecarga: () => void;
+  estaAutoritativo: () => boolean;
   sair: () => void;
 } {
   if (realtimeWsUrl) {
     let ws: WebSocket | null = null;
     let fechado = false;
+    let autoritativoAtivo = false;
+    let seqAtual = 1;
+    const pendentes = new Map<
+      number,
+      (resp: RespostaAcaoServidor | null) => void
+    >();
     let timerReconeccao: number | null = null;
 
     const conectar = async () => {
@@ -1278,7 +1315,34 @@ export function conectarCanalMapaRealtime(
           return;
         }
         if (!msg) return;
-        if (msg.tipo === 'estado_sala' && Array.isArray(msg.jogadores)) {
+        if (msg.tipo === 'save_completo' && msg.save) {
+          autoritativoAtivo = true;
+          const migrado = migrarSave(msg.save);
+          if (migrado) {
+            opcoesAutoritativo?.aoReceberSaveCompleto?.(migrado);
+          }
+        } else if (msg.tipo === 'snapshot') {
+          autoritativoAtivo = true;
+          opcoesAutoritativo?.aoReceberSnapshot?.(
+            msg as unknown as SnapshotServidorCliente
+          );
+        } else if (msg.tipo === 'resultado' && typeof msg.seq === 'number') {
+          const resolver = pendentes.get(msg.seq);
+          if (resolver) {
+            pendentes.delete(msg.seq);
+            const saveRes = msg.save ? migrarSave(msg.save) : null;
+            if (saveRes) {
+              resolver({
+                sucesso: Boolean(msg.sucesso),
+                mensagem: String(msg.mensagem ?? ''),
+                save: saveRes,
+                resumoDormir: (msg.resumoDormir as RespostaAcaoServidor['resumoDormir']) ?? null,
+              });
+            } else {
+              resolver(null);
+            }
+          }
+        } else if (msg.tipo === 'estado_sala' && Array.isArray(msg.jogadores)) {
           for (const j of msg.jogadores as JogadorNoMapaRemoto[]) {
             if (j && j.userId !== meuId) aoReceber(j);
           }
@@ -1293,6 +1357,11 @@ export function conectarCanalMapaRealtime(
       });
 
       ws.addEventListener('close', (ev) => {
+        autoritativoAtivo = false;
+        for (const [k, res] of pendentes.entries()) {
+          res(null);
+          pendentes.delete(k);
+        }
         if (!fechado && ev.code !== 4001 && ev.code !== 4002 && ev.code !== 4003) {
           timerReconeccao = window.setTimeout(() => void conectar(), 3000);
         }
@@ -1312,8 +1381,34 @@ export function conectarCanalMapaRealtime(
           ws.send(JSON.stringify({ tipo: 'chat', nick, texto }));
         }
       },
+      enviarAcaoWs: (acao) =>
+        new Promise((resolve) => {
+          if (!ws || ws.readyState !== WebSocket.OPEN || !autoritativoAtivo) {
+            resolve(null);
+            return;
+          }
+          const seq = seqAtual++;
+          const timer = window.setTimeout(() => {
+            if (pendentes.has(seq)) {
+              pendentes.delete(seq);
+              resolve(null);
+            }
+          }, 8000);
+          pendentes.set(seq, (resp) => {
+            window.clearTimeout(timer);
+            resolve(resp);
+          });
+          ws.send(JSON.stringify({ tipo: 'acao', seq, acao }));
+        }),
+      solicitarRecarga: () => {
+        if (ws && ws.readyState === WebSocket.OPEN && autoritativoAtivo) {
+          ws.send(JSON.stringify({ tipo: 'recarregar' }));
+        }
+      },
+      estaAutoritativo: () => autoritativoAtivo,
       sair: () => {
         fechado = true;
+        autoritativoAtivo = false;
         if (timerReconeccao !== null) {
           window.clearTimeout(timerReconeccao);
           timerReconeccao = null;
@@ -1326,7 +1421,14 @@ export function conectarCanalMapaRealtime(
 
   const sb = obterSupabase();
   if (!sb) {
-    return { enviarPosicao: () => {}, enviarFala: () => {}, sair: () => {} };
+    return {
+      enviarPosicao: () => {},
+      enviarFala: () => {},
+      enviarAcaoWs: async () => null,
+      solicitarRecarga: () => {},
+      estaAutoritativo: () => false,
+      sair: () => {},
+    };
   }
   let inscrito = false;
   let ultimoTrackMs = 0;
@@ -1390,6 +1492,9 @@ export function conectarCanalMapaRealtime(
         payload: { nick, texto },
       });
     },
+    enviarAcaoWs: async () => null,
+    solicitarRecarga: () => {},
+    estaAutoritativo: () => false,
     sair: () => {
       inscrito = false;
       void sb.removeChannel(channel);

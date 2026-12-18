@@ -455,7 +455,46 @@ export function montarAplicacao(
         outrosJogadoresMapa.delete(userId);
       },
       montarPayloadMapaAtual,
-      estadoNuvemUi.personagemAtivoId
+      estadoNuvemUi.personagemAtivoId,
+      {
+        aoReceberSaveCompleto: (novoSave) => {
+          if (filaAcoesCtrl.temAcoesPendentes()) return;
+          save = novoSave;
+          salvarJogoLocal(save);
+          atualizarHud();
+          if (janelaAtiva !== null) {
+            atualizarJanelaAtiva();
+          } else {
+            render();
+          }
+        },
+        aoReceberSnapshot: (snap) => {
+          save.personagem.hp = snap.hp;
+          save.personagem.sp = snap.sp;
+          save.personagem.xpBase = snap.xpBase;
+          save.personagem.xpClasse = snap.xpClasse;
+          save.personagem.coroas = snap.coroas;
+          const ec = save.estadoCaca;
+          ec.jogadorAnteriorX = ec.jogadorX;
+          ec.jogadorAnteriorY = ec.jogadorY;
+          ec.jogadorX = snap.jogadorX;
+          ec.jogadorY = snap.jogadorY;
+          ec.jogadorAndando = snap.jogadorAndando;
+          ec.emCidade = snap.emCidade;
+          ec.cacando = snap.cacando;
+          ec.acaoAtualBot = snap.acaoAtualBot;
+          ec.alvoMonstroUid = snap.alvoMonstroUid;
+          ec.monstrosNoMapa = snap.monstrosNoMapa;
+          ec.lootsNoChao = snap.lootsNoChao;
+          if (snap.eventosVisuais?.length) {
+            ec.eventosVisuais = [
+              ...(ec.eventosVisuais ?? []),
+              ...snap.eventosVisuais,
+            ].slice(-40);
+          }
+          atualizarHud();
+        },
+      }
     );
   }
 
@@ -762,7 +801,9 @@ export function montarAplicacao(
     estaLogado: () =>
       Boolean(estadoNuvemUi.usuario && estadoNuvemUi.personagemAtivoId),
     enviarServidor: (acao) =>
-      enviarAcaoServidor(estadoNuvemUi.personagemAtivoId!, acao),
+      canalMapaConn?.estaAutoritativo()
+        ? canalMapaConn.enviarAcaoWs(acao)
+        : enviarAcaoServidor(estadoNuvemUi.personagemAtivoId!, acao),
     aoErroServidor: (msg) => {
       adicionarToast(msg, 'mais');
     },
@@ -3495,6 +3536,11 @@ export function montarAplicacao(
       ticksNoQuadro += 1;
       executouTick = true;
 
+      if (canalMapaConn?.estaAutoritativo()) {
+        // Com servidor autoritativo ativo, o navegador não simula processarTickCombate; apenas interpola snapshots.
+        continue;
+      }
+
       const cartaTickAntes = save.estadoCaca.destaqueCarta?.cartaId ?? null;
       const abatesTickAntes = save.estadoCaca.totalAbates;
       const nivelBaseTickAntes = save.personagem.nivelBase;
@@ -3753,7 +3799,8 @@ export function montarAplicacao(
     if (
       estadoNuvemUi.usuario &&
       estadoNuvemUi.personagemAtivoId &&
-      !filaAcoesCtrl.temAcoesPendentes()
+      !filaAcoesCtrl.temAcoesPendentes() &&
+      !canalMapaConn?.estaAutoritativo()
     ) {
       const charId = estadoNuvemUi.personagemAtivoId;
       const resumoSync = {

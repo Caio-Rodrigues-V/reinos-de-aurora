@@ -148,6 +148,27 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // 3B: Se o personagem estiver com sessão ativa no servidor Railway (ws:*), game-action recusa para evitar dois donos.
+    const { data: sessaoWs } = await adminSupabase
+      .from('active_sessions')
+      .select('session_token, atualizado_em')
+      .eq('character_id', body.characterId)
+      .maybeSingle();
+    if (
+      sessaoWs &&
+      typeof sessaoWs.session_token === 'string' &&
+      sessaoWs.session_token.startsWith('ws:') &&
+      new Date(sessaoWs.atualizado_em).getTime() >= agoraMs - 60_000
+    ) {
+      return new Response(
+        JSON.stringify({
+          sucesso: false,
+          mensagem: 'Personagem com sessão ativa no servidor em tempo real.',
+        }),
+        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     if (body.sessionToken) {
       await adminSupabase.from('active_sessions').upsert({
         character_id: body.characterId,
