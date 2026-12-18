@@ -425,7 +425,7 @@ export function montarAplicacao(
     const chave = save.estadoCaca.emCidade
       ? '__cidade__'
       : save.estadoCaca.mapaAtualId;
-    const chaveCompleta = `${chave}:${meuId}`;
+    const chaveCompleta = `${chave}:${meuId}:${estadoNuvemUi.personagemAtivoId ?? ''}`;
     if (canalMapaChave === chaveCompleta) return;
     canalMapaConn?.sair();
     outrosJogadoresMapa.clear();
@@ -454,7 +454,8 @@ export function montarAplicacao(
       (userId) => {
         outrosJogadoresMapa.delete(userId);
       },
-      montarPayloadMapaAtual
+      montarPayloadMapaAtual,
+      estadoNuvemUi.personagemAtivoId
     );
   }
 

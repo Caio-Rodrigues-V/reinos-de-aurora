@@ -1216,13 +1216,21 @@ export interface JogadorNoMapaRemoto {
   atualizadoEmMs: number;
 }
 
+export async function obterAccessTokenAtual(): Promise<string | null> {
+  const sb = obterSupabase();
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 export function conectarCanalMapaRealtime(
   mapaId: string,
   meuId: string,
   aoReceber: (payload: JogadorNoMapaRemoto) => void,
   aoReceberFala?: (nick: string, texto: string) => void,
   aoRemover?: (userId: string) => void,
-  payloadInicial?: () => JogadorNoMapaRemoto
+  payloadInicial?: () => JogadorNoMapaRemoto,
+  characterId?: string | null
 ): {
   enviarPosicao: (payload: JogadorNoMapaRemoto) => void;
   enviarFala: (nick: string, texto: string) => void;
@@ -1233,12 +1241,17 @@ export function conectarCanalMapaRealtime(
     let fechado = false;
     let timerReconeccao: number | null = null;
 
-    const conectar = () => {
+    const conectar = async () => {
       if (fechado) return;
+      const token = await obterAccessTokenAtual();
+      if (fechado) return;
+      const urlFinal = token
+        ? `${realtimeWsUrl}${realtimeWsUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
+        : realtimeWsUrl;
       try {
-        ws = new WebSocket(realtimeWsUrl);
+        ws = new WebSocket(urlFinal);
       } catch {
-        timerReconeccao = window.setTimeout(conectar, 3000);
+        timerReconeccao = window.setTimeout(() => void conectar(), 3000);
         return;
       }
 
@@ -1247,7 +1260,14 @@ export function conectarCanalMapaRealtime(
         const inicial = payloadInicial
           ? payloadInicial()
           : ({ userId: meuId } as JogadorNoMapaRemoto);
-        ws.send(JSON.stringify({ tipo: 'entrar', mapaId, player: inicial }));
+        ws.send(
+          JSON.stringify({
+            tipo: 'entrar',
+            mapaId,
+            characterId: characterId ?? undefined,
+            player: inicial,
+          })
+        );
       });
 
       ws.addEventListener('message', (ev) => {
@@ -1272,14 +1292,14 @@ export function conectarCanalMapaRealtime(
         }
       });
 
-      ws.addEventListener('close', () => {
-        if (!fechado) {
-          timerReconeccao = window.setTimeout(conectar, 3000);
+      ws.addEventListener('close', (ev) => {
+        if (!fechado && ev.code !== 4001 && ev.code !== 4002 && ev.code !== 4003) {
+          timerReconeccao = window.setTimeout(() => void conectar(), 3000);
         }
       });
     };
 
-    conectar();
+    void conectar();
 
     return {
       enviarPosicao: (payload) => {
