@@ -233,7 +233,7 @@ select:focus {
   box-sizing: border-box;
   border: var(--frame-width) solid transparent;
   border-image: url("/assets/ui/ui_moldura_janela_9slice.png") 32 stretch;
-  background: linear-gradient(155deg, var(--panel-raised), var(--panel) 35%, var(--panel-deep));
+  background: linear-gradient(155deg, rgba(32, 41, 64, 0.98), rgba(20, 28, 48, 0.97) 35%, rgba(16, 22, 38, 0.98));
   background-clip: padding-box;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-window);
@@ -246,7 +246,6 @@ select:focus {
   flex-direction: column;
   z-index: var(--z-window);
   font-family: var(--font-ui);
-  opacity: 0.97;
 }
 
 .game-window.janela-abrindo {
@@ -258,7 +257,7 @@ select:focus {
     opacity: 0;
   }
   to {
-    opacity: 0.97;
+    opacity: 1;
   }
 }
 
