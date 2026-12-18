@@ -55,7 +55,7 @@ export function calcularForcaSenha(senha: string): {
   cor: string;
 } {
   if (!senha) {
-    return { pontos: 0, rotulo: 'Digite uma senha', cor: '#6b7280' };
+    return { pontos: 0, rotulo: 'Digite uma senha', cor: 'var(--text-muted)' };
   }
   let pontos = 0;
   if (senha.length >= 8) pontos += 1;
@@ -64,15 +64,15 @@ export function calcularForcaSenha(senha: string): {
   if (/[^A-Za-z0-9]/.test(senha) || senha.length >= 12) pontos += 1;
 
   if (senha.length < 8 || pontos <= 1) {
-    return { pontos: 1, rotulo: 'Fraca', cor: '#e8505b' };
+    return { pontos: 1, rotulo: 'Fraca', cor: 'var(--danger)' };
   }
   if (pontos === 2) {
-    return { pontos: 2, rotulo: 'Média', cor: '#f5a623' };
+    return { pontos: 2, rotulo: 'Média', cor: 'var(--warning)' };
   }
   if (pontos === 3) {
-    return { pontos: 3, rotulo: 'Forte', cor: '#4ade80' };
+    return { pontos: 3, rotulo: 'Forte', cor: 'var(--success)' };
   }
-  return { pontos: 4, rotulo: 'Muito forte', cor: '#22d3ee' };
+  return { pontos: 4, rotulo: 'Muito forte', cor: 'var(--accent)' };
 }
 
 let timerReenvioId: number | null = null;
@@ -123,7 +123,7 @@ export function renderizarTelaLogin(
 
   const header = document.createElement('div');
   header.className = 'game-window-header';
-  header.innerHTML = '<strong>Conta — Reinos de Aurora</strong>';
+  header.innerHTML = '<strong>Bem-vindo a Aurora</strong>';
   if (callbacks.aoVoltarTitulo) {
     const btnVoltar = document.createElement('button');
     btnVoltar.type = 'button';
@@ -305,16 +305,32 @@ export function renderizarTelaLogin(
         ui.email = inpEmail.value;
       });
 
+      const senhaWrap = document.createElement('div');
+      senhaWrap.style.cssText = 'display:flex;gap:6px;align-items:center';
       const inpSenha = document.createElement('input');
       inpSenha.id = 'login-senha';
       inpSenha.type = 'password';
       inpSenha.className = 'name-input';
-      inpSenha.style.width = '100%';
+      inpSenha.style.flex = '1';
       inpSenha.placeholder = 'Senha';
       inpSenha.value = ui.senha;
       inpSenha.addEventListener('input', () => {
         ui.senha = inpSenha.value;
       });
+      const btnVerSenha = document.createElement('button');
+      btnVerSenha.type = 'button';
+      btnVerSenha.className = 'btn btn-plus';
+      btnVerSenha.setAttribute('aria-label', 'Mostrar senha');
+      btnVerSenha.textContent = '👁';
+      btnVerSenha.addEventListener('click', () => {
+        const oculto = inpSenha.type === 'password';
+        inpSenha.type = oculto ? 'text' : 'password';
+        btnVerSenha.setAttribute(
+          'aria-label',
+          oculto ? 'Ocultar senha' : 'Mostrar senha'
+        );
+      });
+      senhaWrap.append(inpSenha, btnVerSenha);
 
       const btnEntrar = document.createElement('button');
       btnEntrar.type = 'submit';
@@ -371,7 +387,7 @@ export function renderizarTelaLogin(
       });
       linkRow.appendChild(btnEsqueci);
 
-      form.append(inpEmail, inpSenha, btnEntrar, linkRow);
+      form.append(inpEmail, senhaWrap, btnEntrar, linkRow);
 
       if (googleAtivo) {
         const btnGoogle = document.createElement('button');
