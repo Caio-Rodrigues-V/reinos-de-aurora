@@ -266,7 +266,7 @@ export function renderizarMercadoRanking(
           ? obterArteClasse('espadachim').faceset
           : obterArteClasse(entry.classe as ClasseId).faceset;
       const tituloHtml = entry.titulo
-        ? `<small style="color:#ffd75e">[${entry.titulo}]</small> `
+        ? `<small style="color:var(--gold)">[${entry.titulo}]</small> `
         : '';
       row.innerHTML = `
         <div style="display:flex;align-items:center;gap:8px">

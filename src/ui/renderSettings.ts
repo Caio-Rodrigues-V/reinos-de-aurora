@@ -301,8 +301,8 @@ export function renderizarConfiguracoes(
           <button type="button" class="btn" id="btn-cfg-sair"${nuvem.usuario ? '' : ' disabled'}>Sair</button>
         </div>
         <div class="slot-row">
-          <span style="color:#ff8f8f">Excluir conta e todos os dados (LGPD)</span>
-          <button type="button" class="btn" id="btn-cfg-excluir-lgpd" style="border-color:#e8505b;color:#ff8f8f">Excluir tudo</button>
+          <span style="color:var(--danger)">Excluir conta e todos os dados (LGPD)</span>
+          <button type="button" class="btn btn-danger" id="btn-cfg-excluir-lgpd">Excluir tudo</button>
         </div>
       </div>
     `;

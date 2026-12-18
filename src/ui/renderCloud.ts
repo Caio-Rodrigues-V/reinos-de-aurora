@@ -225,9 +225,7 @@ export function renderizarContaNuvem(
     const btnExcluir = document.createElement('button');
     btnExcluir.type = 'button';
     btnExcluir.id = 'btn-conta-excluir';
-    btnExcluir.className = 'btn';
-    btnExcluir.style.borderColor = '#e8505b';
-    btnExcluir.style.color = '#ff8f8f';
+    btnExcluir.className = 'btn btn-danger';
     btnExcluir.textContent = 'Excluir conta';
     btnExcluir.addEventListener('click', async () => {
       if (
