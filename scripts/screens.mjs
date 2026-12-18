@@ -80,12 +80,19 @@ async function capturarViewport(browser, nomeDir, width, height) {
     await btnPularTut.click();
   }
 
-  // 4. HUD
+  // 4. HUD (Cidade e Mapa de Caça com monstros)
   await page.waitForTimeout(300);
-  await page.screenshot({ path: path.join(dir, '04_hud.png') });
+  await page.screenshot({ path: path.join(dir, '04_hud_cidade.png') });
+
+  const btnVoltarCaca = page.locator('#btn-ir-cidade');
+  if ((await btnVoltarCaca.count()) && (await btnVoltarCaca.isVisible())) {
+    await btnVoltarCaca.click();
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: path.join(dir, '04_hud_caca.png') });
+  }
 
   // 5. Janelas principais
-  const janelas = ['ficha', 'habilidades', 'mochila', 'mapas', 'mais'];
+  const janelas = ['ficha', 'habilidades', 'mochila', 'cartas', 'mapas', 'mercado', 'social', 'mais'];
   for (const j of janelas) {
     const btn = page.locator(`#hud-btn-${j}`);
     if ((await btn.count()) && (await btn.isVisible())) {
