@@ -294,9 +294,10 @@ const TICKS_RESPAWN_MONSTRO = 60; // 3s
 const TICKS_REABASTECER_CIDADE = 40; // 2s
 
 const QUANTIDADE_MONSTROS_MAPA = 12;
-const ALCANCE_ATAQUE = 36;
-const ALCANCE_COLETA = 26;
-const ALCANCE_AGRO = 96; // ~6 células
+const ALCANCE_ATAQUE = 52;
+const ALCANCE_COLETA = 28;
+const ALCANCE_AGRO = 128; // ~8 células
+const DISTANCIA_MINIMA_MONSTROS = 42;
 const MAX_LINHAS_LOG = 30;
 
 function celulaParaPx(cel: number): number {
@@ -392,12 +393,39 @@ function distancia(ax: number, ay: number, bx: number, by: number): number {
   return Math.hypot(bx - ax, by - ay);
 }
 
+function posicaoLivreDeMonstros(
+  estado: EstadoCaca,
+  x: number,
+  y: number,
+  ignorarUid?: number
+): boolean {
+  for (const outro of estado.monstrosNoMapa) {
+    if (!outro.vivo || outro.uid === ignorarUid) continue;
+    if (distancia(x, y, outro.x, outro.y) < DISTANCIA_MINIMA_MONSTROS) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function sortearPosicaoMapa(estado: EstadoCaca): { x: number; y: number } {
-  const rx = rngInteiro(estado.seed, 3, GRID_COLS - 4);
-  estado.seed = rx.proximaSeed;
-  const ry = rngInteiro(estado.seed, 3, GRID_ROWS - 4);
-  estado.seed = ry.proximaSeed;
-  return { x: celulaParaPx(rx.valor), y: celulaParaPx(ry.valor) };
+  let melhor = { x: celulaParaPx(Math.floor(GRID_COLS / 2)), y: celulaParaPx(Math.floor(GRID_ROWS / 2)) };
+  for (let tentativa = 0; tentativa < 24; tentativa += 1) {
+    const rx = rngInteiro(estado.seed, 3, GRID_COLS - 4);
+    estado.seed = rx.proximaSeed;
+    const ry = rngInteiro(estado.seed, 3, GRID_ROWS - 4);
+    estado.seed = ry.proximaSeed;
+    const x = celulaParaPx(rx.valor);
+    const y = celulaParaPx(ry.valor);
+    if (celulaBloqueadaNoMapa(estado.mapaAtualId, rx.valor, ry.valor)) {
+      continue;
+    }
+    melhor = { x, y };
+    if (posicaoLivreDeMonstros(estado, x, y)) {
+      return melhor;
+    }
+  }
+  return melhor;
 }
 
 function criarMonstroNoMapa(
@@ -776,23 +804,38 @@ function atualizarMonstrosVivos(estado: EstadoCaca): void {
         estado.seed = proxTimer.proximaSeed;
         m.ticksAteVagar = proxTimer.valor;
 
-        const dx = rngInteiro(estado.seed, -3, 3);
-        estado.seed = dx.proximaSeed;
-        const dy = rngInteiro(estado.seed, -3, 3);
-        estado.seed = dy.proximaSeed;
-
-        const destX = Math.max(1, Math.min(GRID_COLS - 2, mCelX + dx.valor));
-        const destY = Math.max(1, Math.min(GRID_ROWS - 2, mCelY + dy.valor));
-        m.caminho = encontrarCaminhoAStar(
-          mCelX,
-          mCelY,
-          destX,
-          destY,
-          GRID_COLS,
-          GRID_ROWS,
-          60,
-          (cx, cy) => celulaBloqueadaNoMapa(estado.mapaAtualId, cx, cy)
-        );
+        let destX = mCelX;
+        let destY = mCelY;
+        let achou = false;
+        for (let t = 0; t < 4; t += 1) {
+          const dx = rngInteiro(estado.seed, -3, 3);
+          estado.seed = dx.proximaSeed;
+          const dy = rngInteiro(estado.seed, -3, 3);
+          estado.seed = dy.proximaSeed;
+          const cx = Math.max(1, Math.min(GRID_COLS - 2, mCelX + dx.valor));
+          const cy = Math.max(1, Math.min(GRID_ROWS - 2, mCelY + dy.valor));
+          if (
+            !celulaBloqueadaNoMapa(estado.mapaAtualId, cx, cy) &&
+            posicaoLivreDeMonstros(estado, celulaParaPx(cx), celulaParaPx(cy), m.uid)
+          ) {
+            destX = cx;
+            destY = cy;
+            achou = true;
+            break;
+          }
+        }
+        if (achou && (destX !== mCelX || destY !== mCelY)) {
+          m.caminho = encontrarCaminhoAStar(
+            mCelX,
+            mCelY,
+            destX,
+            destY,
+            GRID_COLS,
+            GRID_ROWS,
+            60,
+            (cx, cy) => celulaBloqueadaNoMapa(estado.mapaAtualId, cx, cy)
+          );
+        }
       }
     }
 
