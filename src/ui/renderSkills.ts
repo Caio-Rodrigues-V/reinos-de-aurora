@@ -266,7 +266,7 @@ export function renderizarHabilidades(
           : `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
       path.setAttribute('d', d);
       path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', cumprido ? '#ffd75e' : '#556080');
+      path.setAttribute('stroke', cumprido ? 'var(--accent)' : 'var(--line)');
       path.setAttribute('stroke-width', cumprido ? '3' : '2');
       svgLines.appendChild(path);
     }
@@ -295,7 +295,7 @@ export function renderizarHabilidades(
     }`;
     node.style.gridColumn = String(sk.pos.col + 1);
     node.style.gridRow = String(sk.pos.lin + 1);
-    node.style.borderColor = selecionada ? '#ffd75e' : corEl;
+    node.style.borderColor = selecionada ? 'var(--accent)' : corEl;
     node.title = `${sk.nome} (${nivelRasc}/${sk.nivelMax})`;
 
     if (sk.tipo !== 'passiva' && nivelReal > 0) {
@@ -311,7 +311,7 @@ export function renderizarHabilidades(
         tamanho: 40,
       })}
       <span class="rpg-skill-lvl" style="color:${
-        nivelRasc > 0 ? '#ffd75e' : '#cbd5f0'
+        nivelRasc > 0 ? 'var(--accent-highlight)' : 'var(--text-muted)'
       }">${nivelRasc}/${sk.nivelMax}</span>
     `;
     node.addEventListener('click', () => {
@@ -361,20 +361,20 @@ export function renderizarHabilidades(
               const nvAtualReq = rascunho.niveis[r.id] ?? 0;
               const ok = nvAtualReq >= r.nivel;
               return `<div style="font-size:12px;color:${
-                ok ? '#8fdc5a' : '#ff6b6b'
+                ok ? 'var(--success)' : 'var(--danger)'
               }">• ${defReq?.nome ?? r.id} ${Math.min(nvAtualReq, r.nivel)}/${
                 r.nivel
               } ${ok ? '✓' : '✗'}</div>`;
             })
             .join('')
-        : '<div style="font-size:12px;color:#9aa6c8">Sem pré-requisitos</div>';
+        : '<div style="font-size:12px;color:var(--text-muted)">Sem pré-requisitos</div>';
 
     const proximoHtml =
       nivelRasc < skSel.nivelMax
-        ? `<div style="margin-top:6px;font-size:12px;color:#9aa6c8">Próximo (Nv.${
+        ? `<div style="margin-top:6px;font-size:12px;color:var(--text-muted)">Próximo (Nv.${
             nivelRasc + 1
           }): ${skSel.efeito}</div>`
-        : `<div style="margin-top:6px;font-size:12px;color:#ffd75e">Nível máximo atingido!</div>`;
+        : `<div style="margin-top:6px;font-size:12px;color:var(--gold)">Nível máximo atingido!</div>`;
 
     detailPanel.innerHTML = `
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
@@ -383,8 +383,8 @@ export function renderizarHabilidades(
           tamanho: 44,
         })}
         <div>
-          <strong style="color:${corEl};font-size:14px">${skSel.nome} (${nivelRasc}/${skSel.nivelMax})</strong>
-          <div style="font-size:11px;color:#cbd5f0">
+          <strong style="font-family:var(--font-title);color:${corEl};font-size:15px">${skSel.nome} (${nivelRasc}/${skSel.nivelMax})</strong>
+          <div style="font-size:12px;color:var(--text-muted)">
             ${ROTULO_TIPO[skSel.tipo]} · <span style="color:${corEl}">${
               ROTULO_ELEMENTO[skSel.elemento]
             }</span> · ${custoSp} SP · ${
@@ -393,20 +393,20 @@ export function renderizarHabilidades(
           </div>
         </div>
       </div>
-      <div style="font-size:12px;color:#f5f2ec;margin-bottom:4px">
+      <div style="font-size:13px;color:var(--text);margin-bottom:4px">
         ${nivelRasc > 0 ? `Atual (Nv.${nivelRasc}): ` : ''}${skSel.efeito}
       </div>
       ${proximoHtml}
-      <div style="margin-top:8px;padding-top:6px;border-top:1px solid #2b3556">
-        <div style="font-size:11px;color:#ffd75e;font-weight:bold;margin-bottom:2px">Requisitos:</div>
+      <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--line)">
+        <div style="font-size:12px;color:var(--accent);font-weight:bold;margin-bottom:2px">Requisitos:</div>
         ${reqHtml}
       </div>
     `;
 
     if (skSel.tipo !== 'passiva' && nivelReal > 0) {
       const hintDrag = document.createElement('div');
-      hintDrag.style.fontSize = '11px';
-      hintDrag.style.color = '#8fdc5a';
+      hintDrag.style.fontSize = '12px';
+      hintDrag.style.color = 'var(--success)';
       hintDrag.style.marginTop = '6px';
       hintDrag.textContent =
         'Dica: arraste o ícone da árvore para a barra de atalhos (1–9).';
