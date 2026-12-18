@@ -1,16 +1,11 @@
 import type { User } from '@supabase/supabase-js';
 import type { SaveJogo } from '../game/save';
-import { salvarJogoLocal } from './storage';
 import {
-  cadastrarComEmail,
-  criarPersonagemNuvem,
-  entrarComEmail,
-  entrarComoConvidado,
-  excluirPersonagemNuvem,
+  alterarSenhaNuvem,
+  excluirContaEDadosNuvem,
   listarPersonagensNuvem,
   obterUsuarioAtual,
   sairDaConta,
-  sincronizarPersonagemNuvem,
   supabaseConfigurado,
   vincularConvidadoComEmail,
   type PersonagemNuvem,
@@ -37,9 +32,7 @@ export function criarEstadoNuvemUi(): EstadoNuvemUi {
     email: '',
     senha: '',
     carregando: false,
-    mensagem: supabaseConfigurado()
-      ? 'Entre com e-mail/senha ou como convidado para salvar na nuvem.'
-      : 'Supabase não configurado no .env (o jogo continua salvando localmente).',
+    mensagem: '',
     erro: false,
   };
 }
@@ -61,28 +54,29 @@ export async function atualizarEstadoNuvem(
 
 export function renderizarContaNuvem(
   container: HTMLElement,
-  save: SaveJogo,
+  _save: SaveJogo,
   ui: EstadoNuvemUi,
   aoAtualizar: () => void,
-  aoCarregarSaveNuvem: (novoSave: SaveJogo, characterId: string) => void
+  _aoCarregarSaveNuvem?: (novoSave: SaveJogo, characterId: string) => void,
+  callbacks?: {
+    aoSairDaConta?: () => void;
+    aoExcluirConta?: () => void;
+    aoIrParaLogin?: () => void;
+  }
 ): void {
   container.innerHTML = '';
 
-  const grid = document.createElement('div');
-  grid.className = 'sheet-grid';
-
-  // Esquerda: Autenticação e vínculo de convidado
-  const authPanel = document.createElement('section');
-  authPanel.className = 'panel';
-  authPanel.innerHTML = `
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+  panel.innerHTML = `
     <div class="panel-header">
-      <h2>Conta na Nuvem (Supabase)</h2>
+      <h2>Conta</h2>
       <span class="points-pill">${
         ui.usuario
           ? ui.usuario.is_anonymous
-            ? 'Convidado'
+            ? 'Visitante'
             : ui.usuario.email ?? 'Conectado'
-          : 'Desconectado'
+          : 'Visitante local'
       }</span>
     </div>
   `;
@@ -91,83 +85,43 @@ export function renderizarContaNuvem(
     const aviso = document.createElement('div');
     aviso.className = 'tooltip-box';
     aviso.innerHTML = `
-      <div class="tooltip-title">Configure o .env para ativar a nuvem</div>
-      <div>Preencha <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_ANON_KEY</code> no arquivo <code>.env</code> (veja <code>.env.example</code>) e execute o SQL de <code>supabase/schema.sql</code> no Supabase.</div>
+      <div class="tooltip-title">Modo local</div>
+      <div>O servidor de contas não está configurado neste ambiente. Seu progresso fica salvo neste navegador.</div>
     `;
-    authPanel.appendChild(aviso);
+    panel.appendChild(aviso);
   } else if (!ui.usuario) {
-    const form = document.createElement('div');
-    form.className = 'bot-checklist';
-
-    const inpEmail = document.createElement('input');
-    inpEmail.id = 'nuvem-email';
-    inpEmail.type = 'email';
-    inpEmail.className = 'name-input';
-    inpEmail.style.width = '100%';
-    inpEmail.placeholder = 'E-mail';
-    inpEmail.value = ui.email;
-    inpEmail.addEventListener('input', () => {
-      ui.email = inpEmail.value;
-    });
-
-    const inpSenha = document.createElement('input');
-    inpSenha.id = 'nuvem-senha';
-    inpSenha.type = 'password';
-    inpSenha.className = 'name-input';
-    inpSenha.style.width = '100%';
-    inpSenha.placeholder = 'Senha (mín. 6 caracteres)';
-    inpSenha.value = ui.senha;
-    inpSenha.addEventListener('input', () => {
-      ui.senha = inpSenha.value;
-    });
-
-    const btns = document.createElement('div');
-    btns.className = 'slot-buttons';
-
-    const btnEntrar = document.createElement('button');
-    btnEntrar.type = 'button';
-    btnEntrar.className = 'btn btn-tab active';
-    btnEntrar.textContent = 'Entrar';
-    btnEntrar.addEventListener('click', async () => {
-      const res = await entrarComEmail(ui.email, ui.senha);
-      ui.mensagem = res.mensagem;
-      ui.erro = !res.sucesso;
-      await atualizarEstadoNuvem(ui, aoAtualizar);
-    });
-
-    const btnCadastrar = document.createElement('button');
-    btnCadastrar.type = 'button';
-    btnCadastrar.className = 'btn';
-    btnCadastrar.textContent = 'Criar conta';
-    btnCadastrar.addEventListener('click', async () => {
-      const res = await cadastrarComEmail(ui.email, ui.senha);
-      ui.mensagem = res.mensagem;
-      ui.erro = !res.sucesso;
-      await atualizarEstadoNuvem(ui, aoAtualizar);
-    });
-
-    const btnConvidado = document.createElement('button');
-    btnConvidado.type = 'button';
-    btnConvidado.className = 'btn';
-    btnConvidado.textContent = 'Entrar como convidado';
-    btnConvidado.addEventListener('click', async () => {
-      const res = await entrarComoConvidado();
-      ui.mensagem = res.mensagem;
-      ui.erro = !res.sucesso;
-      await atualizarEstadoNuvem(ui, aoAtualizar);
-    });
-
-    btns.append(btnEntrar, btnCadastrar, btnConvidado);
-    form.append(inpEmail, inpSenha, btns);
-    authPanel.appendChild(form);
+    const aviso = document.createElement('div');
+    aviso.className = 'tooltip-box';
+    aviso.style.display = 'flex';
+    aviso.style.flexDirection = 'column';
+    aviso.style.gap = '8px';
+    aviso.innerHTML = `
+      <div class="tooltip-title">Visitante (somente neste navegador)</div>
+      <div>Entre ou crie uma conta para salvar seu progresso na nuvem e jogar em outros dispositivos.</div>
+    `;
+    if (callbacks?.aoIrParaLogin) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-tab active';
+      btn.textContent = 'Entrar / Criar conta';
+      btn.addEventListener('click', callbacks.aoIrParaLogin);
+      aviso.appendChild(btn);
+    }
+    panel.appendChild(aviso);
   } else {
+    const list = document.createElement('div');
+    list.className = 'slot-list';
+    list.style.display = 'flex';
+    list.style.flexDirection = 'column';
+    list.style.gap = '10px';
+
     if (ui.usuario.is_anonymous) {
       const vincBox = document.createElement('div');
       vincBox.className = 'bot-checklist';
-      vincBox.innerHTML = `<div class="bot-hint">Você entrou como convidado. Vincule um e-mail e senha para não perder sua conta:</div>`;
+      vincBox.innerHTML = `<div class="bot-hint">Você está jogando como visitante. Vincule um e-mail e senha para salvar sua conta:</div>`;
 
       const inpEmail = document.createElement('input');
-      inpEmail.id = 'nuvem-vinc-email';
+      inpEmail.id = 'conta-vinc-email';
       inpEmail.type = 'email';
       inpEmail.className = 'name-input';
       inpEmail.style.width = '100%';
@@ -178,11 +132,11 @@ export function renderizarContaNuvem(
       });
 
       const inpSenha = document.createElement('input');
-      inpSenha.id = 'nuvem-vinc-senha';
+      inpSenha.id = 'conta-vinc-senha';
       inpSenha.type = 'password';
       inpSenha.className = 'name-input';
       inpSenha.style.width = '100%';
-      inpSenha.placeholder = 'Nova senha';
+      inpSenha.placeholder = 'Senha (mín. 8 caracteres)';
       inpSenha.value = ui.senha;
       inpSenha.addEventListener('input', () => {
         ui.senha = inpSenha.value;
@@ -191,145 +145,122 @@ export function renderizarContaNuvem(
       const btnVincular = document.createElement('button');
       btnVincular.type = 'button';
       btnVincular.className = 'btn btn-tab active';
-      btnVincular.textContent = 'Vincular e-mail e senha';
+      btnVincular.textContent = 'Salvar minha conta';
       btnVincular.addEventListener('click', async () => {
-        const res = await vincularConvidadoComEmail(ui.email, ui.senha);
+        if (ui.senha.length < 8) {
+          ui.mensagem = 'A senha precisa ter pelo menos 8 caracteres.';
+          ui.erro = true;
+          aoAtualizar();
+          return;
+        }
+        const res = await vincularConvidadoComEmail(ui.email.trim(), ui.senha);
         ui.mensagem = res.mensagem;
         ui.erro = !res.sucesso;
         await atualizarEstadoNuvem(ui, aoAtualizar);
       });
 
       vincBox.append(inpEmail, inpSenha, btnVincular);
-      authPanel.appendChild(vincBox);
+      list.appendChild(vincBox);
+    } else {
+      const emailRow = document.createElement('div');
+      emailRow.className = 'slot-row';
+      emailRow.innerHTML = `<span>E-mail</span><strong>${ui.usuario.email ?? '—'}</strong>`;
+      list.appendChild(emailRow);
+
+      const syncRow = document.createElement('div');
+      syncRow.className = 'slot-row';
+      syncRow.innerHTML = `<span>Sincronização</span><span>${ui.ultimoSyncTexto}</span>`;
+      list.appendChild(syncRow);
+
+      const senhaRow = document.createElement('div');
+      senhaRow.className = 'slot-row';
+      senhaRow.innerHTML = `
+        <span>Trocar senha</span>
+        <div class="slot-buttons">
+          <input id="conta-nova-senha" type="password" class="name-input" placeholder="Nova senha (8+ chars)" />
+          <button type="button" class="btn" id="btn-conta-alterar-senha">Alterar</button>
+        </div>
+      `;
+      senhaRow
+        .querySelector('#btn-conta-alterar-senha')
+        ?.addEventListener('click', async () => {
+          const inp = senhaRow.querySelector('#conta-nova-senha') as HTMLInputElement;
+          if (inp.value.length < 8) {
+            ui.mensagem = 'A nova senha precisa ter pelo menos 8 caracteres.';
+            ui.erro = true;
+            aoAtualizar();
+            return;
+          }
+          const res = await alterarSenhaNuvem(inp.value);
+          ui.mensagem = res.mensagem;
+          ui.erro = !res.sucesso;
+          aoAtualizar();
+        });
+      list.appendChild(senhaRow);
     }
+
+    const acoesRow = document.createElement('div');
+    acoesRow.className = 'slot-buttons';
+    acoesRow.style.justifyContent = 'space-between';
 
     const btnSair = document.createElement('button');
     btnSair.type = 'button';
+    btnSair.id = 'btn-conta-sair';
     btnSair.className = 'btn';
     btnSair.textContent = 'Sair da conta';
     btnSair.addEventListener('click', async () => {
       await sairDaConta();
+      ui.usuario = null;
+      ui.personagens = [];
+      ui.personagemAtivoId = null;
       ui.mensagem = 'Você saiu da conta.';
       ui.erro = false;
-      await atualizarEstadoNuvem(ui, aoAtualizar);
+      if (callbacks?.aoSairDaConta) {
+        callbacks.aoSairDaConta();
+      } else {
+        aoAtualizar();
+      }
     });
-    authPanel.appendChild(btnSair);
-  }
 
-  const msg = document.createElement('div');
-  msg.className = ui.erro ? 'feedback error' : 'feedback';
-  msg.textContent = ui.mensagem;
-  authPanel.appendChild(msg);
-  grid.appendChild(authPanel);
-
-  // Direita: Até 4 personagens na nuvem + Sync 60s
-  const charsPanel = document.createElement('section');
-  charsPanel.className = 'panel';
-  charsPanel.innerHTML = `
-    <div class="panel-header">
-      <h2>Personagens na Nuvem (${ui.personagens.length}/4)</h2>
-      <span class="points-pill">${ui.ultimoSyncTexto}</span>
-    </div>
-  `;
-
-  if (ui.usuario) {
-    const topActions = document.createElement('div');
-    topActions.className = 'slot-buttons';
-
-    const btnCriarNuvem = document.createElement('button');
-    btnCriarNuvem.type = 'button';
-    btnCriarNuvem.className = 'btn btn-tab active';
-    btnCriarNuvem.disabled = ui.personagens.length >= 4;
-    btnCriarNuvem.textContent =
-      ui.personagens.length >= 4
-        ? 'Limite de 4 atingido'
-        : `Salvar "${save.personagem.nome}" como novo na nuvem`;
-    btnCriarNuvem.addEventListener('click', async () => {
-      const res = await criarPersonagemNuvem(save);
+    const btnExcluir = document.createElement('button');
+    btnExcluir.type = 'button';
+    btnExcluir.id = 'btn-conta-excluir';
+    btnExcluir.className = 'btn';
+    btnExcluir.style.borderColor = '#e8505b';
+    btnExcluir.style.color = '#ff8f8f';
+    btnExcluir.textContent = 'Excluir conta';
+    btnExcluir.addEventListener('click', async () => {
+      if (
+        !window.confirm(
+          'Tem certeza que deseja excluir sua conta e todos os seus personagens? Essa ação não pode ser desfeita.'
+        )
+      ) {
+        return;
+      }
+      const res = await excluirContaEDadosNuvem();
+      ui.usuario = null;
+      ui.personagens = [];
+      ui.personagemAtivoId = null;
       ui.mensagem = res.mensagem;
       ui.erro = !res.sucesso;
-      if (res.saveServidor) {
-        Object.assign(save, res.saveServidor);
-        salvarJogoLocal(save);
+      if (callbacks?.aoExcluirConta) {
+        callbacks.aoExcluirConta();
+      } else {
+        aoAtualizar();
       }
-      if (res.id) {
-        ui.personagemAtivoId = res.id;
-        ui.ultimoSyncTexto = `Sync: ${new Date().toLocaleTimeString('pt-BR')}`;
-      }
-      await atualizarEstadoNuvem(ui, aoAtualizar);
     });
 
-    const btnSyncAgora = document.createElement('button');
-    btnSyncAgora.type = 'button';
-    btnSyncAgora.className = 'btn';
-    btnSyncAgora.disabled = !ui.personagemAtivoId;
-    btnSyncAgora.textContent = 'Sincronizar agora';
-    btnSyncAgora.addEventListener('click', async () => {
-      if (!ui.personagemAtivoId) return;
-      const res = await sincronizarPersonagemNuvem(ui.personagemAtivoId, save);
-      ui.mensagem = res.mensagem;
-      ui.erro = !res.sucesso;
-      if (res.sucesso) {
-        ui.ultimoSyncTexto = `Sync: ${new Date().toLocaleTimeString('pt-BR')}`;
-      }
-      await atualizarEstadoNuvem(ui, aoAtualizar);
-    });
-
-    topActions.append(btnCriarNuvem, btnSyncAgora);
-    charsPanel.appendChild(topActions);
-
-    const list = document.createElement('div');
-    list.className = 'slots-list';
-    for (const ch of ui.personagens) {
-      const ativo = ch.id === ui.personagemAtivoId;
-      const row = document.createElement('div');
-      row.className = ativo ? 'map-card selected' : 'slot-row';
-      row.innerHTML = `
-        <div class="slot-meta">
-          <strong>${ch.nome} (Base Nv. ${ch.data.personagem.nivelBase})</strong>
-          <span>Atualizado: ${new Date(ch.updated_at).toLocaleString('pt-BR')}</span>
-        </div>
-      `;
-
-      const btns = document.createElement('div');
-      btns.className = 'slot-buttons';
-
-      const btnCarregar = document.createElement('button');
-      btnCarregar.type = 'button';
-      btnCarregar.className = 'btn';
-      btnCarregar.textContent = ativo ? 'Em uso' : 'Carregar';
-      btnCarregar.disabled = ativo;
-      btnCarregar.addEventListener('click', () => {
-        aoCarregarSaveNuvem(ch.data, ch.id);
-      });
-
-      const btnExcluir = document.createElement('button');
-      btnExcluir.type = 'button';
-      btnExcluir.className = 'btn';
-      btnExcluir.textContent = 'Excluir';
-      btnExcluir.addEventListener('click', async () => {
-        const res = await excluirPersonagemNuvem(ch.id);
-        ui.mensagem = res.mensagem;
-        ui.erro = !res.sucesso;
-        if (ui.personagemAtivoId === ch.id) {
-          ui.personagemAtivoId = null;
-        }
-        await atualizarEstadoNuvem(ui, aoAtualizar);
-      });
-
-      btns.append(btnCarregar, btnExcluir);
-      row.appendChild(btns);
-      list.appendChild(row);
-    }
-    charsPanel.appendChild(list);
-  } else {
-    const hint = document.createElement('div');
-    hint.className = 'bot-hint';
-    hint.textContent =
-      'Sincronização automática a cada 60 segundos após login e seleção do personagem.';
-    charsPanel.appendChild(hint);
+    acoesRow.append(btnSair, btnExcluir);
+    list.appendChild(acoesRow);
+    panel.appendChild(list);
   }
 
-  grid.appendChild(charsPanel);
-  container.appendChild(grid);
+  if (ui.mensagem) {
+    const msg = document.createElement('div');
+    msg.className = ui.erro ? 'feedback error' : 'feedback ok';
+    msg.textContent = ui.mensagem;
+    panel.appendChild(msg);
+  }
+
+  container.appendChild(panel);
 }

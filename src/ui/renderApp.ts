@@ -167,6 +167,11 @@ import {
   type EstadoNuvemUi,
 } from './renderCloud';
 import {
+  criarEstadoLoginUi,
+  renderizarTelaLogin,
+  renderizarTelaResetSenha,
+} from './renderLogin';
+import {
   criarEstadoDebugUi,
   renderizarPainelDebug,
   type EstadoDebugUi,
@@ -512,9 +517,19 @@ export function montarAplicacao(
     }
   });
   let janelaPos: { x: number; y: number } | null = null;
-  let telaInicial: 'titulo' | 'selecao' | 'criacao' | null = existeSaveLocal()
-    ? 'titulo'
-    : 'criacao';
+  const CHAVE_IMPORT_LOCAL_OFERECIDO = 'reinos_aurora_import_local_oferecido';
+  const ehResetSenha =
+    new URLSearchParams(window.location.search).get('reset') === '1';
+  let telaInicial:
+    | 'titulo'
+    | 'login'
+    | 'reset_senha'
+    | 'selecao'
+    | 'criacao'
+    | null = ehResetSenha ? 'reset_senha' : 'titulo';
+  const estadoLoginUi = criarEstadoLoginUi();
+  let mostrarImportacaoLocal = false;
+  let importandoLocal = false;
   let estadoCriacao = criarEstadoCriacaoPadrao();
   let slotsLocais: SlotPersonagemLocal[] = carregarSlotsLocais(save);
   let excluindoSlotId: string | null = null;
@@ -1394,6 +1409,11 @@ export function montarAplicacao(
           janelaAtiva = null;
           telaInicial = 'criacao';
           render();
+        },
+        () => {
+          janelaAtiva = null;
+          telaInicial = 'login';
+          render();
         }
       );
     } else if (janelaAtiva === 'mais') {
@@ -1499,6 +1519,25 @@ export function montarAplicacao(
             );
             salvarJogoLocal(save);
             render();
+          },
+          {
+            aoSairDaConta: () => {
+              janelaAtiva = null;
+              telaInicial = 'login';
+              render();
+            },
+            aoExcluirConta: () => {
+              apagarSaveLocal();
+              save = criarSavePadrao();
+              janelaAtiva = null;
+              telaInicial = 'login';
+              render();
+            },
+            aoIrParaLogin: () => {
+              janelaAtiva = null;
+              telaInicial = 'login';
+              render();
+            },
           }
         );
       } else if (subAbaMais === 'analise') {
@@ -2299,53 +2338,186 @@ export function montarAplicacao(
     );
     viewport.appendChild(bottomRight);
 
-    // Tela de Título / Criação de Personagem
+    // Aviso fixo para visitante durante o jogo
+    if (
+      telaInicial === null &&
+      (!estadoNuvemUi.usuario || estadoNuvemUi.usuario.is_anonymous)
+    ) {
+      const avisoVisitante = document.createElement('div');
+      avisoVisitante.id = 'banner-visitante';
+      avisoVisitante.style.cssText =
+        'position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;background:rgba(13,11,18,0.88);border:1px solid rgba(255,215,94,0.35);font-size:12px;color:#ffd75e;white-space:nowrap;';
+      avisoVisitante.innerHTML = `<span>Seu progresso fica só neste navegador</span>`;
+      const btnSalvarConta = document.createElement('button');
+      btnSalvarConta.type = 'button';
+      btnSalvarConta.id = 'btn-banner-salvar-conta';
+      btnSalvarConta.className = 'btn btn-tab active';
+      btnSalvarConta.style.padding = '2px 8px';
+      btnSalvarConta.style.fontSize = '11px';
+      btnSalvarConta.textContent = 'Salvar minha conta';
+      btnSalvarConta.addEventListener('click', () => {
+        if (estadoNuvemUi.usuario?.is_anonymous) {
+          subAbaMais = 'conta';
+          janelaAtiva = 'mais';
+          render();
+        } else {
+          telaInicial = 'login';
+          render();
+        }
+      });
+      avisoVisitante.appendChild(btnSalvarConta);
+      viewport.appendChild(avisoVisitante);
+    }
+
+    // Tela de Título / Login / Reset / Seleção / Criação de Personagem
+    const verificarOfertaImportacaoLocal = () => {
+      if (
+        estadoNuvemUi.usuario &&
+        !estadoNuvemUi.usuario.is_anonymous &&
+        existeSaveLocal() &&
+        !localStorage.getItem(CHAVE_IMPORT_LOCAL_OFERECIDO)
+      ) {
+        mostrarImportacaoLocal = true;
+      }
+    };
+
     if (telaInicial === 'titulo') {
       const overlay = document.createElement('section');
       overlay.className = 'game-window';
+      overlay.id = 'janela-titulo';
       overlay.style.maxWidth = '380px';
       overlay.style.top = '50%';
       overlay.style.left = '50%';
       overlay.style.transform = 'translate(-50%, -50%)';
       overlay.style.zIndex = '60';
+      const temSave = existeSaveLocal();
       overlay.innerHTML = `
         <div class="game-window-header"><strong>Reinos de Aurora</strong></div>
         <div class="game-window-body" style="display:flex;flex-direction:column;gap:10px;text-align:center">
-          <div style="display:flex;align-items:center;justify-content:center;gap:10px">
-            <img src="${arteClasse.faceset}" width="40" height="40" style="image-rendering:pixelated;border-radius:4px" alt="" />
-            <div style="text-align:left">
-              <strong>${personagem.nome}</strong>
-              <div style="font-size:12px;color:#cbd5f0">${classe.nome} · Nv.${personagem.nivelBase}</div>
-            </div>
-          </div>
-          <button type="button" class="btn btn-tab active" id="btn-titulo-continuar">Continuar</button>
-          <button type="button" class="btn" id="btn-titulo-personagens">Seus personagens</button>
-          <button type="button" class="btn" id="btn-titulo-novo">Novo jogo</button>
+          ${
+            temSave
+              ? `<div style="display:flex;align-items:center;justify-content:center;gap:10px">
+                  <img src="${arteClasse.faceset}" width="40" height="40" style="image-rendering:pixelated;border-radius:4px" alt="" />
+                  <div style="text-align:left">
+                    <strong>${personagem.nome}</strong>
+                    <div style="font-size:12px;color:#cbd5f0">${classe.nome} · Nv.${personagem.nivelBase}</div>
+                  </div>
+                </div>`
+              : `<div style="font-size:13px;color:#cbd5f0">RPG idle de aventura e progressão clássica</div>`
+          }
+          <button type="button" class="btn btn-tab active" id="btn-titulo-entrar">${
+            estadoNuvemUi.usuario ? 'Seus personagens' : 'Entrar / Jogar'
+          }</button>
+          ${
+            temSave
+              ? '<button type="button" class="btn" id="btn-titulo-continuar">Continuar neste navegador</button>'
+              : ''
+          }
         </div>
       `;
       viewport.appendChild(overlay);
-      overlay.querySelector('#btn-titulo-continuar')?.addEventListener('click', () => {
-        telaInicial = null;
-        render();
-      });
-      overlay.querySelector('#btn-titulo-personagens')?.addEventListener('click', () => {
-        slotsLocais = carregarSlotsLocais(save);
-        excluindoSlotId = null;
-        textoDelSlot = '';
-        telaInicial = 'selecao';
+      overlay.querySelector('#btn-titulo-entrar')?.addEventListener('click', () => {
         if (estadoNuvemUi.usuario) {
+          telaInicial = 'selecao';
           void listarPersonagensNuvem().then((r) => {
             estadoNuvemUi.personagens = r.itens;
             render();
           });
+        } else {
+          telaInicial = 'login';
         }
         render();
       });
-      overlay.querySelector('#btn-titulo-novo')?.addEventListener('click', () => {
-        estadoCriacao = criarEstadoCriacaoPadrao();
-        telaInicial = 'criacao';
+      overlay.querySelector('#btn-titulo-continuar')?.addEventListener('click', () => {
+        telaInicial = null;
         render();
       });
+    } else if (telaInicial === 'login') {
+      renderizarTelaLogin(viewport, estadoLoginUi, render, {
+        aoAutenticar: async () => {
+          await atualizarEstadoNuvem(estadoNuvemUi, () => {});
+          verificarOfertaImportacaoLocal();
+          telaInicial = 'selecao';
+          render();
+        },
+        aoEntrarVisitanteLocal: () => {
+          slotsLocais = carregarSlotsLocais(save);
+          telaInicial = existeSaveLocal() ? 'selecao' : 'criacao';
+          render();
+        },
+        aoVoltarTitulo: () => {
+          telaInicial = 'titulo';
+          render();
+        },
+      });
+    } else if (telaInicial === 'reset_senha') {
+      renderizarTelaResetSenha(viewport, estadoLoginUi, render, () => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('reset');
+        window.history.replaceState({}, '', url.toString());
+        void atualizarEstadoNuvem(estadoNuvemUi, () => {
+          telaInicial = estadoNuvemUi.usuario ? 'selecao' : 'login';
+          render();
+        });
+      });
+    } else if (telaInicial === 'selecao' && mostrarImportacaoLocal) {
+      const modalImp = document.createElement('section');
+      modalImp.className = 'game-window';
+      modalImp.id = 'janela-importar-local';
+      modalImp.style.maxWidth = '420px';
+      modalImp.style.top = '50%';
+      modalImp.style.left = '50%';
+      modalImp.style.transform = 'translate(-50%, -50%)';
+      modalImp.style.zIndex = '65';
+      modalImp.innerHTML = `
+        <div class="game-window-header"><strong>Importar personagem deste navegador</strong></div>
+        <div class="game-window-body" style="display:flex;flex-direction:column;gap:10px">
+          <div style="font-size:13px;color:#cbd5f0">
+            Encontramos o personagem local <strong>${save.personagem.nome}</strong> (Nv. ${save.personagem.nivelBase}).
+            Deseja importá-lo para sua conta na nuvem?
+          </div>
+          <div class="slot-buttons">
+            <button type="button" class="btn btn-tab active" id="btn-importar-sim"${
+              importandoLocal ? ' disabled' : ''
+            }>${importandoLocal ? 'Importando...' : 'Importar personagem'}</button>
+            <button type="button" class="btn" id="btn-importar-nao"${
+              importandoLocal ? ' disabled' : ''
+            }>Agora não</button>
+          </div>
+        </div>
+      `;
+      modalImp.querySelector('#btn-importar-sim')?.addEventListener('click', async () => {
+        importandoLocal = true;
+        render();
+        const res = await criarPersonagemNuvem(save);
+        localStorage.setItem(CHAVE_IMPORT_LOCAL_OFERECIDO, '1');
+        importandoLocal = false;
+        mostrarImportacaoLocal = false;
+        if (res.sucesso) {
+          if (res.saveServidor) {
+            save = res.saveServidor;
+            salvarJogoLocal(save);
+          }
+          if (res.id) estadoNuvemUi.personagemAtivoId = res.id;
+          await atualizarEstadoNuvem(estadoNuvemUi, () => {});
+          adicionarToast(
+            `Personagem "${save.personagem.nome}" importado para a conta!`,
+            'mais'
+          );
+        } else {
+          adicionarToast(
+            `Não foi possível importar: ${res.mensagem}`,
+            'mais'
+          );
+        }
+        render();
+      });
+      modalImp.querySelector('#btn-importar-nao')?.addEventListener('click', () => {
+        localStorage.setItem(CHAVE_IMPORT_LOCAL_OFERECIDO, '1');
+        mostrarImportacaoLocal = false;
+        render();
+      });
+      viewport.appendChild(modalImp);
     } else if (telaInicial === 'selecao') {
       renderizarTelaSeusPersonagens(viewport, {
         online: Boolean(estadoNuvemUi.usuario),
@@ -2427,6 +2599,7 @@ export function montarAplicacao(
           salvarJogoLocal(save);
 
           if (estadoNuvemUi.usuario) {
+            localStorage.setItem(CHAVE_IMPORT_LOCAL_OFERECIDO, '1');
             void criarPersonagemNuvem(novoSave).then((r) => {
               if (r.saveServidor) {
                 r.saveServidor.personagem.caminhoClassePretendido =
@@ -3848,6 +4021,16 @@ export function montarAplicacao(
 
   void atualizarEstadoNuvem(estadoNuvemUi, () => {
     if (estadoNuvemUi.usuario) {
+      if (telaInicial === 'titulo' || telaInicial === 'login') {
+        if (
+          !estadoNuvemUi.usuario.is_anonymous &&
+          existeSaveLocal() &&
+          !localStorage.getItem(CHAVE_IMPORT_LOCAL_OFERECIDO)
+        ) {
+          mostrarImportacaoLocal = true;
+        }
+        telaInicial = 'selecao';
+      }
       render();
     }
   });

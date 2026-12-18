@@ -45,7 +45,8 @@ export function renderizarConfiguracoes(
   ui: EstadoConfigUi,
   nuvem: EstadoNuvemUi,
   aoAplicar: () => void,
-  aoApagarTudoLocal: () => void
+  aoApagarTudoLocal: () => void,
+  aoSairDaConta?: () => void
 ): void {
   container.innerHTML = '';
 
@@ -297,7 +298,7 @@ export function renderizarConfiguracoes(
         </div>
         <div class="slot-row">
           <span>Sessão</span>
-          <button type="button" class="btn" id="btn-cfg-sair"${nuvem.usuario ? '' : ' disabled'}>Sair da conta</button>
+          <button type="button" class="btn" id="btn-cfg-sair"${nuvem.usuario ? '' : ' disabled'}>Sair</button>
         </div>
         <div class="slot-row">
           <span style="color:#ff8f8f">Excluir conta e todos os dados (LGPD)</span>
@@ -325,7 +326,11 @@ export function renderizarConfiguracoes(
       nuvem.personagemAtivoId = null;
       ui.mensagem = 'Sessão encerrada.';
       ui.erro = false;
-      aoAplicar();
+      if (aoSairDaConta) {
+        aoSairDaConta();
+      } else {
+        aoAplicar();
+      }
     });
     panel.querySelector('#btn-cfg-excluir-lgpd')?.addEventListener('click', async () => {
       if (nuvem.usuario) {

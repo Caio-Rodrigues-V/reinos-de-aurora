@@ -141,6 +141,12 @@ export function renderizarTelaSeusPersonagens(
         classe: p.data.personagem.classe,
         nivel: p.data.personagem.nivelBase,
         mapaNome: buscarMapaPorId(p.data.estadoCaca.mapaAtualId).nome,
+        ultimaVez: p.updated_at
+          ? new Date(p.updated_at).toLocaleString('pt-BR', {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            })
+          : 'Recente',
         visual: p.data.personagem.visualAprendizId,
         paletaCabelo: p.data.personagem.paletaCabelo,
         paletaRoupa: p.data.personagem.paletaRoupa,
@@ -153,6 +159,12 @@ export function renderizarTelaSeusPersonagens(
         classe: s.save.personagem.classe,
         nivel: s.save.personagem.nivelBase,
         mapaNome: buscarMapaPorId(s.save.estadoCaca.mapaAtualId).nome,
+        ultimaVez: s.save.salvoEmMs
+          ? new Date(s.save.salvoEmMs).toLocaleString('pt-BR', {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            })
+          : 'Local',
         visual: s.save.personagem.visualAprendizId,
         paletaCabelo: s.save.personagem.paletaCabelo,
         paletaRoupa: s.save.personagem.paletaRoupa,
@@ -220,6 +232,7 @@ export function renderizarTelaSeusPersonagens(
       <strong style="color:#ffd75e;font-size:14px">${item.nome}</strong>
       <div style="font-size:12px;color:#cbd5f0">${clNome} · Nv.${item.nivel}</div>
       <div style="font-size:11px;color:#9ca3b8">${item.mapaNome}</div>
+      <div style="font-size:11px;color:#7f8ea8">Última vez online: ${item.ultimaVez}</div>
     `;
     top.append(cvs, meta);
     card.appendChild(top);

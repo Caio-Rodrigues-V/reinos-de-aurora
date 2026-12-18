@@ -133,6 +133,38 @@ export function obterSupabase(): SupabaseClient | null {
   return cliente;
 }
 
+export function traduzirErroAuth(mensagem: string): string {
+  const m = mensagem.toLowerCase();
+  if (m.includes('invalid login credentials') || m.includes('invalid_credentials')) {
+    return 'E-mail ou senha incorretos.';
+  }
+  if (m.includes('email not confirmed')) {
+    return 'Confirme seu e-mail antes de entrar.';
+  }
+  if (m.includes('user already registered') || m.includes('already been registered')) {
+    return 'Este e-mail já está cadastrado.';
+  }
+  if (m.includes('password should be at least') || m.includes('weak password')) {
+    return 'A senha é muito fraca. Use pelo menos 8 caracteres.';
+  }
+  if (m.includes('unable to validate email address') || m.includes('invalid email')) {
+    return 'Digite um e-mail válido.';
+  }
+  if (m.includes('rate limit') || m.includes('too many requests') || m.includes('for security purposes')) {
+    return 'Muitas tentativas seguidas. Aguarde um minuto e tente novamente.';
+  }
+  if (m.includes('same password') || m.includes('different from the old password')) {
+    return 'A nova senha precisa ser diferente da atual.';
+  }
+  if (m.includes('anonymous sign-ins are disabled')) {
+    return 'O modo visitante online está desativado no servidor.';
+  }
+  if (m.includes('network') || m.includes('fetch')) {
+    return 'Erro de conexão. Verifique sua internet e tente novamente.';
+  }
+  return mensagem;
+}
+
 export async function obterUsuarioAtual(): Promise<User | null> {
   const sb = obterSupabase();
   if (!sb) return null;
@@ -154,7 +186,7 @@ export async function entrarComEmail(
   }
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) {
-    return { sucesso: false, mensagem: error.message, user: null };
+    return { sucesso: false, mensagem: traduzirErroAuth(error.message), user: null };
   }
   return {
     sucesso: true,
@@ -166,24 +198,110 @@ export async function entrarComEmail(
 export async function cadastrarComEmail(
   email: string,
   password: string
-): Promise<{ sucesso: boolean; mensagem: string; user: User | null }> {
+): Promise<{
+  sucesso: boolean;
+  mensagem: string;
+  user: User | null;
+  requerConfirmacao: boolean;
+}> {
   const sb = obterSupabase();
   if (!sb) {
     return {
       sucesso: false,
       mensagem: 'Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no .env.',
       user: null,
+      requerConfirmacao: false,
     };
   }
   const { data, error } = await sb.auth.signUp({ email, password });
   if (error) {
-    return { sucesso: false, mensagem: error.message, user: null };
+    return {
+      sucesso: false,
+      mensagem: traduzirErroAuth(error.message),
+      user: null,
+      requerConfirmacao: false,
+    };
+  }
+  const requerConfirmacao = Boolean(data.user && !data.session);
+  return {
+    sucesso: true,
+    mensagem: requerConfirmacao
+      ? 'Conta criada! Confira seu e-mail para ativar sua conta.'
+      : 'Conta criada com sucesso!',
+    user: data.user,
+    requerConfirmacao,
+  };
+}
+
+export async function reenviarConfirmacaoEmail(
+  email: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) {
+    return { sucesso: false, mensagem: 'Supabase não configurado no .env.' };
+  }
+  const { error } = await sb.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+  });
+  if (error) {
+    return { sucesso: false, mensagem: traduzirErroAuth(error.message) };
   }
   return {
     sucesso: true,
-    mensagem: 'Conta criada! Verifique seu e-mail se a confirmação estiver ativa.',
-    user: data.user,
+    mensagem: 'E-mail de confirmação reenviado! Verifique sua caixa de entrada.',
   };
+}
+
+export async function solicitarResetSenha(
+  email: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) {
+    return { sucesso: false, mensagem: 'Supabase não configurado no .env.' };
+  }
+  const redirectTo =
+    typeof window !== 'undefined' ? `${window.location.origin}/?reset=1` : undefined;
+  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo,
+  });
+  if (error) {
+    return { sucesso: false, mensagem: traduzirErroAuth(error.message) };
+  }
+  return {
+    sucesso: true,
+    mensagem: 'Enviamos um link de recuperação para o seu e-mail.',
+  };
+}
+
+export async function atualizarSenhaReset(
+  novaSenha: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  const sb = obterSupabase();
+  if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
+  const { error } = await sb.auth.updateUser({ password: novaSenha });
+  if (error) return { sucesso: false, mensagem: traduzirErroAuth(error.message) };
+  return { sucesso: true, mensagem: 'Nova senha definida com sucesso!' };
+}
+
+export async function entrarComGoogle(): Promise<{
+  sucesso: boolean;
+  mensagem: string;
+}> {
+  const sb = obterSupabase();
+  if (!sb) {
+    return { sucesso: false, mensagem: 'Supabase não configurado no .env.' };
+  }
+  const redirectTo =
+    typeof window !== 'undefined' ? window.location.origin : undefined;
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo },
+  });
+  if (error) {
+    return { sucesso: false, mensagem: traduzirErroAuth(error.message) };
+  }
+  return { sucesso: true, mensagem: 'Redirecionando para o Google...' };
 }
 
 export async function entrarComoConvidado(): Promise<{
@@ -201,7 +319,7 @@ export async function entrarComoConvidado(): Promise<{
   }
   const { data, error } = await sb.auth.signInAnonymously();
   if (error) {
-    return { sucesso: false, mensagem: error.message, user: null };
+    return { sucesso: false, mensagem: traduzirErroAuth(error.message), user: null };
   }
   return {
     sucesso: true,
@@ -224,7 +342,7 @@ export async function vincularConvidadoComEmail(
   }
   const { data, error } = await sb.auth.updateUser({ email, password });
   if (error) {
-    return { sucesso: false, mensagem: error.message, user: null };
+    return { sucesso: false, mensagem: traduzirErroAuth(error.message), user: null };
   }
   return {
     sucesso: true,
@@ -274,7 +392,7 @@ export async function alterarSenhaNuvem(
   const sb = obterSupabase();
   if (!sb) return { sucesso: false, mensagem: 'Supabase não configurado.' };
   const { error } = await sb.auth.updateUser({ password: novaSenha });
-  if (error) return { sucesso: false, mensagem: error.message };
+  if (error) return { sucesso: false, mensagem: traduzirErroAuth(error.message) };
   return { sucesso: true, mensagem: 'Senha atualizada com sucesso.' };
 }
 
