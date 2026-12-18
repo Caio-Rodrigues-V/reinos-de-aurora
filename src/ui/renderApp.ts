@@ -1,3 +1,4 @@
+import { carregarCenarioMapa } from './art/cenarios';
 import { obterUrlSpriteMonstro } from './art/monstros';
 import type { AcaoJogo } from '../game/actions';
 import { criarFilaAcoesController } from '../game/actionQueue';
@@ -3258,8 +3259,18 @@ export function montarAplicacao(
     const sx = minimap.width / MAPA_LARGURA;
     const sy = minimap.height / MAPA_ALTURA;
 
-    ctx.fillStyle = '#0d0b12';
-    ctx.fillRect(0, 0, minimap.width, minimap.height);
+    const cenarioMiniId = save.estadoCaca.emCidade
+      ? 'cidade-aurora'
+      : save.estadoCaca.mapaAtualId;
+    const cenarioMini = !save.estadoCaca.emTorre
+      ? carregarCenarioMapa(cenarioMiniId)
+      : null;
+    if (cenarioMini) {
+      ctx.drawImage(cenarioMini, 0, 0, minimap.width, minimap.height);
+    } else {
+      ctx.fillStyle = '#0d0b12';
+      ctx.fillRect(0, 0, minimap.width, minimap.height);
+    }
 
     if (save.estadoCaca.emCidade) {
       ctx.fillStyle = '#3b3648';

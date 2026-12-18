@@ -13,6 +13,7 @@ import { iconeItem } from '../../game/data/itemIcones';
 import type { VisualEquipamentoResumo } from '../../game/data/items';
 import { proximoRng, rngInteiro } from '../../game/rng';
 import type { ClasseId } from '../../game/types';
+import { carregarCenarioMapa } from './cenarios';
 
 export type Direcao4 = 0 | 1 | 2 | 3; // 0=Baixo, 1=Cima, 2=Esquerda, 3=Direita
 export type AnimNinja = 'parado' | 'andar' | 'atacar' | 'dano' | 'morrer';
@@ -637,29 +638,36 @@ export function desenharMiniaturaMapaNinja(
   if (!octx) return;
   octx.imageSmoothingEnabled = false;
 
-  const fundo = obterFundoMapaNinja(mapa, off.width, off.height);
-  if (fundo) {
-    octx.drawImage(fundo, 0, 0);
+  const cenarioWebp = carregarCenarioMapa(mapa.id);
+  if (cenarioWebp) {
+    octx.imageSmoothingEnabled = true;
+    octx.drawImage(cenarioWebp, 0, 0, off.width, off.height);
+    octx.imageSmoothingEnabled = false;
   } else {
-    octx.fillStyle = '#0d0b12';
-    octx.fillRect(0, 0, off.width, off.height);
+    const fundo = obterFundoMapaNinja(mapa, off.width, off.height);
+    if (fundo) {
+      octx.drawImage(fundo, 0, 0);
+    } else {
+      octx.fillStyle = '#0d0b12';
+      octx.fillRect(0, 0, off.width, off.height);
+    }
+
+    for (const alt of obterPropsAltosMapaNinja(mapa, off.width, off.height)) {
+      octx.drawImage(
+        alt.img,
+        alt.cfg.x,
+        alt.cfg.y,
+        alt.cfg.w,
+        alt.cfg.h,
+        Math.round(alt.x - alt.cfg.w / 2),
+        Math.round(alt.y - alt.cfg.h),
+        alt.cfg.w,
+        alt.cfg.h
+      );
+    }
   }
 
-  for (const alt of obterPropsAltosMapaNinja(mapa, off.width, off.height)) {
-    octx.drawImage(
-      alt.img,
-      alt.cfg.x,
-      alt.cfg.y,
-      alt.cfg.w,
-      alt.cfg.h,
-      Math.round(alt.x - alt.cfg.w / 2),
-      Math.round(alt.y - alt.cfg.h),
-      alt.cfg.w,
-      alt.cfg.h
-    );
-  }
-
-  let todosProntos = Boolean(fundo);
+  let todosProntos = Boolean(cenarioWebp || obterFundoMapaNinja(mapa, off.width, off.height));
   const total = mapa.monstros.length;
   mapa.monstros.forEach((m, idx) => {
     const arte = obterArteMonstro(m.id);

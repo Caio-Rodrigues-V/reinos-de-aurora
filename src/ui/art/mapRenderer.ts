@@ -21,6 +21,7 @@ import { obterCorMonstro, obterVisualClasse } from '../sprites';
 import { PoolNumerosDano } from './damagePool';
 import { COR_RARIDADE_ICONE } from './icons';
 import { desenharBrilhoRefino } from './refineGlow';
+import { carregarCenarioMapa } from './cenarios';
 import { desenharMonstro } from './monstros';
 import {
   calcularDirecao4,
@@ -35,7 +36,7 @@ import {
   type Direcao4,
 } from './ninjaArt';
 
-export const ZOOM_MAPA_NINJA = 3; // 16px no mundo = 48px na tela
+export const ZOOM_MAPA_NINJA = 4.375; // 16px no mundo = 70px na tela (referencia-alvo)
 
 interface GolpeAnimacao {
   inicioMs: number;
@@ -438,28 +439,49 @@ export class RenderizadorMapa60fps {
     ctx.scale(ZOOM_MAPA_NINJA, ZOOM_MAPA_NINJA);
 
     const mapaAtual = buscarMapaPorId(estado.mapaAtualId);
-    const fundoOff = estado.emCidade
-      ? obterFundoCidadeNinja(MAPA_LARGURA, MAPA_ALTURA)
-      : estado.emTorre
-        ? obterFundoTorreNinja(MAPA_LARGURA, MAPA_ALTURA)
-        : obterFundoMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
-    if (fundoOff) {
-      const srcW = Math.min(MAPA_LARGURA - camRenderX, viewMundoW);
-      const srcH = Math.min(MAPA_ALTURA - camRenderY, viewMundoH);
+    const cenarioId = estado.emCidade ? 'cidade-aurora' : mapaAtual.id;
+    const cenarioWebp = !estado.emTorre ? carregarCenarioMapa(cenarioId) : null;
+    const srcW = Math.min(MAPA_LARGURA - camRenderX, viewMundoW);
+    const srcH = Math.min(MAPA_ALTURA - camRenderY, viewMundoH);
+
+    if (cenarioWebp) {
+      const escX = cenarioWebp.naturalWidth / MAPA_LARGURA;
+      const escY = cenarioWebp.naturalHeight / MAPA_ALTURA;
+      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(
-        fundoOff,
-        camRenderX,
-        camRenderY,
-        srcW,
-        srcH,
+        cenarioWebp,
+        camRenderX * escX,
+        camRenderY * escY,
+        srcW * escX,
+        srcH * escY,
         0,
         0,
         srcW,
         srcH
       );
+      ctx.imageSmoothingEnabled = false;
     } else {
-      ctx.fillStyle = '#0d0b12';
-      ctx.fillRect(0, 0, viewMundoW, viewMundoH);
+      const fundoOff = estado.emCidade
+        ? obterFundoCidadeNinja(MAPA_LARGURA, MAPA_ALTURA)
+        : estado.emTorre
+          ? obterFundoTorreNinja(MAPA_LARGURA, MAPA_ALTURA)
+          : obterFundoMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
+      if (fundoOff) {
+        ctx.drawImage(
+          fundoOff,
+          camRenderX,
+          camRenderY,
+          srcW,
+          srcH,
+          0,
+          0,
+          srcW,
+          srcH
+        );
+      } else {
+        ctx.fillStyle = '#0d0b12';
+        ctx.fillRect(0, 0, viewMundoW, viewMundoH);
+      }
     }
 
     const particulaTipo = ARTE_MAPAS[mapaAtual.id]?.particulas;
@@ -1297,9 +1319,10 @@ export class RenderizadorMapa60fps {
       }
     }
 
-    const propsAltos = estado.emCidade
-      ? []
-      : obterPropsAltosMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
+    const propsAltos =
+      estado.emCidade || cenarioWebp
+        ? []
+        : obterPropsAltosMapaNinja(mapaAtual, MAPA_LARGURA, MAPA_ALTURA);
     for (const prop of propsAltos) {
       const px = Math.round(prop.x - prop.cfg.w / 2 - camRenderX);
       const py = Math.round(prop.y - prop.cfg.h - camRenderY);
