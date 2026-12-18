@@ -628,17 +628,34 @@ export function criarServidorAurora(opcoes: OpcoesServidorAurora = {}) {
     ws.on('error', () => sairDaSala(ws, true));
   });
 
+  let somaTickMs = 0;
+  let qtdTicksMedidos = 0;
+  let ultimoLogTickMs = Date.now();
+
   const tickInterval = opcoes.desativarLoop
     ? null
     : setInterval(() => {
+        const t0 = performance.now();
         const agora = Date.now();
         for (const sessao of sessoes.values()) {
+          processarTickSessao(sessao, agora - DURACAO_TICK_MS, enviarJson);
           processarTickSessao(sessao, agora, enviarJson);
           if (sessao.sujo && agora - sessao.ultimoPersistMs >= 30_000) {
             void persistirSessao(sessao);
           }
         }
-      }, DURACAO_TICK_MS);
+        somaTickMs += performance.now() - t0;
+        qtdTicksMedidos += 1;
+        if (agora - ultimoLogTickMs >= 60_000) {
+          const mediaMs = qtdTicksMedidos > 0 ? somaTickMs / qtdTicksMedidos : 0;
+          console.info(
+            `[server] tick médio: ${mediaMs.toFixed(2)} ms (${sessoes.size} sessões)`
+          );
+          somaTickMs = 0;
+          qtdTicksMedidos = 0;
+          ultimoLogTickMs = agora;
+        }
+      }, DURACAO_TICK_MS * 2);
 
   const pingInterval = setInterval(() => {
     for (const rawWs of wss.clients) {

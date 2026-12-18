@@ -475,13 +475,52 @@ export function calcularSpMaximo(
   );
 }
 
+const cacheEstatisticas = new WeakMap<
+  Personagem,
+  { chave: string; stats: EstatisticasDerivadas }
+>();
+
+function chaveCacheEstatisticas(
+  p: Personagem,
+  diarioAbates: Record<string, number>
+): string {
+  const a = p.atributos;
+  const eq = p.equipamentos;
+  let eqKey = '';
+  for (const slot in eq) {
+    const it = eq[slot as keyof typeof eq];
+    if (it) {
+      const quebrado = it.durabilidade !== undefined && it.durabilidade <= 0 ? 1 : 0;
+      const runasKey = it.runas ? it.runas.join(',') : '';
+      eqKey += `${slot}:${it.uid}:${it.nivelRefino}:${it.cartasEncaixadas?.length ?? 0}:${runasKey}:${quebrado}:${it.qualidade ?? ''}:${it.encanto?.valor ?? 0};`;
+    }
+  }
+  let habSoma = 0;
+  for (const k in p.habilidadesAprendidas) {
+    habSoma += p.habilidadesAprendidas[k] ?? 0;
+  }
+  let diarioSoma = 0;
+  for (const k in diarioAbates) {
+    diarioSoma += diarioAbates[k] ?? 0;
+  }
+  const buffCount = p.buffsTemporarios ? Object.keys(p.buffsTemporarios).length : 0;
+  const petAtivo = p.mascoteAtivoId ?? '';
+  const petEvo = petAtivo && p.mascotes?.[petAtivo]?.evoluido ? 1 : 0;
+  return `${p.classe}|${p.nivelBase}|${p.nivelClasse}|${p.renascimentos ?? 0}|${a.forca},${a.agilidade},${a.vitalidade},${a.inteligencia},${a.destreza},${a.sorte}|${eqKey}|${Object.keys(p.albumCartas ?? {}).length}|${habSoma}|${diarioSoma}|${buffCount}|${petAtivo}:${petEvo}`;
+}
+
 export function calcularEstatisticas(
   personagem: Personagem,
   diarioAbates: Record<string, number> = {}
 ): EstatisticasDerivadas {
+  const chave = chaveCacheEstatisticas(personagem, diarioAbates);
+  const emCache = cacheEstatisticas.get(personagem);
+  if (emCache && emCache.chave === chave) {
+    return emCache.stats;
+  }
   const diario = calcularBonusDiario(diarioAbates);
   const album = calcularBonusAlbum(personagem);
-  return {
+  const stats: EstatisticasDerivadas = {
     ataqueFisico: calcularAtaqueFisico(personagem, album) + diario.ataqueFisico,
     ataqueMagico: calcularAtaqueMagico(personagem, album) + diario.ataqueMagico,
     precisao: calcularPrecisao(personagem),
@@ -493,6 +532,8 @@ export function calcularEstatisticas(
     hpMaximo: calcularHpMaximo(personagem, album) + diario.hpMaximo,
     spMaximo: calcularSpMaximo(personagem, album),
   };
+  cacheEstatisticas.set(personagem, { chave, stats });
+  return stats;
 }
 
 export interface ResultadoCalculadoraDano {
